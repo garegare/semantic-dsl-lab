@@ -18,7 +18,11 @@ class FragmentValidationService:
         "needs_exception_scope": r"対象外",
     }
     CONDITION_PATTERN = r"(場合|とき|時|際|なら)(、|は、|は)"
-    MAIN_CLAUSE_PATTERN = r"(システム|管理者|ユーザー|.+は|.+が|.+を|できる|する|更新|ロック)"
+    ACTOR_PATTERN = r"(システム|管理者|ユーザー|利用者|担当者)"
+    ACTION_PATTERN = r"(できる|する|更新する|ロックする|解除する|表示する|拒否する|記録する)"
+    OBJECT_ACTION_PATTERN = (
+        r".+(を|に).+(する|更新する|ロックする|解除する|表示する|拒否する|記録する)"
+    )
 
     @classmethod
     def _detect_needs_context(cls, fragment: AnalysisFragment) -> list[str]:
@@ -30,19 +34,33 @@ class FragmentValidationService:
         ]
 
     @classmethod
-    def _has_unsplit_condition_clause(cls, fragment: AnalysisFragment) -> bool:
-        """条件節の後ろに本体節が続くのに未分割な断片を検出する。"""
+    def _has_main_clause(cls, text: str) -> bool:
+        """条件節の後ろに処理本体らしい節があるかを判定する。"""
+        if re.search(cls.OBJECT_ACTION_PATTERN, text):
+            return True
+        if re.search(rf"{cls.ACTOR_PATTERN}.+(は|が).+{cls.ACTION_PATTERN}", text):
+            return True
+        return re.search(cls.ACTION_PATTERN, text) is not None
+
+    @classmethod
+    def _classify_unsplit_condition_clause(
+        cls,
+        fragment: AnalysisFragment,
+    ) -> str | None:
+        """未分割の条件節を blocking / warning のどちらで扱うか返す。"""
         match = re.search(
             rf"(?P<condition>.+?{cls.CONDITION_PATTERN})(?P<main_clause>.+)",
             fragment.text,
         )
         if match is None:
-            return False
+            return None
 
         main_clause = match.group("main_clause").strip()
         if len(main_clause) < 3:
-            return False
-        return re.search(cls.MAIN_CLAUSE_PATTERN, main_clause) is not None
+            return None
+        if cls._has_main_clause(main_clause):
+            return "blocking"
+        return "warning"
 
     @classmethod
     def _build_suggestions(
@@ -65,7 +83,10 @@ class FragmentValidationService:
                 )
             )
 
-        if len(raw_fragments) == 1 and cls._has_unsplit_condition_clause(fragment):
+        unsplit_condition_level = None
+        if len(raw_fragments) == 1:
+            unsplit_condition_level = cls._classify_unsplit_condition_clause(fragment)
+        if unsplit_condition_level == "blocking":
             blocking_issues.append("condition clause remained unsplit")
             suggestions.append(
                 FragmentValidationSuggestion(
@@ -77,6 +98,20 @@ class FragmentValidationService:
                 FragmentValidationSuggestion(
                     kind="improve_profile",
                     message="document_profile に条件節パターンを追加して raw_fragment 化する",
+                )
+            )
+        elif unsplit_condition_level == "warning":
+            warning_issues.append("condition-like clause may need split")
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="split_fragment",
+                    message="条件節の後続節が弱いので split 要否を review で確認する",
+                )
+            )
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="improve_profile",
+                    message="profile 追加前に ValidationSet で誤検出しないか確認する",
                 )
             )
 

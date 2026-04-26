@@ -1,4 +1,5 @@
 from semantic_dsl_lab.config import RESOURCES_DIR
+from semantic_dsl_lab.models.fragment import AnalysisFragment, ContextWindow, RawFragment, Span
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
@@ -53,3 +54,67 @@ def test_fragment_validation_avoids_condition_false_positive_without_main_clause
     assert len(reports) == 1
     assert reports[0].blocking_issues == []
     assert reports[0].sufficient_for_ast is True
+    assert reports[0].warning_issues == []
+
+
+def test_fragment_validation_marks_weak_condition_tail_as_warning() -> None:
+    raw_fragments = [
+        RawFragment(
+            fragment_id="F-001",
+            source_ref="S1",
+            text="ログイン失敗の場合、詳細。",
+            span=Span(start=0, end=13),
+            document_profile_id="login-spec-profile",
+            base_profile_version="2026-04-26",
+            sequence=1,
+        )
+    ]
+    analysis_fragments = [
+        AnalysisFragment(
+            fragment_id="AF-001",
+            source_ref="S1",
+            text="ログイン失敗の場合、詳細。",
+            raw_fragment_ids=["F-001"],
+            context_window=ContextWindow(),
+        )
+    ]
+    reports = FragmentValidationService().validate(
+        analysis_fragments=analysis_fragments,
+        raw_fragments=raw_fragments,
+    )
+
+    assert len(reports) == 1
+    assert reports[0].blocking_issues == []
+    assert "condition-like clause may need split" in reports[0].warning_issues
+    assert reports[0].sufficient_for_ast is True
+
+
+def test_fragment_validation_marks_clear_unsplit_condition_as_blocking() -> None:
+    raw_fragments = [
+        RawFragment(
+            fragment_id="F-001",
+            source_ref="S1",
+            text="ログイン失敗の場合、システムは通知する。",
+            span=Span(start=0, end=19),
+            document_profile_id="login-spec-profile",
+            base_profile_version="2026-04-26",
+            sequence=1,
+        )
+    ]
+    analysis_fragments = [
+        AnalysisFragment(
+            fragment_id="AF-001",
+            source_ref="S1",
+            text="ログイン失敗の場合、システムは通知する。",
+            raw_fragment_ids=["F-001"],
+            context_window=ContextWindow(),
+        )
+    ]
+    reports = FragmentValidationService().validate(
+        analysis_fragments=analysis_fragments,
+        raw_fragments=raw_fragments,
+    )
+
+    assert len(reports) == 1
+    assert "condition clause remained unsplit" in reports[0].blocking_issues
+    assert reports[0].sufficient_for_ast is False
