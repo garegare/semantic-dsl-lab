@@ -13,6 +13,26 @@
 - 人間が元文と再生成文を比較して承認・修正できる
 - 承認結果を概念辞書・テンプレート・分割ルールに反映し、徐々に機械処理率を上げる
 
+## MVP入出力
+
+MVP入力:
+
+- `source_text`
+- `base_profile`
+- `document_profile`
+- concept dictionary
+- result dictionary
+- template definitions
+
+MVP出力:
+
+- `Fragment`
+- `Rule(AST)`
+- `DSL`
+- `generated_text`
+- `ReviewItem`
+- `ParseTrace`
+
 ## 基本方針
 
 ### 1. 自然文を直接JSON化しない
@@ -123,7 +143,7 @@ EVENT(C_LOGIN, RESULT_FAILURE)
 `base_profile` では、句点、接続詞、条件節、ただし書き、列挙など一般的な分割規則を扱う。
 `document_profile` では、業務文書や規約文書ごとの定型句、例外句、見出し構造、箇条書き記法などを追加調整する。
 
-`document_profile` は固定で手書きするだけでなく、レビュー結果とバリデーション結果を通して改善候補を見つけ、必要に応じてAIで最適化候補を提案する。ただし適用は人間承認前提とする。
+MVPでは `base_profile + 手書きdocument_profile` を前提とする。AIによる `document_profile` 改善候補の提案は後続フェーズで扱う。
 
 ## 全体フロー
 
@@ -136,9 +156,11 @@ EVENT(C_LOGIN, RESULT_FAILURE)
 → 係り受け解析                         [機械]
 → 用語候補抽出                         [機械]
 → 概念辞書照合                         [機械]
-→ 既知テンプレート照合                 [機械]
-→ AST生成                              [機械]
+→ CandidateGraph生成                   [機械]
+→ TemplateMatch                        [機械]
+→ AST候補生成                          [機械]
 → confidence算出                       [機械]
+→ Rule化                               [機械]
 → rule / concept / link として保存      [機械]
 → ASTからDSLを生成                      [任意]
 → ASTから確認用自然文を再生成           [機械]
@@ -153,8 +175,10 @@ EVENT(C_LOGIN, RESULT_FAILURE)
 - Parser: 形態素解析、係り受け解析
 - Terminology Extractor: 用語候補抽出、概念候補の切り出し
 - Concept Resolver: 概念辞書・結果語辞書との照合
+- CandidateGraph Builder: 構文候補と概念候補の中間表現を構築
 - Template Matcher: 既知テンプレートとの照合
-- AST Builder: AST生成と `unresolved` 抽出
+- AST Builder: AST候補生成と `unresolved` 抽出
+- Rule Assembler: confidence評価後にAST候補を `Rule` として確定
 - DSL Renderer: ASTからDSLを生成
 - Confidence Evaluator: confidence算出とレビュー要否判定
 - Text Regenerator: ASTから確認用自然文を再生成
@@ -187,8 +211,9 @@ EVENT(C_LOGIN, RESULT_FAILURE)
 
 - まず `base_profile` を適用する
 - 必要に応じて `document_profile` で追加・上書き・無効化する
-- レビューで頻出する分割ミスは `document_profile` 候補として蓄積する
-- 蓄積された候補はバリデーションを通したうえで、AIに最適化案を出させる
+- MVPでは手書きの `document_profile` を使う
+- レビューで頻出する分割ミスは後続フェーズで `document_profile` 候補として蓄積する
+- 蓄積された候補はバリデーションを通したうえで、必要に応じてAIに最適化案を出させる
 - AI提案は自動適用せず、人間承認を通して反映する
 
 ## データモデル
@@ -321,9 +346,17 @@ ASTを中核に持つruleの保存単位。
 
 フラグメント分割結果そのものを保持する。分割後の断片を first-class data として扱い、AST・レビュー・profile改善の共通参照点にする。
 
+`Fragment` は少なくとも以下の二層を区別する。
+
+- `raw_fragment`: 元文上の最小分割単位
+- `analysis_fragment`: AST生成に使う文脈付き断片
+
+`raw_fragment` は文字列上の分割結果を忠実に保持し、`analysis_fragment` は前後関係や結合結果を含めて意味解釈に使う。
+
 ```json
 {
   "fragment_id": "F-001",
+  "fragment_kind": "raw_fragment",
   "source_ref": "S1",
   "text": "ログイン失敗が5回連続した場合、",
   "span": {
@@ -345,6 +378,23 @@ ASTを中核に持つruleの保存単位。
 - 分割ミスのレビューと再現
 - `document_profile` 改善候補の抽出
 - 差分比較時の局所再解析
+
+`analysis_fragment` 例:
+
+```json
+{
+  "fragment_id": "F-010",
+  "fragment_kind": "analysis_fragment",
+  "source_ref": "S1",
+  "text": "ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
+  "raw_fragment_ids": ["F-001", "F-002"],
+  "context_window": {
+    "prev_fragment_id": null,
+    "next_fragment_id": "F-003"
+  },
+  "status": "active"
+}
+```
 
 ### Link
 
@@ -556,6 +606,102 @@ APPLIES_TO(rule, target)
 UPDATE(actor, attribute, target)
 SET(actor, attribute, target, value)
 CLEAR(actor, attribute, target)
+```
+
+### ノード型定義
+
+実装時は `op` ごとに必須フィールドを固定する。最低限の初期型は以下を想定する。
+
+`EVENT`
+
+```json
+{
+  "op": "EVENT",
+  "action": "concept_id",
+  "result": "result_id | null"
+}
+```
+
+`STATE`
+
+```json
+{
+  "op": "STATE",
+  "entity": "concept_id",
+  "state": "concept_id"
+}
+```
+
+`COUNT`
+
+```json
+{
+  "op": "COUNT",
+  "target": "ast_node",
+  "value": 5
+}
+```
+
+`CONSECUTIVE`
+
+```json
+{
+  "op": "CONSECUTIVE",
+  "target": "ast_node"
+}
+```
+
+`WHEN`
+
+```json
+{
+  "op": "WHEN",
+  "condition": "ast_node",
+  "rule": "ast_node"
+}
+```
+
+`SHALL`
+
+```json
+{
+  "op": "SHALL",
+  "actor": "concept_id",
+  "action": "concept_id",
+  "object": "concept_id"
+}
+```
+
+`MAY`
+
+```json
+{
+  "op": "MAY",
+  "actor": "concept_id",
+  "action": "concept_id",
+  "object": "concept_id"
+}
+```
+
+`EXCEPT`
+
+```json
+{
+  "op": "EXCEPT",
+  "rule_ref": "rule_id",
+  "target": "ast_node"
+}
+```
+
+`UPDATE`
+
+```json
+{
+  "op": "UPDATE",
+  "actor": "concept_id",
+  "attribute": "concept_id",
+  "target": "concept_id | null"
+}
 ```
 
 ## 既知テンプレート
@@ -845,7 +991,11 @@ WHEN(
 - 概念辞書JSON
 - 結果語辞書JSON
 - 既知テンプレート数個
-- AST生成
+- `CandidateGraph` 生成
+- `TemplateMatch`
+- AST候補生成
+- confidence評価
+- Rule化
 - ASTからDSL生成
 - 再生成文生成
 - `ReviewItem` 生成
@@ -859,6 +1009,12 @@ WHEN(
 - `concept` 辞書への追加候補生成
 - `document_profile` への追加候補生成
 - `Fragment` / `ParseTrace` を用いた修正理由の記録
+
+### Phase 2.5: profile改善の準備
+
+- レビュー結果から `document_profile` 改善候補を収集
+- `ValidationSet` を用いて改善候補の妥当性を確認
+- AIによるprofile提案を試すための評価導線を用意
 
 ### Phase 3: linkと周辺文書生成
 
@@ -897,3 +1053,14 @@ WHEN(
 - 辞書、テンプレート、profile、レビュー導線の責務分離の確認
 - `Fragment` / `ParseTrace` / `ValidationSet` を含む運用設計の確認
 - LLM利用境界の明文化
+
+## 最初のタスク
+
+Initial tasks:
+
+1. Pythonプロジェクト作成
+2. Pydanticモデル定義
+3. サンプル辞書作成
+4. `T001` / `T002` / `T003` テンプレート実装
+5. サンプル4文をAST化するテスト作成
+6. AST→DSL→再生成文を出力
