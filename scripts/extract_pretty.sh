@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+
+if [[ $# -gt 0 ]]; then
+  SOURCE_TEXT="$*"
+else
+  SOURCE_TEXT="$(cat)"
+fi
+
+if [[ -z "${SOURCE_TEXT}" ]]; then
+  echo "usage: $0 'source text'" >&2
+  echo "   or: cat input.txt | $0" >&2
+  exit 1
+fi
+
+PYTHONPATH="${ROOT_DIR}/src" python3 - "${SOURCE_TEXT}" <<'PY'
+import json
+import sys
+from collections import defaultdict
+
+from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
+
+
+def print_section(title: str) -> None:
+    print(f"\n## {title}")
+
+
+def collect_candidate_info(decision_log: list[str]) -> tuple[list[str], dict[str, list[str]]]:
+    scores: list[str] = []
+    missing: dict[str, list[str]] = defaultdict(list)
+    for line in decision_log:
+        if line.startswith("candidate:"):
+            scores.append(line.removeprefix("candidate:"))
+        elif line.startswith("candidate_missing:"):
+            _, template_id, message = line.split(":", 2)
+            missing[template_id].append(message)
+    return scores, missing
+
+
+source_text = sys.argv[1]
+pipeline = ExtractionPipeline()
+result = pipeline.extract(source_ref="CLI", source_text=source_text)
+
+print_section("元文")
+print(source_text)
+
+if not result.rules:
+    print_section("結果")
+    print("rule は生成されませんでした。")
+    sys.exit(0)
+
+trace_by_rule = {trace.rule_id: trace for trace in result.parse_traces}
+
+for rule in result.rules:
+    trace = trace_by_rule.get(rule.rule_id)
+    print_section(rule.rule_id)
+    print("元文:")
+    print(rule.source_text)
+    print("\n採用 template:")
+    print(trace.template_id if trace else "(unknown)")
+
+    if trace:
+        candidate_scores, candidate_missing = collect_candidate_info(trace.decision_log)
+        print("\n候補 template:")
+        for item in candidate_scores:
+            print(f"- {item}")
+
+        rejected = []
+        for item in candidate_scores:
+            template_id = item.split(":", 1)[0]
+            if template_id != trace.template_id:
+                messages = candidate_missing.get(template_id, [])
+                if messages:
+                    rejected.append(f"- {template_id}: " + " / ".join(messages))
+                else:
+                    rejected.append(f"- {template_id}: 条件不一致")
+
+        print("\n不採用理由:")
+        if rejected:
+            for line in rejected:
+                print(line)
+        else:
+            print("- なし")
+
+    print("\nAST:")
+    print(json.dumps(rule.ast.model_dump(mode="json"), ensure_ascii=False, indent=2))
+
+    print("\nDSL:")
+    print(rule.dsl)
+
+    print("\n再生成文:")
+    print(rule.generated_text)
+
+    print("\nconfidence:")
+    print(f"{rule.confidence:.2f}")
+
+    if rule.unresolved:
+        print("\nunresolved:")
+        for item in rule.unresolved:
+            print(f"- {item}")
+PY

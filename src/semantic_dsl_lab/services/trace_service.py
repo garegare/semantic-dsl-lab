@@ -1,4 +1,5 @@
 from semantic_dsl_lab.models.candidate_graph import CandidateGraph
+from semantic_dsl_lab.models.template import TemplateMatchResult
 from semantic_dsl_lab.models.trace import ConceptMatch, ConfidenceBreakdown, ParseTrace
 
 
@@ -9,7 +10,7 @@ class TraceService:
         self,
         rule_id: str,
         candidate_graph: CandidateGraph,
-        template_id: str | None,
+        match_result: TemplateMatchResult,
         breakdown: ConfidenceBreakdown,
     ) -> ParseTrace:
         """候補抽出から template 選択までの根拠を trace として残す。"""
@@ -27,8 +28,22 @@ class TraceService:
             trace_id=f"PT-{rule_id}",
             rule_id=rule_id,
             fragment_ids=[candidate_graph.fragment_id],
-            template_id=template_id,
+            template_id=match_result.template_id,
             concept_matches=matches,
-            decision_log=["candidate graph built", "template matched" if template_id else "template missing"],
+            decision_log=[
+                "candidate graph built",
+                *[
+                    f"candidate:{candidate.template_id}:matched={candidate.matched}:score={candidate.score:.2f}"
+                    for candidate in match_result.candidate_scores
+                ],
+                *[
+                    f"candidate_missing:{candidate.template_id}:{message}"
+                    for candidate in match_result.candidate_scores
+                    for message in candidate.missing_requirements
+                ],
+                *match_result.reasons,
+                *[f"binding:{binding.name}={binding.value}" for binding in match_result.bindings],
+                "template matched" if match_result.matched else "template missing",
+            ],
             confidence_breakdown=breakdown,
         )

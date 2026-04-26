@@ -85,15 +85,15 @@ class ExtractionPipeline:
             # 断片ごとに CandidateGraph -> Template -> AST -> Rule の順で処理する。
             parsed = self.parse_service.parse(fragment)
             candidate_graph = self.candidate_graph_service.build(fragment, parsed, concepts, results)
-            template = self.template_match_service.match(candidate_graph, templates)
-            ast, unresolved = self.ast_builder_service.build(candidate_graph, template)
+            match_result = self.template_match_service.match(candidate_graph, templates)
+            ast, unresolved = self.ast_builder_service.build(fragment.fragment_id, match_result)
             if ast is None:
                 # まだ Rule に落とせない断片はスキップする。
                 continue
 
             confidence, breakdown = self.confidence_service.evaluate(
                 candidate_graph=candidate_graph,
-                has_template=template is not None,
+                has_template=match_result.matched,
                 unresolved=unresolved,
             )
             rule = self.rule_service.create(
@@ -108,7 +108,7 @@ class ExtractionPipeline:
             rule.dsl = self.dsl_renderer_service.render(rule.ast)
             rule.generated_text = self.regeneration_service.regenerate(rule.ast)
             review_item = self.review_service.create(rule)
-            trace = self.trace_service.create(rule.rule_id, candidate_graph, template.template_id if template else None, breakdown)
+            trace = self.trace_service.create(rule.rule_id, candidate_graph, match_result, breakdown)
             rule_links = self.link_service.build(rule)
 
             rules.append(rule)
