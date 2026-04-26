@@ -25,12 +25,52 @@ def print_section(title: str) -> None:
     print(f"\n## {title}")
 
 
+def print_fragments(result) -> None:
+    print_section("raw fragments")
+    if not result.raw_fragments:
+        print("- なし")
+    else:
+        for fragment in result.raw_fragments:
+            print(f"- {fragment.fragment_id}")
+            print(f"  text: {fragment.text}")
+            print(f"  span: {fragment.span.start}..{fragment.span.end}")
+            print(f"  parent: {fragment.parent_fragment_id or '-'}")
+            if fragment.split_decisions:
+                print("  split_decisions:")
+                for decision in fragment.split_decisions:
+                    print(
+                        "    - "
+                        f"{decision.rule_id} "
+                        f"({decision.effect}, boundary={decision.boundary})"
+                    )
+            else:
+                print("  split_decisions: -")
+
+    print_section("analysis fragments")
+    if not result.analysis_fragments:
+        print("- なし")
+    else:
+        for fragment in result.analysis_fragments:
+            print(f"- {fragment.fragment_id}")
+            print(f"  text: {fragment.text}")
+            print(
+                "  raw_fragment_ids: "
+                + (", ".join(fragment.raw_fragment_ids) if fragment.raw_fragment_ids else "-")
+            )
+            print(
+                "  context: "
+                f"prev={fragment.context_window.prev_fragment_id or '-'} "
+                f"next={fragment.context_window.next_fragment_id or '-'}"
+            )
+
+
 source_text = sys.argv[1]
 pipeline = ExtractionPipeline()
 result = pipeline.extract(source_ref="CLI", source_text=source_text)
 
 print_section("元文")
 print(source_text)
+print_fragments(result)
 
 if not result.review_items:
     print_section("結果")

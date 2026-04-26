@@ -20,7 +20,12 @@ def test_candidate_graph_exposes_signals_and_resolved_slots() -> None:
         base_profile=base_profile,
         document_profile=document_profile,
     )
-    assert len(raw_fragments) == 1
+    assert len(raw_fragments) == 2
+    assert [fragment.text for fragment in raw_fragments] == [
+        "ログイン失敗が5回連続した場合、",
+        "システムはアカウントをロックする。",
+    ]
+    assert len(analysis_fragments) == 1
     concepts = ConceptRepository().load(RESOURCES_DIR / "concepts" / "login_concepts.json")
     results = ResultRepository().load(RESOURCES_DIR / "results" / "default_results.json")
     graph = CandidateGraphService().build(

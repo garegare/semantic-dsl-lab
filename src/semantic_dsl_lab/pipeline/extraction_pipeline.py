@@ -87,6 +87,11 @@ class ExtractionPipeline:
 
         for index, fragment in enumerate(analysis_fragments, start=1):
             # 断片ごとに CandidateGraph -> Template -> AST -> Rule の順で処理する。
+            fragment_raw_fragments = [
+                raw_fragment
+                for raw_fragment in raw_fragments
+                if raw_fragment.fragment_id in fragment.raw_fragment_ids
+            ]
             parsed = self.parse_service.parse(fragment)
             candidate_graph = self.candidate_graph_service.build(
                 fragment, parsed, concepts, results
@@ -118,7 +123,12 @@ class ExtractionPipeline:
             rule.generated_text = self.regeneration_service.regenerate(rule.ast)
             review_item = self.review_service.create(rule, match_result)
             trace = self.trace_service.create(
-                rule.rule_id, candidate_graph, match_result, breakdown
+                rule.rule_id,
+                fragment,
+                fragment_raw_fragments,
+                candidate_graph,
+                match_result,
+                breakdown,
             )
             rule_links = self.link_service.build(rule)
 

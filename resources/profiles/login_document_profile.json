@@ -6,13 +6,13 @@
     {
       "rule_id": "FP-001",
       "action": "add",
-      "pattern": "ただし.+対象外",
+      "pattern": "^ただし.+?は(?:、)?",
       "effect": "split_as_exception"
     },
     {
       "rule_id": "FP-002",
       "action": "override",
-      "pattern": "ロックされた.+できる",
+      "pattern": "^ロックされた.+?は(?:、)?",
       "effect": "split_as_state_condition"
     }
   ],

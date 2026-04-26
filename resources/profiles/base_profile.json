@@ -8,6 +8,12 @@
       "action": "add",
       "pattern": "。$",
       "effect": "split_sentence"
+    },
+    {
+      "rule_id": "BP-002",
+      "action": "add",
+      "pattern": "(場合|とき|時|際|なら)(、|は、|は)",
+      "effect": "split_after_condition_clause"
     }
   ],
   "status": "approved"

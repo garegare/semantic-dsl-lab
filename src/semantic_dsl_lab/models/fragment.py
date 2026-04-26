@@ -10,6 +10,15 @@ class Span(BaseModel):
     end: int
 
 
+class FragmentSplitDecision(BaseModel):
+    """fragment 分割時に採用した rule の記録。"""
+
+    rule_id: str
+    effect: str
+    pattern: str
+    boundary: int
+
+
 class Fragment(BaseModel):
     """raw / analysis の共通基底。"""
 
@@ -28,6 +37,7 @@ class RawFragment(Fragment):
     document_profile_id: str
     base_profile_version: str
     applied_rules: list[str] = Field(default_factory=list)
+    split_decisions: list[FragmentSplitDecision] = Field(default_factory=list)
     parent_fragment_id: str | None = None
     sequence: int
 

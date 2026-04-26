@@ -24,3 +24,9 @@ def test_pipeline_extracts_login_rule() -> None:
         binding.startswith("count=5")
         for binding in result.review_items[0].template_match_summary.binding_summaries
     )
+    assert "AF-001" in result.parse_traces[0].fragment_ids
+    assert "F-001" in result.parse_traces[0].fragment_ids
+    assert any(
+        line.startswith("fragment_split:F-001:rule=BP-002:effect=split_after_condition_clause")
+        for line in result.parse_traces[0].decision_log
+    )

@@ -7,10 +7,21 @@
       "case_id": "VC-001",
       "source_text": "ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
       "expected_fragments": [
-        "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
+        "ログイン失敗が5回連続した場合、",
+        "システムはアカウントをロックする。"
       ],
       "expected_template_id": "T001",
       "expected_dsl": "WHEN(COUNT(CONSECUTIVE(EVENT(C_LOGIN, RESULT_FAILURE)), 5), SHALL(C_SYSTEM, C_LOCK, C_ACCOUNT))"
+    },
+    {
+      "case_id": "VC-002",
+      "source_text": "ただし管理者アカウントはロック対象外とする。",
+      "expected_fragments": [
+        "ただし管理者アカウントは",
+        "ロック対象外とする。"
+      ],
+      "expected_template_id": "T003",
+      "expected_dsl": "EXCEPT(R-001, TARGET(C_ADMIN_ACCOUNT))"
     }
   ],
   "status": "active"
