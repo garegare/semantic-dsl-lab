@@ -33,6 +33,56 @@ def test_fragment_validation_detects_context_need_for_exception_clause() -> None
     assert any(suggestion.kind == "add_context" for suggestion in reports[0].suggestions)
 
 
+def test_fragment_validation_detects_previous_reference_context_need() -> None:
+    profile_repository = ProfileRepository()
+    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    document_profile = profile_repository.load_document(
+        RESOURCES_DIR / "profiles" / "login_document_profile.json"
+    )
+
+    raw_fragments, analysis_fragments = FragmentService().create_fragments(
+        source_ref="S1",
+        source_text="上記の場合、管理者が承認する。",
+        base_profile=base_profile,
+        document_profile=document_profile,
+    )
+    reports = FragmentValidationService().validate(
+        analysis_fragments=analysis_fragments,
+        raw_fragments=raw_fragments,
+    )
+
+    assert len(reports) == 1
+    assert reports[0].sufficient_for_ast is True
+    assert reports[0].needs_context == ["needs_previous_reference"]
+    assert reports[0].blocking_issues == []
+    assert reports[0].warning_issues == ["context dependency detected"]
+
+
+def test_fragment_validation_detects_similarity_reference_context_need() -> None:
+    profile_repository = ProfileRepository()
+    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    document_profile = profile_repository.load_document(
+        RESOURCES_DIR / "profiles" / "login_document_profile.json"
+    )
+
+    raw_fragments, analysis_fragments = FragmentService().create_fragments(
+        source_ref="S1",
+        source_text="同様とする。",
+        base_profile=base_profile,
+        document_profile=document_profile,
+    )
+    reports = FragmentValidationService().validate(
+        analysis_fragments=analysis_fragments,
+        raw_fragments=raw_fragments,
+    )
+
+    assert len(reports) == 1
+    assert reports[0].sufficient_for_ast is True
+    assert reports[0].needs_context == ["needs_similarity_reference"]
+    assert reports[0].blocking_issues == []
+    assert reports[0].warning_issues == ["context dependency detected"]
+
+
 def test_fragment_validation_avoids_condition_false_positive_without_main_clause() -> None:
     profile_repository = ProfileRepository()
     base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")

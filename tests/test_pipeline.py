@@ -27,7 +27,11 @@ def test_pipeline_extracts_login_rule() -> None:
     assert "AF-001" in result.parse_traces[0].fragment_ids
     assert "F-001" in result.parse_traces[0].fragment_ids
     assert any(
-        line.startswith("fragment_split:F-001:rule=BP-002:effect=split_after_condition_clause")
+        line
+        == (
+            "fragment_split:F-001:rule=BP-002:effect=split_after_condition_clause:"
+            "boundary=16:priority=40:confidence=0.90"
+        )
         for line in result.parse_traces[0].decision_log
     )
     assert result.fragment_validation_reports[0].analysis_fragment_id == "AF-001"
