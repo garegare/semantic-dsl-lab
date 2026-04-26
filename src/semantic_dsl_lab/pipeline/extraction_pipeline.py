@@ -63,8 +63,12 @@ class ExtractionPipeline:
         # MVP は repo 管理下の固定リソースを読む。
         concepts = self.concept_repository.load(RESOURCES_DIR / "concepts" / "login_concepts.json")
         results = self.result_repository.load(RESOURCES_DIR / "results" / "default_results.json")
-        templates = self.template_repository.load(RESOURCES_DIR / "templates" / "default_templates.json")
-        base_profile = self.profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+        templates = self.template_repository.load(
+            RESOURCES_DIR / "templates" / "default_templates.json"
+        )
+        base_profile = self.profile_repository.load_base(
+            RESOURCES_DIR / "profiles" / "base_profile.json"
+        )
         document_profile = self.profile_repository.load_document(
             RESOURCES_DIR / "profiles" / "login_document_profile.json"
         )
@@ -84,9 +88,14 @@ class ExtractionPipeline:
         for index, fragment in enumerate(analysis_fragments, start=1):
             # 断片ごとに CandidateGraph -> Template -> AST -> Rule の順で処理する。
             parsed = self.parse_service.parse(fragment)
-            candidate_graph = self.candidate_graph_service.build(fragment, parsed, concepts, results)
+            candidate_graph = self.candidate_graph_service.build(
+                fragment, parsed, concepts, results
+            )
             match_result = self.template_match_service.match(candidate_graph, templates)
-            ast, unresolved = self.ast_builder_service.build(fragment.fragment_id, match_result)
+            ast, unresolved = self.ast_builder_service.build(
+                fragment.fragment_id,
+                match_result,
+            )
             if ast is None:
                 # まだ Rule に落とせない断片はスキップする。
                 continue
@@ -107,8 +116,10 @@ class ExtractionPipeline:
             )
             rule.dsl = self.dsl_renderer_service.render(rule.ast)
             rule.generated_text = self.regeneration_service.regenerate(rule.ast)
-            review_item = self.review_service.create(rule)
-            trace = self.trace_service.create(rule.rule_id, candidate_graph, match_result, breakdown)
+            review_item = self.review_service.create(rule, match_result)
+            trace = self.trace_service.create(
+                rule.rule_id, candidate_graph, match_result, breakdown
+            )
             rule_links = self.link_service.build(rule)
 
             rules.append(rule)

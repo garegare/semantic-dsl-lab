@@ -7,12 +7,14 @@ from pydantic import BaseModel, Field
 
 class AstNodeBase(BaseModel):
     """全 AST ノードが共通で持つ基底情報。"""
+
     op: str
     source_fragment_id: str | None = None
 
 
 class EventNode(AstNodeBase):
     """イベントと結果の組を表す。"""
+
     op: Literal["EVENT"]
     action: str
     result: str | None = None
@@ -20,6 +22,7 @@ class EventNode(AstNodeBase):
 
 class StateNode(AstNodeBase):
     """エンティティの状態条件を表す。"""
+
     op: Literal["STATE"]
     entity: str
     state: str
@@ -27,18 +30,21 @@ class StateNode(AstNodeBase):
 
 class TargetNode(AstNodeBase):
     """例外や適用対象としての concept を表す。"""
+
     op: Literal["TARGET"]
     concept: str
 
 
 class ConsecutiveNode(AstNodeBase):
     """対象イベントの連続性を表す。"""
+
     op: Literal["CONSECUTIVE"]
     target: AstNode
 
 
 class CountNode(AstNodeBase):
     """対象の出現回数条件を表す。"""
+
     op: Literal["COUNT"]
     target: AstNode
     value: int
@@ -46,6 +52,7 @@ class CountNode(AstNodeBase):
 
 class ShallNode(AstNodeBase):
     """義務ルールを表す。"""
+
     op: Literal["SHALL"]
     actor: str
     action: str
@@ -54,6 +61,7 @@ class ShallNode(AstNodeBase):
 
 class MayNode(AstNodeBase):
     """許可ルールを表す。"""
+
     op: Literal["MAY"]
     actor: str
     action: str
@@ -62,6 +70,7 @@ class MayNode(AstNodeBase):
 
 class UpdateNode(AstNodeBase):
     """属性更新ルールを表す。"""
+
     op: Literal["UPDATE"]
     actor: str
     attribute: str
@@ -70,6 +79,7 @@ class UpdateNode(AstNodeBase):
 
 class WhenNode(AstNodeBase):
     """条件と本体ルールを結ぶ。"""
+
     op: Literal["WHEN"]
     condition: AstNode
     rule: AstNode
@@ -77,6 +87,7 @@ class WhenNode(AstNodeBase):
 
 class ExceptNode(AstNodeBase):
     """既存 rule に対する例外を表す。"""
+
     op: Literal["EXCEPT"]
     rule_ref: str
     target: AstNode

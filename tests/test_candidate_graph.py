@@ -1,10 +1,10 @@
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
+from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
 from semantic_dsl_lab.repositories.template_repository import TemplateRepository
 from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphService
 from semantic_dsl_lab.services.fragment_service import FragmentService
-from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.template_match_service import TemplateMatchService
 
 
@@ -31,7 +31,10 @@ def test_candidate_graph_exposes_signals_and_resolved_slots() -> None:
     )
     assert any(signal.name == "has_consecutive" for signal in graph.signals)
     assert any(slot.name == "count" and slot.value == "5" for slot in graph.resolved_slots)
-    assert any(slot.name == "event_action" and slot.value == "C_LOGIN" for slot in graph.resolved_slots)
+    assert any(
+        slot.name == "event_action" and slot.value == "C_LOGIN"
+        for slot in graph.resolved_slots
+    )
 
 
 def test_template_match_result_exposes_reasons_and_bindings() -> None:
@@ -59,9 +62,18 @@ def test_template_match_result_exposes_reasons_and_bindings() -> None:
     assert match_result.matched is True
     assert match_result.template_id == "T001"
     assert "consecutive condition detected" in match_result.reasons
-    assert any(binding.name == "count" and binding.value == "5" for binding in match_result.bindings)
-    assert any(candidate.template_id == "T001" and candidate.matched for candidate in match_result.candidate_scores)
-    assert any(candidate.template_id == "T003" and not candidate.matched for candidate in match_result.candidate_scores)
+    assert any(
+        binding.name == "count" and binding.value == "5"
+        for binding in match_result.bindings
+    )
+    assert any(
+        candidate.template_id == "T001" and candidate.matched
+        for candidate in match_result.candidate_scores
+    )
+    assert any(
+        candidate.template_id == "T003" and not candidate.matched
+        for candidate in match_result.candidate_scores
+    )
     assert any(
         candidate.template_id == "T003"
         and "ただし書きが検出できない" in candidate.missing_requirements

@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 
 class ValidationCase(BaseModel):
     """回帰確認に使う1ケース。"""
+
     case_id: str
     source_text: str
     expected_fragments: list[str] = Field(default_factory=list)
@@ -12,6 +13,7 @@ class ValidationCase(BaseModel):
 
 class ValidationSet(BaseModel):
     """template や profile の変更を検証する固定サンプル群。"""
+
     validation_set_id: str
     name: str
     document_class: str

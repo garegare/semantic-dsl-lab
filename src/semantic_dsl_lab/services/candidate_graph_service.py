@@ -70,10 +70,14 @@ class CandidateGraphService:
                         role="concept",
                         surface=surface,
                         concept_id=concept_id,
-                        evidences=[CandidateEvidence(source="dictionary", detail=surface, score=1.0)],
+                        evidences=[
+                            CandidateEvidence(source="dictionary", detail=surface, score=1.0)
+                        ],
                     )
                 )
-                self._append_resolved_slot(resolved_slots, concept_id.lower(), concept_id, "dictionary")
+                self._append_resolved_slot(
+                    resolved_slots, concept_id.lower(), concept_id, "dictionary"
+                )
                 node_index += 1
 
         for surface, result_id in result_map.items():
@@ -85,10 +89,14 @@ class CandidateGraphService:
                         role="result",
                         surface=surface,
                         result_id=result_id,
-                        evidences=[CandidateEvidence(source="result_dictionary", detail=surface, score=1.0)],
+                        evidences=[
+                            CandidateEvidence(source="result_dictionary", detail=surface, score=1.0)
+                        ],
                     )
                 )
-                self._append_resolved_slot(resolved_slots, "event_result", result_id, "result_dictionary")
+                self._append_resolved_slot(
+                    resolved_slots, "event_result", result_id, "result_dictionary"
+                )
                 node_index += 1
 
         # signal は文の特徴を表す軽量なフラグで、template matching 側が参照する。
@@ -110,14 +118,20 @@ class CandidateGraphService:
         # resolved slot は AST 化で直接使う確定候補を入れる。
         count_match = re.search(r"(\d+)回", text)
         if count_match:
-            self._append_resolved_slot(resolved_slots, "count", count_match.group(1), "surface_rule")
+            self._append_resolved_slot(
+                resolved_slots, "count", count_match.group(1), "surface_rule"
+            )
 
         if "ログイン" in text:
             self._append_resolved_slot(resolved_slots, "event_action", "C_LOGIN", "dictionary")
         if "失敗" in text:
-            self._append_resolved_slot(resolved_slots, "event_result", "RESULT_FAILURE", "result_dictionary")
+            self._append_resolved_slot(
+                resolved_slots, "event_result", "RESULT_FAILURE", "result_dictionary"
+            )
         if "成功" in text:
-            self._append_resolved_slot(resolved_slots, "event_result", "RESULT_SUCCESS", "result_dictionary")
+            self._append_resolved_slot(
+                resolved_slots, "event_result", "RESULT_SUCCESS", "result_dictionary"
+            )
         if "システム" in text:
             self._append_resolved_slot(resolved_slots, "actor", "C_SYSTEM", "dictionary")
         if "管理者" in text:
@@ -126,7 +140,9 @@ class CandidateGraphService:
             self._append_resolved_slot(resolved_slots, "object", "C_ACCOUNT", "dictionary")
             self._append_resolved_slot(resolved_slots, "target", "C_ACCOUNT", "dictionary")
         if "管理者アカウント" in text:
-            self._append_resolved_slot(resolved_slots, "exception_target", "C_ADMIN_ACCOUNT", "dictionary")
+            self._append_resolved_slot(
+                resolved_slots, "exception_target", "C_ADMIN_ACCOUNT", "dictionary"
+            )
         if "ロック解除" in text:
             self._append_resolved_slot(resolved_slots, "action", "C_UNLOCK", "dictionary")
         elif "ロック" in text:
@@ -147,7 +163,13 @@ class CandidateGraphService:
             fragment_id=fragment.fragment_id,
             text=str(parsed["text"]),
             nodes=nodes,
-            edges=[CandidateEdge(from_node_id=nodes[0].node_id, to_node_id=nodes[-1].node_id, label="cooccurs")] if len(nodes) > 1 else [],
+            edges=[
+                CandidateEdge(
+                    from_node_id=nodes[0].node_id, to_node_id=nodes[-1].node_id, label="cooccurs"
+                )
+            ]
+            if len(nodes) > 1
+            else [],
             slots=[CandidateSlot(name="concepts", node_ids=[node.node_id for node in nodes])],
             resolved_slots=resolved_slots,
             signals=signals,

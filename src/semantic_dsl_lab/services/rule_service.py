@@ -1,4 +1,5 @@
-from semantic_dsl_lab.models.rule import Rule
+from semantic_dsl_lab.models.ast import AstNode
+from semantic_dsl_lab.models.rule import Rule, RuleStatus
 
 
 class RuleService:
@@ -10,12 +11,12 @@ class RuleService:
         source_ref: str,
         source_text: str,
         fragment_id: str,
-        ast,
+        ast: AstNode,
         confidence: float,
         unresolved: list[str],
     ) -> Rule:
         """AST候補を Rule として確定する。"""
-        status = "draft" if confidence >= 0.85 else "needs_review"
+        status: RuleStatus = "draft" if confidence >= 0.85 else "needs_review"
         return Rule(
             rule_id=rule_id,
             source_ref=source_ref,

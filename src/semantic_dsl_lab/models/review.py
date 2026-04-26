@@ -2,17 +2,44 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-
 ReviewStatus = Literal["pending", "approved", "edited", "rejected"]
+ReviewTemplateCandidateStatus = Literal["selected", "matched", "rejected"]
+
+
+class ReviewTemplateCandidateSummary(BaseModel):
+    """review 画面で template 候補を表示する要約。"""
+
+    template_id: str
+    status: ReviewTemplateCandidateStatus = "rejected"
+    matched: bool = False
+    score: float = 0.0
+    summary: str = ""
+    reasons: list[str] = Field(default_factory=list)
+    missing_requirements: list[str] = Field(default_factory=list)
+
+
+class ReviewTemplateMatchSummary(BaseModel):
+    """review 画面で確認する template 適用結果の要約。"""
+
+    selected_template_id: str | None = None
+    selected_summary: str = ""
+    selected_reasons: list[str] = Field(default_factory=list)
+    binding_summaries: list[str] = Field(default_factory=list)
+    missing_binding_summaries: list[str] = Field(default_factory=list)
+    candidates: list[ReviewTemplateCandidateSummary] = Field(default_factory=list)
 
 
 class ReviewItem(BaseModel):
     """人間確認画面で扱う review 単位。"""
+
     review_id: str
     rule_id: str
     source_text: str
     generated_text: str
     confidence: float
     unresolved: list[str] = Field(default_factory=list)
+    template_match_summary: ReviewTemplateMatchSummary = Field(
+        default_factory=ReviewTemplateMatchSummary
+    )
     review_status: ReviewStatus = "pending"
     reviewer_note: str = ""

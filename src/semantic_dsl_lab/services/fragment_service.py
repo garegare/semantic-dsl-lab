@@ -31,7 +31,9 @@ class FragmentService:
                     span=Span(start=start, end=end),
                     document_profile_id=document_profile.profile_id,
                     base_profile_version=base_profile.version,
-                    applied_rules=[rule.rule_id for rule in base_profile.rules + document_profile.rules],
+                    applied_rules=[
+                        rule.rule_id for rule in base_profile.rules + document_profile.rules
+                    ],
                     sequence=index,
                 )
             )
@@ -44,8 +46,12 @@ class FragmentService:
                 text=fragment.text,
                 raw_fragment_ids=[fragment.fragment_id],
                 context_window=ContextWindow(
-                    prev_fragment_id=raw_fragments[index - 2].fragment_id if index > 1 else None,
-                    next_fragment_id=raw_fragments[index].fragment_id if index < len(raw_fragments) else None,
+                    prev_fragment_id=(
+                        raw_fragments[index - 2].fragment_id if index > 1 else None
+                    ),
+                    next_fragment_id=raw_fragments[index].fragment_id
+                    if index < len(raw_fragments)
+                    else None,
                 ),
             )
             for index, fragment in enumerate(raw_fragments, start=1)

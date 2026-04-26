@@ -49,7 +49,9 @@ class TemplateMatchService:
         """resolved slot を binding へ変換する。"""
         for slot in candidate_graph.resolved_slots:
             if slot.name == name:
-                return TemplateBinding(name=name, value=slot.value, source=slot.source, score=slot.score)
+                return TemplateBinding(
+                    name=name, value=slot.value, source=slot.source, score=slot.score
+                )
         return None
 
     def _build_result(
@@ -67,7 +69,9 @@ class TemplateMatchService:
             if (binding := self._find_slot(candidate_graph, binding_name)) is not None
         ]
         missing_bindings = [
-            binding_name for binding_name in binding_names if not any(binding.name == binding_name for binding in bindings)
+            binding_name
+            for binding_name in binding_names
+            if not any(binding.name == binding_name for binding in bindings)
         ]
         score = 1.0 if not missing_bindings else max(0.0, 1.0 - 0.1 * len(missing_bindings))
         return TemplateMatchResult(
@@ -178,7 +182,11 @@ class TemplateMatchService:
                         "lock action resolved",
                     ),
                 ],
-                ["consecutive condition detected", "failure event resolved", "lock action resolved"],
+                [
+                    "consecutive condition detected",
+                    "failure event resolved",
+                    "lock action resolved",
+                ],
                 ["event_action", "event_result", "actor", "action", "object", "count"],
             ),
             (
@@ -212,7 +220,10 @@ class TemplateMatchService:
                 )
             )
             if matched:
-                template = next((template for template in templates if template.template_id == template_id), None)
+                template = next(
+                    (template for template in templates if template.template_id == template_id),
+                    None,
+                )
                 if template is None:
                     continue
                 return self._build_result(
@@ -222,4 +233,6 @@ class TemplateMatchService:
                     binding_names,
                     candidate_scores,
                 )
-        return TemplateMatchResult(reasons=["no template matched"], candidate_scores=candidate_scores)
+        return TemplateMatchResult(
+            reasons=["no template matched"], candidate_scores=candidate_scores
+        )

@@ -2,11 +2,25 @@ from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 
 
 def test_pipeline_extracts_login_rule() -> None:
+    expected_dsl = (
+        "WHEN(COUNT(CONSECUTIVE(EVENT(C_LOGIN, RESULT_FAILURE)), 5), "
+        "SHALL(C_SYSTEM, C_LOCK, C_ACCOUNT))"
+    )
     pipeline = ExtractionPipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text="ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
     )
     assert len(result.rules) == 1
-    assert result.rules[0].dsl == "WHEN(COUNT(CONSECUTIVE(EVENT(C_LOGIN, RESULT_FAILURE)), 5), SHALL(C_SYSTEM, C_LOCK, C_ACCOUNT))"
+    assert result.rules[0].dsl == expected_dsl
     assert result.review_items[0].generated_text.startswith("ログインが5回連続で失敗した場合")
+    assert result.review_items[0].template_match_summary.selected_template_id == "T001"
+    assert result.review_items[0].template_match_summary.selected_summary.startswith("T001 を採用")
+    assert any(
+        candidate.template_id == "T001" and candidate.status == "selected"
+        for candidate in result.review_items[0].template_match_summary.candidates
+    )
+    assert any(
+        binding.startswith("count=5")
+        for binding in result.review_items[0].template_match_summary.binding_summaries
+    )
