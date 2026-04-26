@@ -130,13 +130,21 @@ class FragmentValidationService:
             fragment.context_window.prev_fragment_id is None
             and "needs_previous_rule" in needs_context
         ):
-            warning_issues.append("exception clause has no previous context")
+            warning_issues.append("unresolved_exception_scope")
             suggestions.append(
                 FragmentValidationSuggestion(
                     kind="add_context",
                     message="例外節の前文を context window に含めて review 対象にする",
                 )
             )
+
+        if (
+            fragment.context_window.prev_fragment_id is None
+            and "needs_previous_reference" in needs_context
+        ):
+            warning_issues.append("unresolved_previous_reference")
+        if "needs_similarity_reference" in needs_context:
+            warning_issues.append("unresolved_similarity_reference")
 
         return blocking_issues, warning_issues, suggestions
 

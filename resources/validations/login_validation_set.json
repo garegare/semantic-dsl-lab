@@ -6,6 +6,14 @@
     {
       "case_id": "VC-001",
       "source_text": "ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
+      "expected_blocks": [
+        {
+          "block_type": "paragraph",
+          "text": "ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
+          "depth": 0,
+          "heading_path": []
+        }
+      ],
       "expected_fragments": [
         "ログイン失敗が5回連続した場合、",
         "システムはアカウントをロックする。"
@@ -16,6 +24,14 @@
     {
       "case_id": "VC-002",
       "source_text": "ただし管理者アカウントはロック対象外とする。",
+      "expected_blocks": [
+        {
+          "block_type": "paragraph",
+          "text": "ただし管理者アカウントはロック対象外とする。",
+          "depth": 0,
+          "heading_path": []
+        }
+      ],
       "expected_fragments": [
         "ただし管理者アカウントは",
         "ロック対象外とする。"
@@ -26,7 +42,7 @@
       ],
       "expected_warning_issues": [
         "context dependency detected",
-        "exception clause has no previous context"
+        "unresolved_exception_scope"
       ],
       "expected_template_id": "T003",
       "expected_dsl": "EXCEPT(R-001, TARGET(C_ADMIN_ACCOUNT))"
@@ -34,6 +50,14 @@
     {
       "case_id": "VC-003",
       "source_text": "上記の場合、管理者が承認する。",
+      "expected_blocks": [
+        {
+          "block_type": "paragraph",
+          "text": "上記の場合、管理者が承認する。",
+          "depth": 0,
+          "heading_path": []
+        }
+      ],
       "expected_fragments": [
         "上記の場合、",
         "管理者が承認する。"
@@ -42,12 +66,21 @@
         "needs_previous_reference"
       ],
       "expected_warning_issues": [
-        "context dependency detected"
+        "context dependency detected",
+        "unresolved_previous_reference"
       ]
     },
     {
       "case_id": "VC-004",
       "source_text": "同様とする。",
+      "expected_blocks": [
+        {
+          "block_type": "paragraph",
+          "text": "同様とする。",
+          "depth": 0,
+          "heading_path": []
+        }
+      ],
       "expected_fragments": [
         "同様とする。"
       ],
@@ -55,12 +88,21 @@
         "needs_similarity_reference"
       ],
       "expected_warning_issues": [
-        "context dependency detected"
+        "context dependency detected",
+        "unresolved_similarity_reference"
       ]
     },
     {
       "case_id": "VC-005",
       "source_text": "対象外とする。",
+      "expected_blocks": [
+        {
+          "block_type": "paragraph",
+          "text": "対象外とする。",
+          "depth": 0,
+          "heading_path": []
+        }
+      ],
       "expected_fragments": [
         "対象外とする。"
       ],
@@ -70,6 +112,33 @@
       "expected_warning_issues": [
         "context dependency detected"
       ]
+    },
+    {
+      "case_id": "VC-006",
+      "source_text": "## ログイン機能\n- ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
+      "expected_blocks": [
+        {
+          "block_type": "heading",
+          "text": "ログイン機能",
+          "depth": 2,
+          "heading_path": [
+            "ログイン機能"
+          ]
+        },
+        {
+          "block_type": "list_item",
+          "text": "ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
+          "depth": 0,
+          "heading_path": [
+            "ログイン機能"
+          ]
+        }
+      ],
+      "expected_fragments": [
+        "ログイン失敗が5回連続した場合、",
+        "システムはアカウントをロックする。"
+      ],
+      "expected_dsl": "WHEN(COUNT(CONSECUTIVE(EVENT(C_LOGIN, RESULT_FAILURE)), 5), SHALL(C_SYSTEM, C_LOCK, C_ACCOUNT))"
     }
   ],
   "status": "active"

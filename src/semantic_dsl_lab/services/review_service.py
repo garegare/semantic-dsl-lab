@@ -1,3 +1,4 @@
+from semantic_dsl_lab.models.fragment import AnalysisFragment, FragmentValidationReport, RawFragment
 from semantic_dsl_lab.models.review import (
     ReviewItem,
     ReviewTemplateCandidateStatus,
@@ -6,6 +7,7 @@ from semantic_dsl_lab.models.review import (
 )
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.models.template import TemplateMatchResult
+from semantic_dsl_lab.models.trace import ParseTrace
 
 
 class ReviewService:
@@ -88,14 +90,32 @@ class ReviewService:
             candidates=candidates,
         )
 
-    def create(self, rule: Rule, match_result: TemplateMatchResult) -> ReviewItem:
+    def create(
+        self,
+        rule: Rule,
+        fragment: AnalysisFragment,
+        block_type: str | None,
+        raw_fragments: list[RawFragment],
+        fragment_validation_report: FragmentValidationReport,
+        trace: ParseTrace,
+        match_result: TemplateMatchResult,
+    ) -> ReviewItem:
         """Rule から review 画面用の項目を作る。"""
         return ReviewItem(
             review_id=f"REV-{rule.rule_id}",
             rule_id=rule.rule_id,
             source_text=rule.source_text,
+            block_type=block_type,
+            heading_path=fragment.heading_path,
+            raw_fragments=[raw_fragment.text for raw_fragment in raw_fragments],
+            analysis_fragment_text=fragment.text,
             generated_text=rule.generated_text,
             confidence=rule.confidence,
             unresolved=rule.unresolved,
+            fragment_validation_summary=[
+                *fragment_validation_report.blocking_issues,
+                *fragment_validation_report.warning_issues,
+            ],
+            trace_summary=trace.decision_log[:8],
             template_match_summary=self._build_template_summary(match_result),
         )

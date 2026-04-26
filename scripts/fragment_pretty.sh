@@ -34,6 +34,28 @@ validation_reports = result.fragment_validation_reports
 print_section("元文")
 print(source_text)
 
+print_section("document blocks")
+if not result.document_blocks:
+    print("- なし")
+else:
+    block_validation_by_id = {
+        report.block_id: report for report in result.document_block_validation_reports
+    }
+    for block in result.document_blocks:
+        validation = block_validation_by_id.get(block.block_id)
+        print(f"- {block.block_id}")
+        print(f"  type: {block.block_type}")
+        print(f"  text: {block.text}")
+        print(f"  depth: {block.depth}")
+        print(f"  heading_path: {' > '.join(block.heading_path) if block.heading_path else '-'}")
+        print(f"  parent: {block.parent_block_id or '-'}")
+        if validation is not None:
+            print("  block_issues: " + (" / ".join(validation.issues) if validation.issues else "-"))
+            print(
+                "  block_warning_issues: "
+                + (" / ".join(validation.warning_issues) if validation.warning_issues else "-")
+            )
+
 print_section("raw fragments")
 if not raw_fragments:
     print("- なし")

@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 ProfileAction = Literal["add", "override", "disable"]
+TargetLayer = Literal["document_block", "raw_fragment", "analysis_fragment"]
 
 
 class FragmentRule(BaseModel):
@@ -12,6 +13,7 @@ class FragmentRule(BaseModel):
     action: ProfileAction
     pattern: str
     effect: str
+    target_layer: TargetLayer = "raw_fragment"
     priority: int = 100
     confidence: float = 0.8
 

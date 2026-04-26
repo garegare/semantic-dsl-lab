@@ -1,24 +1,32 @@
 from semantic_dsl_lab.config import RESOURCES_DIR
+from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
 from semantic_dsl_lab.repositories.template_repository import TemplateRepository
 from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphService
+from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.template_match_service import TemplateMatchService
 
 
-def test_candidate_graph_exposes_signals_and_resolved_slots() -> None:
+def create_fragments(source_text: str) -> tuple[list[RawFragment], list[AnalysisFragment]]:
     profile_repository = ProfileRepository()
     base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
     document_profile = profile_repository.load_document(
         RESOURCES_DIR / "profiles" / "login_document_profile.json"
     )
-    raw_fragments, analysis_fragments = FragmentService().create_fragments(
-        source_ref="S1",
-        source_text="ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
+    parse_result = DocumentParserService().parse(source_ref="S1", source_text=source_text)
+    return FragmentService().create_fragments(
+        parse_result=parse_result,
         base_profile=base_profile,
         document_profile=document_profile,
+    )
+
+
+def test_candidate_graph_exposes_signals_and_resolved_slots() -> None:
+    raw_fragments, analysis_fragments = create_fragments(
+        "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
     )
     assert len(raw_fragments) == 2
     assert [fragment.text for fragment in raw_fragments] == [
@@ -40,19 +48,18 @@ def test_candidate_graph_exposes_signals_and_resolved_slots() -> None:
         slot.name == "event_action" and slot.value == "C_LOGIN"
         for slot in graph.resolved_slots
     )
+    assert any(
+        evidence.source_fragment_id == "AF-001"
+        and evidence.source_block_id == "B-001"
+        and evidence.evidence_type == "fragment_text"
+        for node in graph.nodes
+        for evidence in node.evidences
+    )
 
 
 def test_template_match_result_exposes_reasons_and_bindings() -> None:
-    profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
-    document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "login_document_profile.json"
-    )
-    _, analysis_fragments = FragmentService().create_fragments(
-        source_ref="S1",
-        source_text="ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
-        base_profile=base_profile,
-        document_profile=document_profile,
+    _, analysis_fragments = create_fragments(
+        "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
     )
     concepts = ConceptRepository().load(RESOURCES_DIR / "concepts" / "login_concepts.json")
     results = ResultRepository().load(RESOURCES_DIR / "results" / "default_results.json")

@@ -25,6 +25,7 @@ class ParseTrace(BaseModel):
     trace_id: str
     rule_id: str
     fragment_ids: list[str] = Field(default_factory=list)
+    block_ids: list[str] = Field(default_factory=list)
     template_id: str | None = None
     concept_matches: list[ConceptMatch] = Field(default_factory=list)
     profile_rules: list[str] = Field(default_factory=list)

@@ -28,6 +28,30 @@ def print_section(title: str) -> None:
 
 
 def print_fragments(result) -> None:
+    print_section("document blocks")
+    if not result.document_blocks:
+        print("- なし")
+    else:
+        validation_by_block = {
+            report.block_id: report for report in result.document_block_validation_reports
+        }
+        for block in result.document_blocks:
+            report = validation_by_block.get(block.block_id)
+            print(f"- {block.block_id}")
+            print(f"  type: {block.block_type}")
+            print(f"  text: {block.text}")
+            print(f"  depth: {block.depth}")
+            print(
+                "  heading_path: "
+                + (" > ".join(block.heading_path) if block.heading_path else "-")
+            )
+            if report is not None:
+                print("  block_issues: " + (" / ".join(report.issues) if report.issues else "-"))
+                print(
+                    "  block_warning_issues: "
+                    + (" / ".join(report.warning_issues) if report.warning_issues else "-")
+                )
+
     print_section("raw fragments")
     if not result.raw_fragments:
         print("- なし")

@@ -7,6 +7,10 @@ class CandidateEvidence(BaseModel):
     source: str
     detail: str
     score: float = 0.0
+    source_block_id: str | None = None
+    source_fragment_id: str | None = None
+    heading_path: list[str] = Field(default_factory=list)
+    evidence_type: str = "fragment_text"
 
 
 class CandidateNode(BaseModel):

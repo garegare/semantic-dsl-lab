@@ -37,7 +37,9 @@ class TraceService:
         split_logs = [
             (
                 f"fragment_split:{raw_fragment.fragment_id}:"
-                f"rule={decision.rule_id}:effect={decision.effect}:boundary={decision.boundary}"
+                f"rule={decision.rule_id}:effect={decision.effect}:"
+                f"boundary={decision.boundary}:priority={decision.priority}:"
+                f"confidence={decision.confidence:.2f}"
             )
             for raw_fragment in raw_fragments
             for decision in raw_fragment.split_decisions
@@ -61,14 +63,41 @@ class TraceService:
             trace_id=f"PT-{rule_id}",
             rule_id=rule_id,
             fragment_ids=[fragment.fragment_id, *fragment.raw_fragment_ids],
+            block_ids=[
+                source_block_id
+                for source_block_id in fragment.source_block_ids
+                if source_block_id is not None
+            ],
             template_id=match_result.template_id,
             concept_matches=matches,
             profile_rules=profile_rules,
             decision_log=[
                 *[
+                    f"document_block:{raw_fragment.source_block_id}:"
+                    f"heading_path={' > '.join(raw_fragment.heading_path) or '-'}"
+                    for raw_fragment in raw_fragments
+                    if raw_fragment.source_block_id is not None
+                ],
+                *[
+                    f"fragment_from_block:{raw_fragment_id}:block={source_block_id}"
+                    for raw_fragment_id, source_block_id in zip(
+                        fragment.raw_fragment_ids,
+                        [
+                            raw_fragment.source_block_id
+                            for raw_fragment in raw_fragments
+                        ],
+                        strict=False,
+                    )
+                    if source_block_id is not None
+                ],
+                *[
                     f"analysis_fragment:{fragment.fragment_id}:raw={raw_fragment_id}"
                     for raw_fragment_id in fragment.raw_fragment_ids
                 ],
+                (
+                    f"heading_context:{fragment.fragment_id}:"
+                    f"{' > '.join(fragment.heading_path) or '-'}"
+                ),
                 *split_logs,
                 *validation_logs,
                 "candidate graph built",

@@ -1,22 +1,28 @@
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.fragment import AnalysisFragment, ContextWindow, RawFragment, Span
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
+from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
 
 
-def test_fragment_validation_detects_context_need_for_exception_clause() -> None:
+def create_fragments(source_text: str) -> tuple[list[RawFragment], list[AnalysisFragment]]:
     profile_repository = ProfileRepository()
     base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
     document_profile = profile_repository.load_document(
         RESOURCES_DIR / "profiles" / "login_document_profile.json"
     )
-
-    raw_fragments, analysis_fragments = FragmentService().create_fragments(
-        source_ref="S1",
-        source_text="ただし管理者アカウントはロック対象外とする。",
+    parse_result = DocumentParserService().parse(source_ref="S1", source_text=source_text)
+    return FragmentService().create_fragments(
+        parse_result=parse_result,
         base_profile=base_profile,
         document_profile=document_profile,
+    )
+
+
+def test_fragment_validation_detects_context_need_for_exception_clause() -> None:
+    raw_fragments, analysis_fragments = create_fragments(
+        "ただし管理者アカウントはロック対象外とする。"
     )
     reports = FragmentValidationService().validate(
         analysis_fragments=analysis_fragments,
@@ -29,23 +35,12 @@ def test_fragment_validation_detects_context_need_for_exception_clause() -> None
     assert "needs_previous_rule" in reports[0].needs_context
     assert reports[0].blocking_issues == []
     assert "context dependency detected" in reports[0].warning_issues
-    assert "exception clause has no previous context" in reports[0].warning_issues
+    assert "unresolved_exception_scope" in reports[0].warning_issues
     assert any(suggestion.kind == "add_context" for suggestion in reports[0].suggestions)
 
 
 def test_fragment_validation_detects_previous_reference_context_need() -> None:
-    profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
-    document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "login_document_profile.json"
-    )
-
-    raw_fragments, analysis_fragments = FragmentService().create_fragments(
-        source_ref="S1",
-        source_text="上記の場合、管理者が承認する。",
-        base_profile=base_profile,
-        document_profile=document_profile,
-    )
+    raw_fragments, analysis_fragments = create_fragments("上記の場合、管理者が承認する。")
     reports = FragmentValidationService().validate(
         analysis_fragments=analysis_fragments,
         raw_fragments=raw_fragments,
@@ -55,22 +50,14 @@ def test_fragment_validation_detects_previous_reference_context_need() -> None:
     assert reports[0].sufficient_for_ast is True
     assert reports[0].needs_context == ["needs_previous_reference"]
     assert reports[0].blocking_issues == []
-    assert reports[0].warning_issues == ["context dependency detected"]
+    assert reports[0].warning_issues == [
+        "context dependency detected",
+        "unresolved_previous_reference",
+    ]
 
 
 def test_fragment_validation_detects_similarity_reference_context_need() -> None:
-    profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
-    document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "login_document_profile.json"
-    )
-
-    raw_fragments, analysis_fragments = FragmentService().create_fragments(
-        source_ref="S1",
-        source_text="同様とする。",
-        base_profile=base_profile,
-        document_profile=document_profile,
-    )
+    raw_fragments, analysis_fragments = create_fragments("同様とする。")
     reports = FragmentValidationService().validate(
         analysis_fragments=analysis_fragments,
         raw_fragments=raw_fragments,
@@ -80,22 +67,14 @@ def test_fragment_validation_detects_similarity_reference_context_need() -> None
     assert reports[0].sufficient_for_ast is True
     assert reports[0].needs_context == ["needs_similarity_reference"]
     assert reports[0].blocking_issues == []
-    assert reports[0].warning_issues == ["context dependency detected"]
+    assert reports[0].warning_issues == [
+        "context dependency detected",
+        "unresolved_similarity_reference",
+    ]
 
 
 def test_fragment_validation_avoids_condition_false_positive_without_main_clause() -> None:
-    profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
-    document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "login_document_profile.json"
-    )
-
-    raw_fragments, analysis_fragments = FragmentService().create_fragments(
-        source_ref="S1",
-        source_text="ログイン失敗の場合、",
-        base_profile=base_profile,
-        document_profile=document_profile,
-    )
+    raw_fragments, analysis_fragments = create_fragments("ログイン失敗の場合、")
     reports = FragmentValidationService().validate(
         analysis_fragments=analysis_fragments,
         raw_fragments=raw_fragments,

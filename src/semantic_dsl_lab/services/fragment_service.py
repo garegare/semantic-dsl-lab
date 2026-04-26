@@ -1,5 +1,6 @@
 import re
 
+from semantic_dsl_lab.models.document_block import DocumentBlock, DocumentParseResult
 from semantic_dsl_lab.models.fragment import (
     AnalysisFragment,
     ContextWindow,
@@ -11,35 +12,24 @@ from semantic_dsl_lab.models.profile import BaseProfile, DocumentProfile, Fragme
 
 
 class FragmentService:
-    """入力文を raw / analysis fragment に分ける service。"""
+    """DocumentBlock から raw / analysis fragment を作る service。"""
 
-    @staticmethod
-    def _trim_span(text: str, start: int, end: int) -> tuple[str, int, int]:
-        """前後の空白を落としつつ span を補正する。"""
-        segment = text[start:end]
-        left_trimmed = len(segment) - len(segment.lstrip())
-        right_trimmed = len(segment) - len(segment.rstrip())
-        trimmed_start = start + left_trimmed
-        trimmed_end = end - right_trimmed
-        return text[trimmed_start:trimmed_end], trimmed_start, trimmed_end
-
-    def _split_sentences(self, source_text: str) -> list[tuple[str, int, int]]:
-        """句点単位で元文を sentence として切り出す。"""
-        sentences: list[tuple[str, int, int]] = []
-        for match in re.finditer(r"[^。]+。|[^。]+$", source_text):
-            sentence, start, end = self._trim_span(source_text, match.start(), match.end())
-            if sentence:
-                sentences.append((sentence, start, end))
-        return sentences
+    FRAGMENTABLE_BLOCK_TYPES = {"paragraph", "list_item", "note", "unknown"}
 
     @staticmethod
     def _resolve_fragment_rules(
         base_profile: BaseProfile,
         document_profile: DocumentProfile,
     ) -> list[FragmentRule]:
-        """base と document の rule を優先度つきで並べる。"""
-        active_rules = {rule.effect: rule for rule in base_profile.rules}
+        """raw_fragment 層向け rule を優先度順に解決する。"""
+        active_rules = {
+            rule.effect: rule
+            for rule in base_profile.rules
+            if rule.target_layer == "raw_fragment"
+        }
         for rule in document_profile.rules:
+            if rule.target_layer != "raw_fragment":
+                continue
             if rule.action in {"add", "override"}:
                 active_rules[rule.effect] = rule
             elif rule.action == "disable":
@@ -51,7 +41,7 @@ class FragmentService:
 
     @staticmethod
     def _find_boundary_by_rule(text: str, rule: FragmentRule) -> int | None:
-        """rule.pattern の一致終端を分割境界として返す。"""
+        """rule.pattern の一致終端を split boundary として返す。"""
         match = re.search(rule.pattern, text)
         if match is None:
             return None
@@ -62,7 +52,7 @@ class FragmentService:
         text: str,
         rules: list[FragmentRule],
     ) -> list[FragmentSplitDecision]:
-        """sentence 内で raw_fragment を切る位置と根拠を返す。"""
+        """block text 内で分割位置と根拠を返す。"""
         decisions_by_boundary: dict[int, FragmentSplitDecision] = {}
         supported_effects = {
             "split_after_condition_clause",
@@ -76,8 +66,7 @@ class FragmentService:
             boundary = self._find_boundary_by_rule(text, rule)
             if boundary is None or not 0 < boundary < len(text):
                 continue
-            existing_decision = decisions_by_boundary.get(boundary)
-            if existing_decision is None:
+            if boundary not in decisions_by_boundary:
                 decisions_by_boundary[boundary] = FragmentSplitDecision(
                     rule_id=rule.rule_id,
                     effect=rule.effect,
@@ -89,104 +78,129 @@ class FragmentService:
 
         return [decisions_by_boundary[boundary] for boundary in sorted(decisions_by_boundary)]
 
-    def _split_sentence_to_raw_parts(
+    def _split_block_to_raw_parts(
         self,
-        sentence_text: str,
-        sentence_start: int,
+        text: str,
+        span_start: int,
         rules: list[FragmentRule],
     ) -> tuple[list[tuple[str, int, int]], list[FragmentSplitDecision]]:
-        """sentence を raw_fragment 候補へ再分割する。"""
-        split_decisions = self._find_clause_boundaries(sentence_text, rules)
+        """sentence text を raw fragment 候補へ分割する。"""
+        split_decisions = self._find_clause_boundaries(text, rules)
         if not split_decisions:
             return (
-                [(sentence_text, sentence_start, sentence_start + len(sentence_text))],
+                [(text, span_start, span_start + len(text))],
                 [],
             )
 
         raw_parts: list[tuple[str, int, int]] = []
         part_start = 0
         for decision in split_decisions:
-            boundary = decision.boundary
             raw_parts.append(
                 (
-                    sentence_text[part_start:boundary],
-                    sentence_start + part_start,
-                    sentence_start + boundary,
+                    text[part_start : decision.boundary],
+                    span_start + part_start,
+                    span_start + decision.boundary,
                 )
             )
-            part_start = boundary
+            part_start = decision.boundary
 
         raw_parts.append(
             (
-                sentence_text[part_start:],
-                sentence_start + part_start,
-                sentence_start + len(sentence_text),
+                text[part_start:],
+                span_start + part_start,
+                span_start + len(text),
             )
         )
         return raw_parts, split_decisions
 
+    @staticmethod
+    def _split_block_to_sentences(
+        block: DocumentBlock,
+    ) -> list[tuple[str, int]]:
+        """block text を sentence 単位に切り出す。"""
+        sentences: list[tuple[str, int]] = []
+        block_text = block.text
+        base_start = block.span.start if block.span is not None else 0
+        for match in re.finditer(r"[^。]+。|[^。]+$", block_text):
+            sentence_text = block_text[match.start() : match.end()].strip()
+            if sentence_text:
+                sentences.append((sentence_text, base_start + match.start()))
+        return sentences or [(block_text, base_start)]
+
     def create_fragments(
         self,
-        source_ref: str,
-        source_text: str,
+        parse_result: DocumentParseResult,
         base_profile: BaseProfile,
         document_profile: DocumentProfile,
     ) -> tuple[list[RawFragment], list[AnalysisFragment]]:
-        """source_text を raw_fragment と analysis_fragment に分ける。"""
+        """DocumentParseResult を raw / analysis fragment に変換する。"""
         raw_fragments: list[RawFragment] = []
-        raw_groups: list[list[RawFragment]] = []
-        fragment_rules = self._resolve_fragment_rules(base_profile, document_profile)
-        sentences = self._split_sentences(source_text)
-
-        raw_index = 1
-        for sentence_index, (sentence_text, sentence_start, _) in enumerate(
-            sentences,
-            start=1,
-        ):
-            raw_parts, split_decisions = self._split_sentence_to_raw_parts(
-                sentence_text,
-                sentence_start,
-                fragment_rules,
-            )
-            parent_fragment_id = (
-                f"SENT-{sentence_index:03d}" if len(raw_parts) > 1 else None
-            )
-            group: list[RawFragment] = []
-
-            for part_text, part_start, part_end in raw_parts:
-                raw_fragment = RawFragment(
-                    fragment_id=f"F-{raw_index:03d}",
-                    source_ref=source_ref,
-                    text=part_text,
-                    span=Span(start=part_start, end=part_end),
-                    document_profile_id=document_profile.profile_id,
-                    base_profile_version=base_profile.version,
-                    applied_rules=[rule.rule_id for rule in fragment_rules],
-                    split_decisions=split_decisions,
-                    parent_fragment_id=parent_fragment_id,
-                    sequence=raw_index,
-                )
-                raw_fragments.append(raw_fragment)
-                group.append(raw_fragment)
-                raw_index += 1
-
-            raw_groups.append(group)
-
         analysis_fragments: list[AnalysisFragment] = []
-        for index, group in enumerate(raw_groups, start=1):
-            analysis_fragments.append(
-                AnalysisFragment(
-                    fragment_id=f"AF-{index:03d}",
-                    source_ref=source_ref,
-                    text="".join(fragment.text for fragment in group),
-                    raw_fragment_ids=[fragment.fragment_id for fragment in group],
-                    context_window=ContextWindow(
-                        prev_fragment_id=f"AF-{index - 1:03d}" if index > 1 else None,
-                        next_fragment_id=(
-                            f"AF-{index + 1:03d}" if index < len(raw_groups) else None
-                        ),
-                    ),
+        fragment_rules = self._resolve_fragment_rules(base_profile, document_profile)
+        raw_index = 1
+        analysis_index = 1
+
+        for block in parse_result.blocks:
+            if block.block_type not in self.FRAGMENTABLE_BLOCK_TYPES:
+                continue
+            for sentence_index, (sentence_text, sentence_start) in enumerate(
+                self._split_block_to_sentences(block),
+                start=1,
+            ):
+                raw_parts, split_decisions = self._split_block_to_raw_parts(
+                    sentence_text,
+                    sentence_start,
+                    fragment_rules,
                 )
+                parent_fragment_id = (
+                    f"BLK-{block.block_id}-{sentence_index:03d}"
+                    if len(raw_parts) > 1
+                    else None
+                )
+                group: list[RawFragment] = []
+
+                for part_text, part_start, part_end in raw_parts:
+                    raw_fragment = RawFragment(
+                        fragment_id=f"F-{raw_index:03d}",
+                        source_ref=parse_result.source_ref,
+                        text=part_text,
+                        span=Span(start=part_start, end=part_end),
+                        document_profile_id=document_profile.profile_id,
+                        base_profile_version=base_profile.version,
+                        applied_rules=[rule.rule_id for rule in fragment_rules],
+                        split_decisions=split_decisions,
+                        source_block_id=block.block_id,
+                        heading_path=block.heading_path,
+                        parent_fragment_id=parent_fragment_id,
+                        sequence=raw_index,
+                    )
+                    raw_fragments.append(raw_fragment)
+                    group.append(raw_fragment)
+                    raw_index += 1
+
+                analysis_fragments.append(
+                    AnalysisFragment(
+                        fragment_id=f"AF-{analysis_index:03d}",
+                        source_ref=parse_result.source_ref,
+                        text="".join(fragment.text for fragment in group),
+                        raw_fragment_ids=[fragment.fragment_id for fragment in group],
+                        source_block_ids=[block.block_id],
+                        heading_path=block.heading_path,
+                        context_window=ContextWindow(),
+                    )
+                )
+                analysis_index += 1
+
+        for index, fragment in enumerate(analysis_fragments):
+            prev_fragment_id = analysis_fragments[index - 1].fragment_id if index > 0 else None
+            next_fragment_id = (
+                analysis_fragments[index + 1].fragment_id
+                if index + 1 < len(analysis_fragments)
+                else None
+            )
+            fragment.context_window = ContextWindow(
+                prev_fragment_id=prev_fragment_id,
+                next_fragment_id=next_fragment_id,
             )
 
         return raw_fragments, analysis_fragments

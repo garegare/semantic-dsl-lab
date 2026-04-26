@@ -59,6 +59,8 @@ class RawFragment(Fragment):
     base_profile_version: str
     applied_rules: list[str] = Field(default_factory=list)
     split_decisions: list[FragmentSplitDecision] = Field(default_factory=list)
+    source_block_id: str | None = None
+    heading_path: list[str] = Field(default_factory=list)
     parent_fragment_id: str | None = None
     sequence: int
 
@@ -75,4 +77,6 @@ class AnalysisFragment(Fragment):
 
     fragment_kind: Literal["analysis_fragment"] = "analysis_fragment"
     raw_fragment_ids: list[str] = Field(default_factory=list)
+    source_block_ids: list[str] = Field(default_factory=list)
+    heading_path: list[str] = Field(default_factory=list)
     context_window: ContextWindow = Field(default_factory=ContextWindow)

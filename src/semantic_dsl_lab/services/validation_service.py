@@ -55,6 +55,34 @@ class ValidationService:
                 source_ref=case.case_id,
                 source_text=case.source_text,
             )
+            if case.expected_blocks:
+                actual_blocks = [
+                    {
+                        "block_type": block.block_type,
+                        "text": block.text,
+                        "depth": block.depth,
+                        "heading_path": block.heading_path,
+                    }
+                    for block in result.document_blocks
+                ]
+                expected_blocks = [
+                    {
+                        "block_type": block.block_type,
+                        "text": block.text,
+                        "depth": block.depth,
+                        "heading_path": block.heading_path,
+                    }
+                    for block in case.expected_blocks
+                ]
+                if actual_blocks != expected_blocks:
+                    self._append_issue(
+                        issues,
+                        case,
+                        "expected_blocks",
+                        str(expected_blocks),
+                        str(actual_blocks),
+                    )
+
             actual_fragments = [fragment.text for fragment in result.raw_fragments]
             if case.expected_fragments and actual_fragments != case.expected_fragments:
                 self._append_issue(

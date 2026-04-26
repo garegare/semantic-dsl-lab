@@ -71,7 +71,17 @@ class CandidateGraphService:
                         surface=surface,
                         concept_id=concept_id,
                         evidences=[
-                            CandidateEvidence(source="dictionary", detail=surface, score=1.0)
+                            CandidateEvidence(
+                                source="dictionary",
+                                detail=surface,
+                                score=1.0,
+                                source_block_id=fragment.source_block_ids[0]
+                                if fragment.source_block_ids
+                                else None,
+                                source_fragment_id=fragment.fragment_id,
+                                heading_path=fragment.heading_path,
+                                evidence_type="fragment_text",
+                            )
                         ],
                     )
                 )
@@ -90,7 +100,17 @@ class CandidateGraphService:
                         surface=surface,
                         result_id=result_id,
                         evidences=[
-                            CandidateEvidence(source="result_dictionary", detail=surface, score=1.0)
+                            CandidateEvidence(
+                                source="result_dictionary",
+                                detail=surface,
+                                score=1.0,
+                                source_block_id=fragment.source_block_ids[0]
+                                if fragment.source_block_ids
+                                else None,
+                                source_fragment_id=fragment.fragment_id,
+                                heading_path=fragment.heading_path,
+                                evidence_type="fragment_text",
+                            )
                         ],
                     )
                 )
@@ -155,6 +175,30 @@ class CandidateGraphService:
             self._append_resolved_slot(resolved_slots, "state", "LOCKED", "surface_rule")
         if "ただし" in text:
             self._append_resolved_slot(resolved_slots, "rule_ref", "R-001", "heuristic")
+
+        if any("ログイン" in heading for heading in fragment.heading_path):
+            nodes.append(
+                CandidateNode(
+                    node_id=f"N-{node_index:03d}",
+                    role="context",
+                    surface=" / ".join(fragment.heading_path),
+                    concept_id="C_LOGIN",
+                    evidences=[
+                        CandidateEvidence(
+                            source="heading_context",
+                            detail=" / ".join(fragment.heading_path),
+                            score=0.6,
+                            source_block_id=fragment.source_block_ids[0]
+                            if fragment.source_block_ids
+                            else None,
+                            source_fragment_id=fragment.fragment_id,
+                            heading_path=fragment.heading_path,
+                            evidence_type="heading_context",
+                        )
+                    ],
+                )
+            )
+            node_index += 1
 
         # 主要語が一つも取れない場合だけ unresolved とする。
         unresolved = [] if nodes else ["no_dictionary_match"]

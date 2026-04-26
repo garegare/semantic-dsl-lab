@@ -32,6 +32,13 @@ print(f"issues: {len(report.issues)}")
 print_section("cases")
 for case in validation_set.cases:
     print(f"- {case.case_id}: {case.source_text}")
+    if case.expected_blocks:
+        print("  expected_blocks:")
+        for block in case.expected_blocks:
+            print(
+                f"    - {block.block_type}: {block.text} "
+                f"(depth={block.depth}, heading_path={block.heading_path})"
+            )
     if case.expected_fragments:
         print("  expected_fragments:")
         for fragment in case.expected_fragments:

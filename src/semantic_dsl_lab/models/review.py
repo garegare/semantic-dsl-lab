@@ -35,9 +35,15 @@ class ReviewItem(BaseModel):
     review_id: str
     rule_id: str
     source_text: str
+    block_type: str | None = None
+    heading_path: list[str] = Field(default_factory=list)
+    raw_fragments: list[str] = Field(default_factory=list)
+    analysis_fragment_text: str = ""
     generated_text: str
     confidence: float
     unresolved: list[str] = Field(default_factory=list)
+    fragment_validation_summary: list[str] = Field(default_factory=list)
+    trace_summary: list[str] = Field(default_factory=list)
     template_match_summary: ReviewTemplateMatchSummary = Field(
         default_factory=ReviewTemplateMatchSummary
     )

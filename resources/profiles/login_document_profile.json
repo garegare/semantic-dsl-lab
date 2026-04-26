@@ -8,6 +8,7 @@
       "action": "add",
       "pattern": "^ただし.+?は(?:、)?",
       "effect": "split_as_exception",
+      "target_layer": "raw_fragment",
       "priority": 20,
       "confidence": 0.96
     },
@@ -16,6 +17,7 @@
       "action": "override",
       "pattern": "^ロックされた.+?は(?:、)?",
       "effect": "split_as_state_condition",
+      "target_layer": "raw_fragment",
       "priority": 30,
       "confidence": 0.93
     }

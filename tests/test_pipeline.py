@@ -12,6 +12,11 @@ def test_pipeline_extracts_login_rule() -> None:
         source_text="ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
     )
     assert len(result.rules) == 1
+    assert result.document_parse_result is not None
+    assert result.document_blocks[0].block_type == "paragraph"
+    assert result.document_block_validation_reports[0].warning_issues == [
+        "missing_heading_context"
+    ]
     assert result.rules[0].dsl == expected_dsl
     assert result.review_items[0].generated_text.startswith("ログインが5回連続で失敗した場合")
     assert result.review_items[0].template_match_summary.selected_template_id == "T001"
@@ -26,6 +31,7 @@ def test_pipeline_extracts_login_rule() -> None:
     )
     assert "AF-001" in result.parse_traces[0].fragment_ids
     assert "F-001" in result.parse_traces[0].fragment_ids
+    assert "B-001" in result.parse_traces[0].block_ids
     assert any(
         line
         == (
@@ -36,6 +42,8 @@ def test_pipeline_extracts_login_rule() -> None:
     )
     assert result.fragment_validation_reports[0].analysis_fragment_id == "AF-001"
     assert result.fragment_validation_reports[0].sufficient_for_ast is True
+    assert result.review_items[0].heading_path == []
+    assert result.review_items[0].block_type == "paragraph"
 
 
 def test_pipeline_exposes_fragment_validation_for_exception_clause() -> None:
@@ -55,5 +63,9 @@ def test_pipeline_exposes_fragment_validation_for_exception_clause() -> None:
     )
     assert any(
         line == "fragment_validation:AF-001:warning_issue=context dependency detected"
+        for line in result.parse_traces[0].decision_log
+    )
+    assert any(
+        line == "fragment_validation:AF-001:warning_issue=unresolved_exception_scope"
         for line in result.parse_traces[0].decision_log
     )

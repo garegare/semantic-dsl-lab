@@ -1,6 +1,13 @@
+from pathlib import Path
+
 from pydantic import BaseModel, Field
 
 from semantic_dsl_lab.config import RESOURCES_DIR
+from semantic_dsl_lab.models.document_block import (
+    DocumentBlock,
+    DocumentBlockValidationReport,
+    DocumentParseResult,
+)
 from semantic_dsl_lab.models.fragment import (
     AnalysisFragment,
     FragmentValidationReport,
@@ -18,6 +25,8 @@ from semantic_dsl_lab.repositories.template_repository import TemplateRepository
 from semantic_dsl_lab.services.ast_builder_service import AstBuilderService
 from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphService
 from semantic_dsl_lab.services.confidence_service import ConfidenceService
+from semantic_dsl_lab.services.document_parser_service import DocumentParserService
+from semantic_dsl_lab.services.document_validation_service import DocumentValidationService
 from semantic_dsl_lab.services.dsl_renderer_service import DslRendererService
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
@@ -34,6 +43,11 @@ from semantic_dsl_lab.services.trace_service import TraceService
 class ExtractionResult(BaseModel):
     """抽出パイプラインの返却値をまとめた DTO。"""
 
+    document_parse_result: DocumentParseResult | None = None
+    document_blocks: list[DocumentBlock] = Field(default_factory=list)
+    document_block_validation_reports: list[DocumentBlockValidationReport] = Field(
+        default_factory=list
+    )
     raw_fragments: list[RawFragment] = Field(default_factory=list)
     analysis_fragments: list[AnalysisFragment] = Field(default_factory=list)
     fragment_validation_reports: list[FragmentValidationReport] = Field(default_factory=list)
@@ -56,6 +70,8 @@ class ExtractionPipeline:
         self.template_repository = TemplateRepository()
         self.profile_repository = ProfileRepository()
 
+        self.document_parser_service = DocumentParserService()
+        self.document_validation_service = DocumentValidationService()
         self.fragment_service = FragmentService()
         self.fragment_validation_service = FragmentValidationService()
         self.profile_improvement_service = ProfileImprovementService()
@@ -71,24 +87,44 @@ class ExtractionPipeline:
         self.trace_service = TraceService()
         self.link_service = LinkService()
 
-    def extract(self, source_ref: str, source_text: str) -> ExtractionResult:
+    def extract(
+        self,
+        source_ref: str,
+        source_text: str,
+        base_profile_path: Path | None = None,
+        document_profile_path: Path | None = None,
+        concepts_path: Path | None = None,
+        results_path: Path | None = None,
+        templates_path: Path | None = None,
+    ) -> ExtractionResult:
         """source_text を Fragment / Rule / ReviewItem まで一気通しで変換する。"""
         # MVP は repo 管理下の固定リソースを読む。
-        concepts = self.concept_repository.load(RESOURCES_DIR / "concepts" / "login_concepts.json")
-        results = self.result_repository.load(RESOURCES_DIR / "results" / "default_results.json")
+        concepts = self.concept_repository.load(
+            concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json"
+        )
+        results = self.result_repository.load(
+            results_path or RESOURCES_DIR / "results" / "default_results.json"
+        )
         templates = self.template_repository.load(
-            RESOURCES_DIR / "templates" / "default_templates.json"
+            templates_path or RESOURCES_DIR / "templates" / "default_templates.json"
         )
         base_profile = self.profile_repository.load_base(
-            RESOURCES_DIR / "profiles" / "base_profile.json"
+            base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json"
         )
         document_profile = self.profile_repository.load_document(
-            RESOURCES_DIR / "profiles" / "login_document_profile.json"
+            document_profile_path
+            or RESOURCES_DIR / "profiles" / "login_document_profile.json"
         )
 
-        raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
+        document_parse_result = self.document_parser_service.parse(
             source_ref=source_ref,
             source_text=source_text,
+        )
+        document_block_validation_reports = self.document_validation_service.validate(
+            document_parse_result
+        )
+        raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
+            parse_result=document_parse_result,
             base_profile=base_profile,
             document_profile=document_profile,
         )
@@ -107,6 +143,7 @@ class ExtractionPipeline:
         validation_report_by_fragment = {
             report.analysis_fragment_id: report for report in fragment_validation_reports
         }
+        block_by_id = {block.block_id: block for block in document_parse_result.blocks}
 
         for index, fragment in enumerate(analysis_fragments, start=1):
             # 断片ごとに CandidateGraph -> Template -> AST -> Rule の順で処理する。
@@ -121,6 +158,11 @@ class ExtractionPipeline:
                     analysis_fragment_id=fragment.fragment_id,
                     raw_fragment_ids=fragment.raw_fragment_ids,
                 ),
+            )
+            block_type = (
+                block_by_id[fragment.source_block_ids[0]].block_type
+                if fragment.source_block_ids and fragment.source_block_ids[0] in block_by_id
+                else None
             )
             parsed = self.parse_service.parse(fragment)
             candidate_graph = self.candidate_graph_service.build(
@@ -151,7 +193,6 @@ class ExtractionPipeline:
             )
             rule.dsl = self.dsl_renderer_service.render(rule.ast)
             rule.generated_text = self.regeneration_service.regenerate(rule.ast)
-            review_item = self.review_service.create(rule, match_result)
             trace = self.trace_service.create(
                 rule.rule_id,
                 fragment,
@@ -160,6 +201,15 @@ class ExtractionPipeline:
                 candidate_graph,
                 match_result,
                 breakdown,
+            )
+            review_item = self.review_service.create(
+                rule,
+                fragment,
+                block_type,
+                fragment_raw_fragments,
+                fragment_validation_report,
+                trace,
+                match_result,
             )
             rule_links = self.link_service.build(rule)
 
@@ -170,6 +220,9 @@ class ExtractionPipeline:
 
         # 返却値は後段の UI や review 導線でそのまま使う。
         return ExtractionResult(
+            document_parse_result=document_parse_result,
+            document_blocks=document_parse_result.blocks,
+            document_block_validation_reports=document_block_validation_reports,
             raw_fragments=raw_fragments,
             analysis_fragments=analysis_fragments,
             fragment_validation_reports=fragment_validation_reports,
