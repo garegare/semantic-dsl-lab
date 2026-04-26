@@ -1,0 +1,442 @@
+# Python Architecture
+
+## 方針
+
+初期実装は Python で進める。
+
+理由:
+
+- 日本語処理、辞書調整、テンプレート試行錯誤の速度を優先したい
+- MVPではルール抽出の探索コストが高く、変更頻度も高い
+- `Pydantic` によりASTや周辺モデルを比較的堅く管理できる
+- 将来 Rust core に移す場合も、先に責務境界を切っておけば移行しやすい
+
+この設計書では、Pythonで実装する際のモジュール分割を先に固定する。
+
+## 目的
+
+以下を満たす構成を最初から目指す。
+
+- MVPを素早く作れる
+- READMEにある `Fragment` / `Rule` / `ParseTrace` / `ValidationSet` を素直に表現できる
+- 1ファイル肥大化を避け、責務ごとに差し替えしやすい
+- NLP実験コードと正準モデルを分離できる
+- 将来の Rust 移植対象を見分けやすい
+
+## 設計原則
+
+- 正準データは `models/` に閉じ込める
+- 解析処理は `pipeline/` と `services/` に分ける
+- 辞書、テンプレート、profile は `resources/` と `repositories/` で扱う
+- UIやCLIは `interfaces/` に閉じ込める
+- 依存方向は外側から内側へ一方向にする
+- `README` にあるASTノード型を `Pydantic` で固定する
+
+## 推奨ディレクトリ構成
+
+```text
+semantic_dsl_lab/
+  pyproject.toml
+  README.md
+  docs/
+    python-architecture.md
+  src/
+    semantic_dsl_lab/
+      __init__.py
+      config.py
+      models/
+        __init__.py
+        concept.py
+        result_type.py
+        fragment.py
+        ast.py
+        rule.py
+        link.py
+        review.py
+        trace.py
+        profile.py
+        validation.py
+      repositories/
+        __init__.py
+        concept_repository.py
+        result_repository.py
+        template_repository.py
+        profile_repository.py
+        validation_repository.py
+      services/
+        __init__.py
+        fragment_service.py
+        parse_service.py
+        candidate_graph_service.py
+        template_match_service.py
+        ast_builder_service.py
+        confidence_service.py
+        rule_service.py
+        dsl_renderer_service.py
+        regeneration_service.py
+        trace_service.py
+        link_service.py
+      pipeline/
+        __init__.py
+        extraction_pipeline.py
+      interfaces/
+        __init__.py
+        cli/
+          __init__.py
+          main.py
+      resources/
+        concepts/
+          login_concepts.json
+        results/
+          default_results.json
+        templates/
+          default_templates.json
+        profiles/
+          base_profile.json
+          login_document_profile.json
+        validations/
+          login_validation_set.json
+      tests/
+        test_fragmentation.py
+        test_template_matching.py
+        test_ast_builder.py
+        test_end_to_end_login.py
+```
+
+## モジュール責務
+
+### `models/`
+
+正準データ構造を定義する。
+
+- `concept.py`: `Concept`
+- `result_type.py`: `ResultType`
+- `fragment.py`: `Fragment`, `RawFragment`, `AnalysisFragment`
+- `ast.py`: ASTノード型
+- `rule.py`: `Rule`
+- `link.py`: `Link`
+- `review.py`: `ReviewItem`
+- `trace.py`: `ParseTrace`, `ConfidenceBreakdown`
+- `profile.py`: `BaseProfile`, `DocumentProfile`, `FragmentRule`
+- `validation.py`: `ValidationSet`, `ValidationCase`
+
+ルール:
+
+- ここには解析ロジックを書かない
+- `Pydantic` モデルのみ置く
+- ASTノードの discriminated union をここで管理する
+
+### `repositories/`
+
+JSONやファイルからリソースを読む層。
+
+- concept辞書のロード
+- result辞書のロード
+- template定義のロード
+- profile定義のロード
+- validation set のロード
+
+ルール:
+
+- 永続化の詳細を隠す
+- 初期段階ではJSONファイル読み込みだけでよい
+- 将来DB化しても `services/` から見えるAPIは変えない
+
+### `services/`
+
+純粋な業務ロジックを持つ層。
+
+- `fragment_service.py`
+  `base_profile` / `document_profile` を使って `raw_fragment` と `analysis_fragment` を生成
+- `parse_service.py`
+  形態素解析・係り受け解析のアダプタ
+- `candidate_graph_service.py`
+  解析結果から中間候補構造を作る
+- `template_match_service.py`
+  CandidateGraph と template の対応付け
+- `ast_builder_service.py`
+  template match から AST候補を作る
+- `confidence_service.py`
+  confidence と breakdown を計算
+- `rule_service.py`
+  AST候補から `Rule` を確定する
+- `dsl_renderer_service.py`
+  ASTからDSL文字列を生成
+- `regeneration_service.py`
+  ASTから確認用自然文を再生成
+- `trace_service.py`
+  ParseTrace を構築する
+- `link_service.py`
+  Rule から Link を作る
+
+ルール:
+
+- `services/` 間の依存は最小化する
+- I/O依存を直接持たない
+- 可能な限りテストしやすい関数中心にする
+
+### `pipeline/`
+
+処理の順序を束ねる層。
+
+MVPの主処理:
+
+1. profileを読む
+2. fragment化する
+3. 解析する
+4. CandidateGraph を作る
+5. template match する
+6. AST候補を作る
+7. confidence評価する
+8. Rule化する
+9. DSLと generated_text を作る
+10. ParseTrace と ReviewItem を返す
+
+`pipeline/` は orchestration のみ担当し、個別ロジックは `services/` に置く。
+
+### `interfaces/`
+
+CLIや将来のWeb UIの入口。
+
+MVPでは CLI のみでよい。
+
+候補:
+
+- `python -m semantic_dsl_lab.interfaces.cli.main extract sample.txt`
+- `python -m semantic_dsl_lab.interfaces.cli.main validate`
+
+### `resources/`
+
+初期データを置く。
+
+- concept辞書
+- result辞書
+- template定義
+- base_profile
+- document_profile
+- validation set
+
+MVPでは repo 管理下のJSONで十分。
+
+## 依存方向
+
+依存方向は以下を守る。
+
+```text
+interfaces -> pipeline -> services -> models
+                         services -> repositories -> resources
+```
+
+避けること:
+
+- `models` が `services` を参照する
+- `repositories` が `pipeline` を参照する
+- `interfaces` に業務ロジックを書く
+
+## AST型の持ち方
+
+Pythonでは `Pydantic` の union でノードを表現する。
+
+方針:
+
+- すべてのノードに `op` を持たせる
+- `op` を discriminator にする
+- 必須フィールドは型で固定する
+- `source_fragment_id` や `span` は基底クラスで共通化できる
+
+例:
+
+```python
+from typing import Literal, Union
+from pydantic import BaseModel
+
+
+class AstNodeBase(BaseModel):
+    op: str
+    source_fragment_id: str | None = None
+
+
+class EventNode(AstNodeBase):
+    op: Literal["EVENT"]
+    action: str
+    result: str | None = None
+
+
+class CountNode(AstNodeBase):
+    op: Literal["COUNT"]
+    target: "AstNode"
+    value: int
+
+
+AstNode = Union[EventNode, CountNode]
+```
+
+## Fragment設計
+
+Fragmentは二層で持つ。
+
+### raw_fragment
+
+- 元文に忠実な最小分割単位
+- char span を必ず持つ
+- profileルール適用結果の監査用
+
+### analysis_fragment
+
+- AST生成に使う意味単位
+- 複数 raw_fragment を束ねられる
+- 前後文脈や previous_rule 候補を参照できる
+
+この二層を分けることで、分割と解釈の責務を混ぜない。
+
+## CandidateGraph設計
+
+ASTの前に中間表現を置く。
+
+理由:
+
+- どこで失敗したか追いやすい
+- template match の前段で候補を監査できる
+- ASTに落ちない候補も保持できる
+
+最低限含めたい情報:
+
+- action candidate
+- actor candidate
+- object candidate
+- result candidate
+- condition candidate
+- dependency/係り受け根拠
+- matched concept ids
+- unresolved candidates
+
+## MVPで実装する範囲
+
+最初はログイン系サンプル4文に絞る。
+
+対象:
+
+- `T001`
+- `T002`
+- `T003`
+- `T004`
+- `T005`
+
+やらないこと:
+
+- 任意自然文の高汎用対応
+- 自動profile最適化
+- DB保存
+- Web UI
+
+## 実装順
+
+### Step 1
+
+プロジェクト骨格を作る。
+
+- `pyproject.toml`
+- `src/semantic_dsl_lab/`
+- `tests/`
+- `resources/`
+
+### Step 2
+
+Pydanticモデルを先に固める。
+
+優先:
+
+- `Fragment`
+- `AST`
+- `Rule`
+- `ReviewItem`
+- `ParseTrace`
+
+### Step 3
+
+resources を作る。
+
+- login concepts
+- default results
+- T001-T005 templates
+- base_profile
+- login document_profile
+
+### Step 4
+
+サービスを下から作る。
+
+順序:
+
+1. `fragment_service`
+2. `candidate_graph_service`
+3. `template_match_service`
+4. `ast_builder_service`
+5. `confidence_service`
+6. `dsl_renderer_service`
+7. `regeneration_service`
+8. `trace_service`
+
+### Step 5
+
+`extraction_pipeline` で一気通しする。
+
+入力:
+
+- source_text
+- profile ids
+
+出力:
+
+- fragments
+- rules
+- review items
+- parse traces
+
+### Step 6
+
+E2Eテストを書く。
+
+最低限:
+
+- READMEの4文サンプルが期待DSLまで到達する
+- `ReviewItem` が生成される
+- `ParseTrace` に template id が入る
+
+## 将来の Rust 移行を見据えた切り方
+
+後で Rust に移しやすいのは以下。
+
+- AST models
+- fragment/profile evaluation
+- confidence calculation
+- link generation
+- validation execution
+
+逆に Python に残しやすいのは以下。
+
+- NLPライブラリ接続
+- 実験的テンプレート調整
+- review補助スクリプト
+- LLM補助呼び出し
+
+そのため、最初から `services/` を pure logic 寄りに分けておく価値がある。
+
+## 推奨技術
+
+- Python 3.12+
+- Pydantic v2
+- pytest
+- ruff
+- mypy
+
+NLP候補:
+
+- SudachiPy
+- spaCy / GiNZA
+
+## 初手の結論
+
+はい、Pythonで作るのが良い。
+
+ただし「とりあえず1ファイルで作る」ではなく、最初にこの設計書ベースでモジュール分割を決めてから入るのが良い。MVP速度を落とさず、後から Rust 化したくなった時にも崩れにくい。
