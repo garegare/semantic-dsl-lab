@@ -1,0 +1,5 @@
+# Locked runtime dependencies for CI and local reproducible installs.
+annotated-types==0.7.0
+pydantic==2.9.2
+pydantic-core==2.23.4
+typing-extensions==4.12.2

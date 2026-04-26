@@ -1,0 +1,2 @@
+# Runtime dependencies. Keep this file aligned with `[project.dependencies]`.
+pydantic>=2.7,<3

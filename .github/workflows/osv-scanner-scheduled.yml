@@ -1,0 +1,21 @@
+name: OSV-Scanner Scheduled Scan
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "0 4 * * 1"
+
+permissions:
+  actions: read
+  security-events: write
+  contents: read
+
+jobs:
+  scan-scheduled:
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.3.0
+    with:
+      scan-args: |-
+        --lockfile=./requirements.lock
+        --lockfile=requirements.txt:./requirements-dev.lock

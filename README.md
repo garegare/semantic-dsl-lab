@@ -187,6 +187,16 @@ MVPでは `base_profile + 手書きdocument_profile` を前提とする。AIに�
 - Link Builder: rule-concept / rule-rule 関係の構築
 - Document Composer: concept起点の再構成文書生成
 
+## 依存関係運用
+
+- CI は `requirements-dev.lock` から install する
+- runtime lock は `requirements.lock`、dev / build lock は `requirements-dev.lock` に分ける
+- 脆弱性監査は `pip-audit` と `osv-scanner` で行う
+- Dependabot で Python 依存と GitHub Actions を継続更新する
+- `SudachiPy` / `GiNZA` / `spaCy` のような重い NLP 依存は default runtime に入れず、必要なら `nlp` optional dependency として review 前提で扱う
+
+詳細は [docs/dependency-management.md](docs/dependency-management.md) を参照。
+
 ## プロファイル設計
 
 ### base_profile

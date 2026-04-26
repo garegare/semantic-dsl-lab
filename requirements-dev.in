@@ -1,0 +1,8 @@
+-r requirements.in
+
+# Dev and build dependencies. Keep these out of `[project.dependencies]`.
+editables>=0.6,<1
+hatchling>=1.29,<2
+mypy>=1.10
+pytest>=8.2
+ruff>=0.4
