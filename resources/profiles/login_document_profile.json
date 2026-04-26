@@ -1,0 +1,20 @@
+{
+  "profile_id": "login-spec-profile",
+  "profile_type": "document",
+  "extends": "base_profile",
+  "rules": [
+    {
+      "rule_id": "FP-001",
+      "action": "add",
+      "pattern": "ただし.+対象外",
+      "effect": "split_as_exception"
+    },
+    {
+      "rule_id": "FP-002",
+      "action": "override",
+      "pattern": "ロックされた.+できる",
+      "effect": "split_as_state_condition"
+    }
+  ],
+  "status": "draft"
+}

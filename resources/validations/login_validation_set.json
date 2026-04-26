@@ -1,0 +1,17 @@
+{
+  "validation_set_id": "VS-LOGIN-001",
+  "name": "login rules regression set",
+  "document_class": "auth_spec",
+  "cases": [
+    {
+      "case_id": "VC-001",
+      "source_text": "ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
+      "expected_fragments": [
+        "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
+      ],
+      "expected_template_id": "T001",
+      "expected_dsl": "WHEN(COUNT(CONSECUTIVE(EVENT(C_LOGIN, RESULT_FAILURE)), 5), SHALL(C_SYSTEM, C_LOCK, C_ACCOUNT))"
+    }
+  ],
+  "status": "active"
+}

@@ -1,0 +1,14 @@
+{
+  "profile_id": "base_profile",
+  "profile_type": "base",
+  "version": "2026-04-26",
+  "rules": [
+    {
+      "rule_id": "BP-001",
+      "action": "add",
+      "pattern": "。$",
+      "effect": "split_sentence"
+    }
+  ],
+  "status": "approved"
+}

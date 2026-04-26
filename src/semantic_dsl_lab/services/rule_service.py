@@ -1,0 +1,28 @@
+from semantic_dsl_lab.models.rule import Rule
+
+
+class RuleService:
+    """AST 候補を Rule モデルへ確定する service。"""
+
+    def create(
+        self,
+        rule_id: str,
+        source_ref: str,
+        source_text: str,
+        fragment_id: str,
+        ast,
+        confidence: float,
+        unresolved: list[str],
+    ) -> Rule:
+        """AST候補を Rule として確定する。"""
+        status = "draft" if confidence >= 0.85 else "needs_review"
+        return Rule(
+            rule_id=rule_id,
+            source_ref=source_ref,
+            source_text=source_text,
+            fragment_id=fragment_id,
+            ast=ast,
+            confidence=confidence,
+            unresolved=unresolved,
+            status=status,
+        )

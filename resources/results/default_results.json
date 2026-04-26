@@ -1,0 +1,27 @@
+[
+  {
+    "result_id": "RESULT_SUCCESS",
+    "canonical_name": "成功",
+    "aliases": ["成功する", "正常終了", "完了"]
+  },
+  {
+    "result_id": "RESULT_FAILURE",
+    "canonical_name": "失敗",
+    "aliases": ["失敗する", "エラー", "異常終了", "不成功"]
+  },
+  {
+    "result_id": "RESULT_CANCELLED",
+    "canonical_name": "取消",
+    "aliases": ["取消", "キャンセル", "中止"]
+  },
+  {
+    "result_id": "RESULT_EXPIRED",
+    "canonical_name": "期限切れ",
+    "aliases": ["期限切れ", "タイムアウト"]
+  },
+  {
+    "result_id": "RESULT_REJECTED",
+    "canonical_name": "却下",
+    "aliases": ["却下", "拒否", "否認"]
+  }
+]

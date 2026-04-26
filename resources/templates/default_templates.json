@@ -1,0 +1,32 @@
+[
+  {
+    "template_id": "T001",
+    "name": "条件 + 義務",
+    "patterns": [{"examples": ["XがN回連続した場合、AはBをCする"]}],
+    "output_op": "WHEN"
+  },
+  {
+    "template_id": "T002",
+    "name": "できる",
+    "patterns": [{"examples": ["AはBをCできる"]}],
+    "output_op": "MAY"
+  },
+  {
+    "template_id": "T003",
+    "name": "対象外",
+    "patterns": [{"examples": ["ただしXは対象外"]}],
+    "output_op": "EXCEPT"
+  },
+  {
+    "template_id": "T004",
+    "name": "成功時更新",
+    "patterns": [{"examples": ["Xが成功した場合、AはBを更新する"]}],
+    "output_op": "WHEN"
+  },
+  {
+    "template_id": "T005",
+    "name": "状態条件",
+    "patterns": [{"examples": ["XされたYは、AがBできる"]}],
+    "output_op": "WHEN"
+  }
+]

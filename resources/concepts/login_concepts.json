@@ -1,0 +1,50 @@
+[
+  {
+    "concept_id": "C_LOGIN",
+    "type": "action",
+    "canonical_name": "ログイン",
+    "aliases": ["ログインする", "サインイン", "login"]
+  },
+  {
+    "concept_id": "C_SYSTEM",
+    "type": "entity",
+    "canonical_name": "システム",
+    "aliases": []
+  },
+  {
+    "concept_id": "C_ACCOUNT",
+    "type": "entity",
+    "canonical_name": "アカウント",
+    "aliases": []
+  },
+  {
+    "concept_id": "C_ADMIN",
+    "type": "role",
+    "canonical_name": "管理者",
+    "aliases": []
+  },
+  {
+    "concept_id": "C_ADMIN_ACCOUNT",
+    "type": "entity",
+    "canonical_name": "管理者アカウント",
+    "aliases": []
+  },
+  {
+    "concept_id": "C_LOCK",
+    "type": "action",
+    "canonical_name": "ロック",
+    "aliases": ["ロックする"]
+  },
+  {
+    "concept_id": "C_UNLOCK",
+    "type": "action",
+    "canonical_name": "ロック解除",
+    "aliases": ["ロック解除する", "解除する"]
+  },
+  {
+    "concept_id": "C_LAST_LOGIN_AT",
+    "type": "attribute",
+    "canonical_name": "最終ログイン日時",
+    "aliases": []
+  }
+]

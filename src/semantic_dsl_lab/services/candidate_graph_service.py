@@ -1,0 +1,155 @@
+import re
+
+from semantic_dsl_lab.models.candidate_graph import (
+    CandidateEdge,
+    CandidateEvidence,
+    CandidateGraph,
+    CandidateNode,
+    CandidateSignal,
+    CandidateSlot,
+    ResolvedSlot,
+)
+from semantic_dsl_lab.models.concept import Concept
+from semantic_dsl_lab.models.fragment import AnalysisFragment
+from semantic_dsl_lab.models.result_type import ResultType
+
+
+class CandidateGraphService:
+    """解析結果から CandidateGraph を構築する service。"""
+
+    @staticmethod
+    def _append_signal(signals: list[CandidateSignal], name: str, source: str) -> None:
+        """同じ signal は重複登録しない。"""
+        if any(signal.name == name for signal in signals):
+            return
+        signals.append(CandidateSignal(name=name, source=source))
+
+    @staticmethod
+    def _append_resolved_slot(
+        resolved_slots: list[ResolvedSlot],
+        name: str,
+        value: str,
+        source: str,
+        score: float = 1.0,
+    ) -> None:
+        """後段で参照する確定候補を slot として保持する。"""
+        if any(slot.name == name and slot.value == value for slot in resolved_slots):
+            return
+        resolved_slots.append(ResolvedSlot(name=name, value=value, source=source, score=score))
+
+    def build(
+        self,
+        fragment: AnalysisFragment,
+        parsed: dict[str, object],
+        concepts: list[Concept],
+        results: list[ResultType],
+    ) -> CandidateGraph:
+        """断片から template 判定用の中間表現を作る。"""
+        text = fragment.text
+        nodes: list[CandidateNode] = []
+        signals: list[CandidateSignal] = []
+        resolved_slots: list[ResolvedSlot] = []
+        concept_map = {
+            alias: concept.concept_id
+            for concept in concepts
+            for alias in [concept.canonical_name, *concept.aliases]
+        }
+        result_map = {
+            alias: result.result_id
+            for result in results
+            for alias in [result.canonical_name, *result.aliases]
+        }
+        node_index = 1
+
+        for surface, concept_id in concept_map.items():
+            if surface in text:
+                # 辞書一致した語を node として保持する。
+                nodes.append(
+                    CandidateNode(
+                        node_id=f"N-{node_index:03d}",
+                        role="concept",
+                        surface=surface,
+                        concept_id=concept_id,
+                        evidences=[CandidateEvidence(source="dictionary", detail=surface, score=1.0)],
+                    )
+                )
+                self._append_resolved_slot(resolved_slots, concept_id.lower(), concept_id, "dictionary")
+                node_index += 1
+
+        for surface, result_id in result_map.items():
+            if surface in text:
+                # 結果語は event_result 候補としても使う。
+                nodes.append(
+                    CandidateNode(
+                        node_id=f"N-{node_index:03d}",
+                        role="result",
+                        surface=surface,
+                        result_id=result_id,
+                        evidences=[CandidateEvidence(source="result_dictionary", detail=surface, score=1.0)],
+                    )
+                )
+                self._append_resolved_slot(resolved_slots, "event_result", result_id, "result_dictionary")
+                node_index += 1
+
+        # signal は文の特徴を表す軽量なフラグで、template matching 側が参照する。
+        if "ただし" in text:
+            self._append_signal(signals, "has_exception_clause", "surface_rule")
+        if "対象外" in text:
+            self._append_signal(signals, "has_exclusion", "surface_rule")
+        if "連続" in text:
+            self._append_signal(signals, "has_consecutive", "surface_rule")
+        if "できる" in text:
+            self._append_signal(signals, "has_permission", "surface_rule")
+        if "成功" in text:
+            self._append_signal(signals, "has_success_condition", "surface_rule")
+        if "更新" in text:
+            self._append_signal(signals, "has_update_action", "surface_rule")
+        if "ロックされた" in text:
+            self._append_signal(signals, "has_locked_state", "surface_rule")
+
+        # resolved slot は AST 化で直接使う確定候補を入れる。
+        count_match = re.search(r"(\d+)回", text)
+        if count_match:
+            self._append_resolved_slot(resolved_slots, "count", count_match.group(1), "surface_rule")
+
+        if "ログイン" in text:
+            self._append_resolved_slot(resolved_slots, "event_action", "C_LOGIN", "dictionary")
+        if "失敗" in text:
+            self._append_resolved_slot(resolved_slots, "event_result", "RESULT_FAILURE", "result_dictionary")
+        if "成功" in text:
+            self._append_resolved_slot(resolved_slots, "event_result", "RESULT_SUCCESS", "result_dictionary")
+        if "システム" in text:
+            self._append_resolved_slot(resolved_slots, "actor", "C_SYSTEM", "dictionary")
+        if "管理者" in text:
+            self._append_resolved_slot(resolved_slots, "actor", "C_ADMIN", "dictionary")
+        if "アカウント" in text:
+            self._append_resolved_slot(resolved_slots, "object", "C_ACCOUNT", "dictionary")
+            self._append_resolved_slot(resolved_slots, "target", "C_ACCOUNT", "dictionary")
+        if "管理者アカウント" in text:
+            self._append_resolved_slot(resolved_slots, "exception_target", "C_ADMIN_ACCOUNT", "dictionary")
+        if "ロック解除" in text:
+            self._append_resolved_slot(resolved_slots, "action", "C_UNLOCK", "dictionary")
+        elif "ロック" in text:
+            self._append_resolved_slot(resolved_slots, "action", "C_LOCK", "dictionary")
+        if "最終ログイン日時" in text:
+            self._append_resolved_slot(resolved_slots, "attribute", "C_LAST_LOGIN_AT", "dictionary")
+        if "最終ログイン日時" in text and "ログイン" in text:
+            self._append_resolved_slot(resolved_slots, "target", "C_ACCOUNT", "heuristic")
+        if "ロックされた" in text:
+            self._append_resolved_slot(resolved_slots, "state", "LOCKED", "surface_rule")
+        if "ただし" in text:
+            self._append_resolved_slot(resolved_slots, "rule_ref", "R-001", "heuristic")
+
+        # 主要語が一つも取れない場合だけ unresolved とする。
+        unresolved = [] if nodes else ["no_dictionary_match"]
+        return CandidateGraph(
+            graph_id=f"CG-{fragment.fragment_id}",
+            fragment_id=fragment.fragment_id,
+            text=str(parsed["text"]),
+            nodes=nodes,
+            edges=[CandidateEdge(from_node_id=nodes[0].node_id, to_node_id=nodes[-1].node_id, label="cooccurs")] if len(nodes) > 1 else [],
+            slots=[CandidateSlot(name="concepts", node_ids=[node.node_id for node in nodes])],
+            resolved_slots=resolved_slots,
+            signals=signals,
+            unresolved=unresolved,
+        )

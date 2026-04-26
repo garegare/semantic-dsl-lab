@@ -1,0 +1,127 @@
+from pydantic import BaseModel, Field
+
+from semantic_dsl_lab.config import RESOURCES_DIR
+from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
+from semantic_dsl_lab.models.link import Link
+from semantic_dsl_lab.models.review import ReviewItem
+from semantic_dsl_lab.models.rule import Rule
+from semantic_dsl_lab.models.trace import ParseTrace
+from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
+from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
+from semantic_dsl_lab.repositories.result_repository import ResultRepository
+from semantic_dsl_lab.repositories.template_repository import TemplateRepository
+from semantic_dsl_lab.services.ast_builder_service import AstBuilderService
+from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphService
+from semantic_dsl_lab.services.confidence_service import ConfidenceService
+from semantic_dsl_lab.services.dsl_renderer_service import DslRendererService
+from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.link_service import LinkService
+from semantic_dsl_lab.services.parse_service import ParseService
+from semantic_dsl_lab.services.regeneration_service import RegenerationService
+from semantic_dsl_lab.services.review_service import ReviewService
+from semantic_dsl_lab.services.rule_service import RuleService
+from semantic_dsl_lab.services.template_match_service import TemplateMatchService
+from semantic_dsl_lab.services.trace_service import TraceService
+
+
+class ExtractionResult(BaseModel):
+    """抽出パイプラインの返却値をまとめた DTO。"""
+
+    raw_fragments: list[RawFragment] = Field(default_factory=list)
+    analysis_fragments: list[AnalysisFragment] = Field(default_factory=list)
+    rules: list[Rule] = Field(default_factory=list)
+    review_items: list[ReviewItem] = Field(default_factory=list)
+    parse_traces: list[ParseTrace] = Field(default_factory=list)
+    links: list[Link] = Field(default_factory=list)
+
+
+class ExtractionPipeline:
+    """resource 読み込みから Rule 生成までを束ねる pipeline。"""
+
+    def __init__(self) -> None:
+        """リソース読み込みと各 service をまとめる入口。"""
+        self.concept_repository = ConceptRepository()
+        self.result_repository = ResultRepository()
+        self.template_repository = TemplateRepository()
+        self.profile_repository = ProfileRepository()
+
+        self.fragment_service = FragmentService()
+        self.parse_service = ParseService()
+        self.candidate_graph_service = CandidateGraphService()
+        self.template_match_service = TemplateMatchService()
+        self.ast_builder_service = AstBuilderService()
+        self.confidence_service = ConfidenceService()
+        self.rule_service = RuleService()
+        self.dsl_renderer_service = DslRendererService()
+        self.regeneration_service = RegenerationService()
+        self.review_service = ReviewService()
+        self.trace_service = TraceService()
+        self.link_service = LinkService()
+
+    def extract(self, source_ref: str, source_text: str) -> ExtractionResult:
+        """source_text を Fragment / Rule / ReviewItem まで一気通しで変換する。"""
+        # MVP は repo 管理下の固定リソースを読む。
+        concepts = self.concept_repository.load(RESOURCES_DIR / "concepts" / "login_concepts.json")
+        results = self.result_repository.load(RESOURCES_DIR / "results" / "default_results.json")
+        templates = self.template_repository.load(RESOURCES_DIR / "templates" / "default_templates.json")
+        base_profile = self.profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+        document_profile = self.profile_repository.load_document(
+            RESOURCES_DIR / "profiles" / "login_document_profile.json"
+        )
+
+        raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
+            source_ref=source_ref,
+            source_text=source_text,
+            base_profile=base_profile,
+            document_profile=document_profile,
+        )
+
+        rules: list[Rule] = []
+        review_items: list[ReviewItem] = []
+        parse_traces: list[ParseTrace] = []
+        links: list[Link] = []
+
+        for index, fragment in enumerate(analysis_fragments, start=1):
+            # 断片ごとに CandidateGraph -> Template -> AST -> Rule の順で処理する。
+            parsed = self.parse_service.parse(fragment)
+            candidate_graph = self.candidate_graph_service.build(fragment, parsed, concepts, results)
+            template = self.template_match_service.match(candidate_graph, templates)
+            ast, unresolved = self.ast_builder_service.build(candidate_graph, template)
+            if ast is None:
+                # まだ Rule に落とせない断片はスキップする。
+                continue
+
+            confidence, breakdown = self.confidence_service.evaluate(
+                candidate_graph=candidate_graph,
+                has_template=template is not None,
+                unresolved=unresolved,
+            )
+            rule = self.rule_service.create(
+                rule_id=f"R-{index:03d}",
+                source_ref=source_ref,
+                source_text=fragment.text,
+                fragment_id=fragment.fragment_id,
+                ast=ast,
+                confidence=confidence,
+                unresolved=unresolved,
+            )
+            rule.dsl = self.dsl_renderer_service.render(rule.ast)
+            rule.generated_text = self.regeneration_service.regenerate(rule.ast)
+            review_item = self.review_service.create(rule)
+            trace = self.trace_service.create(rule.rule_id, candidate_graph, template.template_id if template else None, breakdown)
+            rule_links = self.link_service.build(rule)
+
+            rules.append(rule)
+            review_items.append(review_item)
+            parse_traces.append(trace)
+            links.extend(rule_links)
+
+        # 返却値は後段の UI や review 導線でそのまま使う。
+        return ExtractionResult(
+            raw_fragments=raw_fragments,
+            analysis_fragments=analysis_fragments,
+            rules=rules,
+            review_items=review_items,
+            parse_traces=parse_traces,
+            links=links,
+        )

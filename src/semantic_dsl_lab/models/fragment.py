@@ -1,0 +1,42 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class Span(BaseModel):
+    """元文中の文字位置。"""
+    start: int
+    end: int
+
+
+class Fragment(BaseModel):
+    """raw / analysis の共通基底。"""
+    fragment_id: str
+    fragment_kind: Literal["raw_fragment", "analysis_fragment"]
+    source_ref: str
+    text: str
+    status: str = "active"
+
+
+class RawFragment(Fragment):
+    """元文に忠実な最小分割単位。"""
+    fragment_kind: Literal["raw_fragment"] = "raw_fragment"
+    span: Span
+    document_profile_id: str
+    base_profile_version: str
+    applied_rules: list[str] = Field(default_factory=list)
+    parent_fragment_id: str | None = None
+    sequence: int
+
+
+class ContextWindow(BaseModel):
+    """analysis_fragment の前後関係。"""
+    prev_fragment_id: str | None = None
+    next_fragment_id: str | None = None
+
+
+class AnalysisFragment(Fragment):
+    """AST 生成に使う意味単位。"""
+    fragment_kind: Literal["analysis_fragment"] = "analysis_fragment"
+    raw_fragment_ids: list[str] = Field(default_factory=list)
+    context_window: ContextWindow = Field(default_factory=ContextWindow)
