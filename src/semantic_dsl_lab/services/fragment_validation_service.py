@@ -18,6 +18,7 @@ class FragmentValidationService:
         "needs_exception_scope": r"対象外",
     }
     CONDITION_PATTERN = r"(場合|とき|時|際|なら)(、|は、|は)"
+    MAIN_CLAUSE_PATTERN = r"(システム|管理者|ユーザー|.+は|.+が|.+を|できる|する|更新|ロック)"
 
     @classmethod
     def _detect_needs_context(cls, fragment: AnalysisFragment) -> list[str]:
@@ -29,18 +30,34 @@ class FragmentValidationService:
         ]
 
     @classmethod
+    def _has_unsplit_condition_clause(cls, fragment: AnalysisFragment) -> bool:
+        """条件節の後ろに本体節が続くのに未分割な断片を検出する。"""
+        match = re.search(
+            rf"(?P<condition>.+?{cls.CONDITION_PATTERN})(?P<main_clause>.+)",
+            fragment.text,
+        )
+        if match is None:
+            return False
+
+        main_clause = match.group("main_clause").strip()
+        if len(main_clause) < 3:
+            return False
+        return re.search(cls.MAIN_CLAUSE_PATTERN, main_clause) is not None
+
+    @classmethod
     def _build_suggestions(
         cls,
         fragment: AnalysisFragment,
         raw_fragments: list[RawFragment],
         needs_context: list[str],
-    ) -> tuple[list[str], list[FragmentValidationSuggestion]]:
-        """issues と改善候補をまとめる。"""
-        issues: list[str] = []
+    ) -> tuple[list[str], list[str], list[FragmentValidationSuggestion]]:
+        """blocking/warning issue と改善候補をまとめる。"""
+        blocking_issues: list[str] = []
+        warning_issues: list[str] = []
         suggestions: list[FragmentValidationSuggestion] = []
 
         if needs_context:
-            issues.append("context dependency detected")
+            warning_issues.append("context dependency detected")
             suggestions.append(
                 FragmentValidationSuggestion(
                     kind="add_context",
@@ -48,8 +65,8 @@ class FragmentValidationService:
                 )
             )
 
-        if len(raw_fragments) == 1 and re.search(cls.CONDITION_PATTERN, fragment.text):
-            issues.append("condition clause remained unsplit")
+        if len(raw_fragments) == 1 and cls._has_unsplit_condition_clause(fragment):
+            blocking_issues.append("condition clause remained unsplit")
             suggestions.append(
                 FragmentValidationSuggestion(
                     kind="split_fragment",
@@ -66,7 +83,7 @@ class FragmentValidationService:
         if len(raw_fragments) > 1 and not any(
             raw_fragment.split_decisions for raw_fragment in raw_fragments
         ):
-            issues.append("merge happened without explicit split rationale")
+            warning_issues.append("merge happened without explicit split rationale")
             suggestions.append(
                 FragmentValidationSuggestion(
                     kind="improve_profile",
@@ -78,7 +95,7 @@ class FragmentValidationService:
             fragment.context_window.prev_fragment_id is None
             and "needs_previous_rule" in needs_context
         ):
-            issues.append("exception clause has no previous context")
+            warning_issues.append("exception clause has no previous context")
             suggestions.append(
                 FragmentValidationSuggestion(
                     kind="add_context",
@@ -86,7 +103,7 @@ class FragmentValidationService:
                 )
             )
 
-        return issues, suggestions
+        return blocking_issues, warning_issues, suggestions
 
     def validate(
         self,
@@ -104,7 +121,7 @@ class FragmentValidationService:
                 if fragment_id in raw_by_id
             ]
             needs_context = self._detect_needs_context(fragment)
-            issues, suggestions = self._build_suggestions(
+            blocking_issues, warning_issues, suggestions = self._build_suggestions(
                 fragment,
                 fragment_raw_fragments,
                 needs_context,
@@ -113,9 +130,10 @@ class FragmentValidationService:
                 FragmentValidationReport(
                     analysis_fragment_id=fragment.fragment_id,
                     raw_fragment_ids=fragment.raw_fragment_ids,
-                    sufficient_for_ast=not issues,
+                    sufficient_for_ast=not blocking_issues,
                     needs_context=needs_context,
-                    issues=issues,
+                    blocking_issues=blocking_issues,
+                    warning_issues=warning_issues,
                     suggestions=suggestions,
                 )
             )

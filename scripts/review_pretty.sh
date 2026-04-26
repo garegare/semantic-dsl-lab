@@ -73,7 +73,14 @@ def print_fragments(result) -> None:
                     "  needs_context: "
                     + (", ".join(report.needs_context) if report.needs_context else "-")
                 )
-                print("  issues: " + (" / ".join(report.issues) if report.issues else "-"))
+                print(
+                    "  blocking_issues: "
+                    + (" / ".join(report.blocking_issues) if report.blocking_issues else "-")
+                )
+                print(
+                    "  warning_issues: "
+                    + (" / ".join(report.warning_issues) if report.warning_issues else "-")
+                )
 
 
 source_text = sys.argv[1]

@@ -95,6 +95,9 @@ class ExtractionPipeline:
         review_items: list[ReviewItem] = []
         parse_traces: list[ParseTrace] = []
         links: list[Link] = []
+        validation_report_by_fragment = {
+            report.analysis_fragment_id: report for report in fragment_validation_reports
+        }
 
         for index, fragment in enumerate(analysis_fragments, start=1):
             # 断片ごとに CandidateGraph -> Template -> AST -> Rule の順で処理する。
@@ -103,10 +106,12 @@ class ExtractionPipeline:
                 for raw_fragment in raw_fragments
                 if raw_fragment.fragment_id in fragment.raw_fragment_ids
             ]
-            fragment_validation_report = next(
-                report
-                for report in fragment_validation_reports
-                if report.analysis_fragment_id == fragment.fragment_id
+            fragment_validation_report = validation_report_by_fragment.get(
+                fragment.fragment_id,
+                FragmentValidationReport(
+                    analysis_fragment_id=fragment.fragment_id,
+                    raw_fragment_ids=fragment.raw_fragment_ids,
+                ),
             )
             parsed = self.parse_service.parse(fragment)
             candidate_graph = self.candidate_graph_service.build(

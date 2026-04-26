@@ -33,7 +33,8 @@ class FragmentValidationReport(BaseModel):
     raw_fragment_ids: list[str] = Field(default_factory=list)
     sufficient_for_ast: bool = True
     needs_context: list[str] = Field(default_factory=list)
-    issues: list[str] = Field(default_factory=list)
+    blocking_issues: list[str] = Field(default_factory=list)
+    warning_issues: list[str] = Field(default_factory=list)
     suggestions: list[FragmentValidationSuggestion] = Field(default_factory=list)
 
 

@@ -43,9 +43,15 @@ class TraceService:
             for decision in raw_fragment.split_decisions
         ]
         validation_logs = [
-            f"fragment_validation:{fragment.fragment_id}:issue={issue}"
-            for issue in fragment_validation_report.issues
+            f"fragment_validation:{fragment.fragment_id}:blocking_issue={issue}"
+            for issue in fragment_validation_report.blocking_issues
         ]
+        validation_logs.extend(
+            [
+                f"fragment_validation:{fragment.fragment_id}:warning_issue={issue}"
+                for issue in fragment_validation_report.warning_issues
+            ]
+        )
         validation_logs.extend(
             f"fragment_validation:{fragment.fragment_id}:needs_context={need}"
             for need in fragment_validation_report.needs_context
