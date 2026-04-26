@@ -1,0 +1,123 @@
+import re
+
+from semantic_dsl_lab.models.fragment import (
+    AnalysisFragment,
+    FragmentValidationReport,
+    FragmentValidationSuggestion,
+    RawFragment,
+)
+
+
+class FragmentValidationService:
+    """fragment の文脈不足と改善候補を検証する service。"""
+
+    NEEDS_CONTEXT_PATTERNS = {
+        "needs_previous_rule": r"^ただし",
+        "needs_previous_reference": r"上記",
+        "needs_similarity_reference": r"同様",
+        "needs_exception_scope": r"対象外",
+    }
+    CONDITION_PATTERN = r"(場合|とき|時|際|なら)(、|は、|は)"
+
+    @classmethod
+    def _detect_needs_context(cls, fragment: AnalysisFragment) -> list[str]:
+        """照応や例外参照がある fragment を検出する。"""
+        return [
+            name
+            for name, pattern in cls.NEEDS_CONTEXT_PATTERNS.items()
+            if re.search(pattern, fragment.text)
+        ]
+
+    @classmethod
+    def _build_suggestions(
+        cls,
+        fragment: AnalysisFragment,
+        raw_fragments: list[RawFragment],
+        needs_context: list[str],
+    ) -> tuple[list[str], list[FragmentValidationSuggestion]]:
+        """issues と改善候補をまとめる。"""
+        issues: list[str] = []
+        suggestions: list[FragmentValidationSuggestion] = []
+
+        if needs_context:
+            issues.append("context dependency detected")
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="add_context",
+                    message="前後 fragment を review と trace に出して解釈根拠を補う",
+                )
+            )
+
+        if len(raw_fragments) == 1 and re.search(cls.CONDITION_PATTERN, fragment.text):
+            issues.append("condition clause remained unsplit")
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="split_fragment",
+                    message="条件節の split rule を profile に追加または調整する",
+                )
+            )
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="improve_profile",
+                    message="document_profile に条件節パターンを追加して raw_fragment 化する",
+                )
+            )
+
+        if len(raw_fragments) > 1 and not any(
+            raw_fragment.split_decisions for raw_fragment in raw_fragments
+        ):
+            issues.append("merge happened without explicit split rationale")
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="improve_profile",
+                    message="split rationale が残るよう profile rule か trace を補強する",
+                )
+            )
+
+        if (
+            fragment.context_window.prev_fragment_id is None
+            and "needs_previous_rule" in needs_context
+        ):
+            issues.append("exception clause has no previous context")
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="add_context",
+                    message="例外節の前文を context window に含めて review 対象にする",
+                )
+            )
+
+        return issues, suggestions
+
+    def validate(
+        self,
+        analysis_fragments: list[AnalysisFragment],
+        raw_fragments: list[RawFragment],
+    ) -> list[FragmentValidationReport]:
+        """analysis_fragment ごとに AST 前段の妥当性を検証する。"""
+        raw_by_id = {fragment.fragment_id: fragment for fragment in raw_fragments}
+        reports: list[FragmentValidationReport] = []
+
+        for fragment in analysis_fragments:
+            fragment_raw_fragments = [
+                raw_by_id[fragment_id]
+                for fragment_id in fragment.raw_fragment_ids
+                if fragment_id in raw_by_id
+            ]
+            needs_context = self._detect_needs_context(fragment)
+            issues, suggestions = self._build_suggestions(
+                fragment,
+                fragment_raw_fragments,
+                needs_context,
+            )
+            reports.append(
+                FragmentValidationReport(
+                    analysis_fragment_id=fragment.fragment_id,
+                    raw_fragment_ids=fragment.raw_fragment_ids,
+                    sufficient_for_ast=not issues,
+                    needs_context=needs_context,
+                    issues=issues,
+                    suggestions=suggestions,
+                )
+            )
+
+        return reports

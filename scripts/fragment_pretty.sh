@@ -21,6 +21,7 @@ import sys
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
 
 
 def print_section(title: str) -> None:
@@ -39,6 +40,10 @@ raw_fragments, analysis_fragments = FragmentService().create_fragments(
     source_text=source_text,
     base_profile=base_profile,
     document_profile=document_profile,
+)
+validation_reports = FragmentValidationService().validate(
+    analysis_fragments=analysis_fragments,
+    raw_fragments=raw_fragments,
 )
 
 print_section("元文")
@@ -69,7 +74,11 @@ print_section("analysis fragments")
 if not analysis_fragments:
     print("- なし")
 else:
+    validation_by_fragment = {
+        report.analysis_fragment_id: report for report in validation_reports
+    }
     for fragment in analysis_fragments:
+        report = validation_by_fragment.get(fragment.fragment_id)
         print(f"- {fragment.fragment_id}")
         print(f"  text: {fragment.text}")
         print(f"  raw_fragment_ids: {', '.join(fragment.raw_fragment_ids) if fragment.raw_fragment_ids else '-'}")
@@ -78,4 +87,17 @@ else:
             f"prev={fragment.context_window.prev_fragment_id or '-'} "
             f"next={fragment.context_window.next_fragment_id or '-'}"
         )
+        if report is not None:
+            print(f"  sufficient_for_ast: {'yes' if report.sufficient_for_ast else 'no'}")
+            print(
+                "  needs_context: "
+                + (", ".join(report.needs_context) if report.needs_context else "-")
+            )
+            print("  issues: " + (" / ".join(report.issues) if report.issues else "-"))
+            if report.suggestions:
+                print("  suggestions:")
+                for suggestion in report.suggestions:
+                    print(f"    - {suggestion.kind}: {suggestion.message}")
+            else:
+                print("  suggestions: -")
 PY

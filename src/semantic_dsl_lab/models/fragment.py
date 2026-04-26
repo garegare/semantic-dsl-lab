@@ -19,6 +19,24 @@ class FragmentSplitDecision(BaseModel):
     boundary: int
 
 
+class FragmentValidationSuggestion(BaseModel):
+    """fragment 改善候補の要約。"""
+
+    kind: str
+    message: str
+
+
+class FragmentValidationReport(BaseModel):
+    """analysis_fragment 単位の検証結果。"""
+
+    analysis_fragment_id: str
+    raw_fragment_ids: list[str] = Field(default_factory=list)
+    sufficient_for_ast: bool = True
+    needs_context: list[str] = Field(default_factory=list)
+    issues: list[str] = Field(default_factory=list)
+    suggestions: list[FragmentValidationSuggestion] = Field(default_factory=list)
+
+
 class Fragment(BaseModel):
     """raw / analysis の共通基底。"""
 

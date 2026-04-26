@@ -1,7 +1,11 @@
 from pydantic import BaseModel, Field
 
 from semantic_dsl_lab.config import RESOURCES_DIR
-from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
+from semantic_dsl_lab.models.fragment import (
+    AnalysisFragment,
+    FragmentValidationReport,
+    RawFragment,
+)
 from semantic_dsl_lab.models.link import Link
 from semantic_dsl_lab.models.review import ReviewItem
 from semantic_dsl_lab.models.rule import Rule
@@ -15,6 +19,7 @@ from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphServ
 from semantic_dsl_lab.services.confidence_service import ConfidenceService
 from semantic_dsl_lab.services.dsl_renderer_service import DslRendererService
 from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
 from semantic_dsl_lab.services.link_service import LinkService
 from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.regeneration_service import RegenerationService
@@ -29,6 +34,7 @@ class ExtractionResult(BaseModel):
 
     raw_fragments: list[RawFragment] = Field(default_factory=list)
     analysis_fragments: list[AnalysisFragment] = Field(default_factory=list)
+    fragment_validation_reports: list[FragmentValidationReport] = Field(default_factory=list)
     rules: list[Rule] = Field(default_factory=list)
     review_items: list[ReviewItem] = Field(default_factory=list)
     parse_traces: list[ParseTrace] = Field(default_factory=list)
@@ -46,6 +52,7 @@ class ExtractionPipeline:
         self.profile_repository = ProfileRepository()
 
         self.fragment_service = FragmentService()
+        self.fragment_validation_service = FragmentValidationService()
         self.parse_service = ParseService()
         self.candidate_graph_service = CandidateGraphService()
         self.template_match_service = TemplateMatchService()
@@ -79,6 +86,10 @@ class ExtractionPipeline:
             base_profile=base_profile,
             document_profile=document_profile,
         )
+        fragment_validation_reports = self.fragment_validation_service.validate(
+            analysis_fragments=analysis_fragments,
+            raw_fragments=raw_fragments,
+        )
 
         rules: list[Rule] = []
         review_items: list[ReviewItem] = []
@@ -92,6 +103,11 @@ class ExtractionPipeline:
                 for raw_fragment in raw_fragments
                 if raw_fragment.fragment_id in fragment.raw_fragment_ids
             ]
+            fragment_validation_report = next(
+                report
+                for report in fragment_validation_reports
+                if report.analysis_fragment_id == fragment.fragment_id
+            )
             parsed = self.parse_service.parse(fragment)
             candidate_graph = self.candidate_graph_service.build(
                 fragment, parsed, concepts, results
@@ -126,6 +142,7 @@ class ExtractionPipeline:
                 rule.rule_id,
                 fragment,
                 fragment_raw_fragments,
+                fragment_validation_report,
                 candidate_graph,
                 match_result,
                 breakdown,
@@ -141,6 +158,7 @@ class ExtractionPipeline:
         return ExtractionResult(
             raw_fragments=raw_fragments,
             analysis_fragments=analysis_fragments,
+            fragment_validation_reports=fragment_validation_reports,
             rules=rules,
             review_items=review_items,
             parse_traces=parse_traces,

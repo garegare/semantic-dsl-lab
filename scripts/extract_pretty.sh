@@ -52,7 +52,12 @@ def print_fragments(result) -> None:
     if not result.analysis_fragments:
         print("- なし")
     else:
+        validation_by_fragment = {
+            report.analysis_fragment_id: report
+            for report in result.fragment_validation_reports
+        }
         for fragment in result.analysis_fragments:
+            report = validation_by_fragment.get(fragment.fragment_id)
             print(f"- {fragment.fragment_id}")
             print(f"  text: {fragment.text}")
             print(
@@ -64,6 +69,13 @@ def print_fragments(result) -> None:
                 f"prev={fragment.context_window.prev_fragment_id or '-'} "
                 f"next={fragment.context_window.next_fragment_id or '-'}"
             )
+            if report is not None:
+                print(f"  sufficient_for_ast: {'yes' if report.sufficient_for_ast else 'no'}")
+                print(
+                    "  needs_context: "
+                    + (", ".join(report.needs_context) if report.needs_context else "-")
+                )
+                print("  issues: " + (" / ".join(report.issues) if report.issues else "-"))
 
 
 def collect_candidate_info(decision_log: list[str]) -> tuple[list[str], dict[str, list[str]]]:

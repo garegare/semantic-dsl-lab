@@ -1,5 +1,5 @@
 from semantic_dsl_lab.models.candidate_graph import CandidateGraph
-from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
+from semantic_dsl_lab.models.fragment import AnalysisFragment, FragmentValidationReport, RawFragment
 from semantic_dsl_lab.models.template import TemplateMatchResult
 from semantic_dsl_lab.models.trace import ConceptMatch, ConfidenceBreakdown, ParseTrace
 
@@ -12,6 +12,7 @@ class TraceService:
         rule_id: str,
         fragment: AnalysisFragment,
         raw_fragments: list[RawFragment],
+        fragment_validation_report: FragmentValidationReport,
         candidate_graph: CandidateGraph,
         match_result: TemplateMatchResult,
         breakdown: ConfidenceBreakdown,
@@ -41,6 +42,14 @@ class TraceService:
             for raw_fragment in raw_fragments
             for decision in raw_fragment.split_decisions
         ]
+        validation_logs = [
+            f"fragment_validation:{fragment.fragment_id}:issue={issue}"
+            for issue in fragment_validation_report.issues
+        ]
+        validation_logs.extend(
+            f"fragment_validation:{fragment.fragment_id}:needs_context={need}"
+            for need in fragment_validation_report.needs_context
+        )
         # trace は誤解析時の見返し用なので、最小でも template と confidence は残す。
         return ParseTrace(
             trace_id=f"PT-{rule_id}",
@@ -55,6 +64,7 @@ class TraceService:
                     for raw_fragment_id in fragment.raw_fragment_ids
                 ],
                 *split_logs,
+                *validation_logs,
                 "candidate graph built",
                 *[
                     f"candidate:{candidate.template_id}:matched={candidate.matched}:score={candidate.score:.2f}"

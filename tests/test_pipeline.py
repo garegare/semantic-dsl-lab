@@ -30,3 +30,20 @@ def test_pipeline_extracts_login_rule() -> None:
         line.startswith("fragment_split:F-001:rule=BP-002:effect=split_after_condition_clause")
         for line in result.parse_traces[0].decision_log
     )
+    assert result.fragment_validation_reports[0].analysis_fragment_id == "AF-001"
+    assert result.fragment_validation_reports[0].sufficient_for_ast is True
+
+
+def test_pipeline_exposes_fragment_validation_for_exception_clause() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="ただし管理者アカウントはロック対象外とする。",
+    )
+
+    assert result.fragment_validation_reports[0].sufficient_for_ast is False
+    assert "needs_previous_rule" in result.fragment_validation_reports[0].needs_context
+    assert any(
+        line == "fragment_validation:AF-001:needs_context=needs_previous_rule"
+        for line in result.parse_traces[0].decision_log
+    )
