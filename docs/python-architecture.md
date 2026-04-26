@@ -49,12 +49,14 @@ semantic_dsl_lab/
         concept.py
         result_type.py
         fragment.py
+        candidate_graph.py
         ast.py
         rule.py
         link.py
         review.py
         trace.py
         profile.py
+        template.py
         validation.py
       repositories/
         __init__.py
@@ -74,6 +76,7 @@ semantic_dsl_lab/
         rule_service.py
         dsl_renderer_service.py
         regeneration_service.py
+        review_service.py
         trace_service.py
         link_service.py
       pipeline/
@@ -112,12 +115,14 @@ semantic_dsl_lab/
 - `concept.py`: `Concept`
 - `result_type.py`: `ResultType`
 - `fragment.py`: `Fragment`, `RawFragment`, `AnalysisFragment`
+- `candidate_graph.py`: `CandidateGraph`, `CandidateEdge`, `CandidateSlot`
 - `ast.py`: ASTノード型
 - `rule.py`: `Rule`
 - `link.py`: `Link`
 - `review.py`: `ReviewItem`
 - `trace.py`: `ParseTrace`, `ConfidenceBreakdown`
 - `profile.py`: `BaseProfile`, `DocumentProfile`, `FragmentRule`
+- `template.py`: `TemplateDefinition`, `TemplatePattern`, `TemplateConstraint`
 - `validation.py`: `ValidationSet`, `ValidationCase`
 
 ルール:
@@ -140,7 +145,8 @@ JSONやファイルからリソースを読む層。
 
 - 永続化の詳細を隠す
 - 初期段階ではJSONファイル読み込みだけでよい
-- 将来DB化しても `services/` から見えるAPIは変えない
+- 将来DB化しても `pipeline/` から見えるAPIは変えない
+- `services/` は repository を直接知らず、必要な辞書や定義は `pipeline` から受け取る
 
 ### `services/`
 
@@ -164,6 +170,8 @@ JSONやファイルからリソースを読む層。
   ASTからDSL文字列を生成
 - `regeneration_service.py`
   ASTから確認用自然文を再生成
+- `review_service.py`
+  `Rule` と `generated_text` から `ReviewItem` を生成
 - `trace_service.py`
   ParseTrace を構築する
 - `link_service.py`
@@ -174,6 +182,7 @@ JSONやファイルからリソースを読む層。
 - `services/` 間の依存は最小化する
 - I/O依存を直接持たない
 - 可能な限りテストしやすい関数中心にする
+- repository を直接読まず、必要なオブジェクトは引数で受け取る
 
 ### `pipeline/`
 
@@ -193,6 +202,8 @@ MVPの主処理:
 10. ParseTrace と ReviewItem を返す
 
 `pipeline/` は orchestration のみ担当し、個別ロジックは `services/` に置く。
+
+加えて、`pipeline` は repository から辞書・template・profile・validation set をロードし、各 `service` へ明示的に渡す。
 
 ### `interfaces/`
 
@@ -223,19 +234,20 @@ MVPでは repo 管理下のJSONで十分。
 依存方向は以下を守る。
 
 ```text
-interfaces -> pipeline -> services -> models
-                         services -> repositories -> resources
+interfaces -> pipeline -> repositories -> resources
+                       -> services -> models
 ```
 
 避けること:
 
 - `models` が `services` を参照する
+- `services` が `repositories` を直接参照する
 - `repositories` が `pipeline` を参照する
 - `interfaces` に業務ロジックを書く
 
 ## AST型の持ち方
 
-Pythonでは `Pydantic` の union でノードを表現する。
+Pythonでは `Pydantic v2` の discriminator でノードを表現する。
 
 方針:
 
@@ -247,8 +259,8 @@ Pythonでは `Pydantic` の union でノードを表現する。
 例:
 
 ```python
-from typing import Literal, Union
-from pydantic import BaseModel
+from typing import Annotated, Literal, Union
+from pydantic import BaseModel, Field
 
 
 class AstNodeBase(BaseModel):
@@ -268,7 +280,10 @@ class CountNode(AstNodeBase):
     value: int
 
 
-AstNode = Union[EventNode, CountNode]
+AstNode = Annotated[
+    Union[EventNode, CountNode],
+    Field(discriminator="op"),
+]
 ```
 
 ## Fragment設計
@@ -309,6 +324,14 @@ ASTの前に中間表現を置く。
 - dependency/係り受け根拠
 - matched concept ids
 - unresolved candidates
+
+モデルとしては `models/candidate_graph.py` を置き、少なくとも以下を含める。
+
+- `CandidateGraph`
+- `CandidateNode`
+- `CandidateEdge`
+- `CandidateSlot`
+- `CandidateEvidence`
 
 ## MVPで実装する範囲
 
@@ -351,6 +374,8 @@ Pydanticモデルを先に固める。
 - `Rule`
 - `ReviewItem`
 - `ParseTrace`
+- `CandidateGraph`
+- `TemplateDefinition`
 
 ### Step 3
 
@@ -375,7 +400,8 @@ resources を作る。
 5. `confidence_service`
 6. `dsl_renderer_service`
 7. `regeneration_service`
-8. `trace_service`
+8. `review_service`
+9. `trace_service`
 
 ### Step 5
 
