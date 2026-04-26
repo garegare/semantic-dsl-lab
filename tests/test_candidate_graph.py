@@ -91,3 +91,39 @@ def test_template_match_result_exposes_reasons_and_bindings() -> None:
         and "ただし書きが検出できない" in candidate.missing_requirements
         for candidate in match_result.candidate_scores
     )
+
+
+def test_candidate_graph_exposes_table_header_context_slots() -> None:
+    profile_repository = ProfileRepository()
+    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    document_profile = profile_repository.load_document(
+        RESOURCES_DIR / "profiles" / "login_document_profile.json"
+    )
+    parse_result = DocumentParserService().parse(
+        source_ref="S1",
+        source_text="| 操作 | 値 |\n| --- | --- |\n| ログイン | 5 |\n",
+    )
+    _, analysis_fragments = FragmentService().create_fragments(
+        parse_result=parse_result,
+        base_profile=base_profile,
+        document_profile=document_profile,
+    )
+    concepts = ConceptRepository().load(RESOURCES_DIR / "concepts" / "login_concepts.json")
+    results = ResultRepository().load(RESOURCES_DIR / "results" / "default_results.json")
+
+    value_fragment = next(fragment for fragment in analysis_fragments if fragment.text == "5")
+    graph = CandidateGraphService().build(
+        fragment=value_fragment,
+        parsed={"text": value_fragment.text},
+        concepts=concepts,
+        results=results,
+        document_blocks=parse_result.blocks,
+    )
+
+    assert any(signal.name == "has_table_header_context" for signal in graph.signals)
+    assert any(slot.name == "table_header" and slot.value == "値" for slot in graph.resolved_slots)
+    assert any(
+        evidence.evidence_type == "table_header_context"
+        for node in graph.nodes
+        for evidence in node.evidences
+    )

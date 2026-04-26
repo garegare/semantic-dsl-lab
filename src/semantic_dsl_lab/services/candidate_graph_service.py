@@ -10,6 +10,7 @@ from semantic_dsl_lab.models.candidate_graph import (
     ResolvedSlot,
 )
 from semantic_dsl_lab.models.concept import Concept
+from semantic_dsl_lab.models.document_block import DocumentBlock
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.result_type import ResultType
 
@@ -37,18 +38,29 @@ class CandidateGraphService:
             return
         resolved_slots.append(ResolvedSlot(name=name, value=value, source=source, score=score))
 
+    @staticmethod
+    def _find_block(
+        blocks_by_id: dict[str, DocumentBlock],
+        block_id: str | None,
+    ) -> DocumentBlock | None:
+        if block_id is None:
+            return None
+        return blocks_by_id.get(block_id)
+
     def build(
         self,
         fragment: AnalysisFragment,
         parsed: dict[str, object],
         concepts: list[Concept],
         results: list[ResultType],
+        document_blocks: list[DocumentBlock] | None = None,
     ) -> CandidateGraph:
         """断片から template 判定用の中間表現を作る。"""
         text = fragment.text
         nodes: list[CandidateNode] = []
         signals: list[CandidateSignal] = []
         resolved_slots: list[ResolvedSlot] = []
+        blocks_by_id = {block.block_id: block for block in (document_blocks or [])}
         concept_map = {
             alias: concept.concept_id
             for concept in concepts
@@ -175,6 +187,64 @@ class CandidateGraphService:
             self._append_resolved_slot(resolved_slots, "state", "LOCKED", "surface_rule")
         if "ただし" in text:
             self._append_resolved_slot(resolved_slots, "rule_ref", "R-001", "heuristic")
+
+        source_block = (
+            self._find_block(blocks_by_id, fragment.source_block_ids[0])
+            if fragment.source_block_ids
+            else None
+        )
+        if source_block is not None and source_block.block_type == "table_cell":
+            row_block = self._find_block(blocks_by_id, source_block.parent_block_id)
+            table_block = self._find_block(
+                blocks_by_id,
+                source_block.metadata.get("table_block_id"),
+            )
+            header_label = None
+            if table_block is not None:
+                header_row_id = f"{table_block.block_id}-R01"
+                column_index = source_block.metadata.get("column_index")
+                if column_index is not None:
+                    header_cell = self._find_block(
+                        blocks_by_id,
+                        f"{header_row_id}-C{int(column_index):02d}",
+                    )
+                    header_label = header_cell.text if header_cell is not None else None
+            if header_label:
+                self._append_signal(signals, "has_table_header_context", "table_header")
+                self._append_resolved_slot(
+                    resolved_slots,
+                    "table_header",
+                    header_label,
+                    "table_header",
+                    score=0.8,
+                )
+                nodes.append(
+                    CandidateNode(
+                        node_id=f"N-{node_index:03d}",
+                        role="context",
+                        surface=header_label,
+                        evidences=[
+                            CandidateEvidence(
+                                source="table_header",
+                                detail=header_label,
+                                score=0.8,
+                                source_block_id=source_block.block_id,
+                                source_fragment_id=fragment.fragment_id,
+                                heading_path=fragment.heading_path,
+                                evidence_type="table_header_context",
+                            )
+                        ],
+                    )
+                )
+                node_index += 1
+            if row_block is not None:
+                self._append_resolved_slot(
+                    resolved_slots,
+                    "table_row_index",
+                    row_block.metadata.get("row_index", "0"),
+                    "table_row",
+                    score=0.6,
+                )
 
         if any("ログイン" in heading for heading in fragment.heading_path):
             nodes.append(

@@ -4,6 +4,8 @@ from pydantic import BaseModel, Field
 
 ReviewStatus = Literal["pending", "approved", "edited", "rejected"]
 ReviewTemplateCandidateStatus = Literal["selected", "matched", "rejected"]
+QueueType = Literal["fallback", "review"]
+QueueStatus = Literal["pending", "ready", "needs_attention"]
 ReviewNoteSignalKind = Literal[
     "clarify_scope",
     "add_table_rule",
@@ -68,3 +70,16 @@ class ReviewItem(BaseModel):
     review_status: ReviewStatus = "pending"
     reviewer_note: str = ""
     reviewer_note_signals: list[ReviewNoteSignal] = Field(default_factory=list)
+
+
+class QueueItem(BaseModel):
+    """review / fallback 導線に載せる待ち行列項目。"""
+
+    queue_id: str
+    queue_type: QueueType
+    analysis_fragment_id: str
+    block_type: str | None = None
+    source_text: str
+    reasons: list[str] = Field(default_factory=list)
+    review_id: str | None = None
+    status: QueueStatus = "pending"

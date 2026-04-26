@@ -15,7 +15,7 @@ from semantic_dsl_lab.models.fragment import (
 )
 from semantic_dsl_lab.models.link import Link
 from semantic_dsl_lab.models.profile import ProfileImprovementCandidate
-from semantic_dsl_lab.models.review import ReviewItem
+from semantic_dsl_lab.models.review import QueueItem, ReviewItem
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.models.trace import ParseTrace
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
@@ -54,6 +54,8 @@ class ExtractionResult(BaseModel):
     profile_improvement_candidates: list[ProfileImprovementCandidate] = Field(
         default_factory=list
     )
+    fallback_queue: list[QueueItem] = Field(default_factory=list)
+    review_queue: list[QueueItem] = Field(default_factory=list)
     rules: list[Rule] = Field(default_factory=list)
     review_items: list[ReviewItem] = Field(default_factory=list)
     parse_traces: list[ParseTrace] = Field(default_factory=list)
@@ -136,6 +138,8 @@ class ExtractionPipeline:
         profile_improvement_candidates: list[ProfileImprovementCandidate] = []
 
         rules: list[Rule] = []
+        fallback_queue: list[QueueItem] = []
+        review_queue: list[QueueItem] = []
         review_items: list[ReviewItem] = []
         parse_traces: list[ParseTrace] = []
         links: list[Link] = []
@@ -165,7 +169,7 @@ class ExtractionPipeline:
             )
             parsed = self.parse_service.parse(fragment)
             candidate_graph = self.candidate_graph_service.build(
-                fragment, parsed, concepts, results
+                fragment, parsed, concepts, results, document_parse_result.blocks
             )
             match_result = self.template_match_service.match(candidate_graph, templates)
             ast, unresolved = self.ast_builder_service.build(
@@ -174,6 +178,26 @@ class ExtractionPipeline:
             )
             if ast is None:
                 # まだ Rule に落とせない断片はスキップする。
+                fallback_reasons = [
+                    *[issue.error_label for issue in fragment_validation_report.blocking_issues],
+                    *[issue.error_label for issue in fragment_validation_report.needs_context],
+                ]
+                fallback_queue.append(
+                    QueueItem(
+                        queue_id=f"FQ-{len(fallback_queue) + 1:03d}",
+                        queue_type="fallback",
+                        analysis_fragment_id=fragment.fragment_id,
+                        block_type=block_type,
+                        source_text=fragment.text,
+                        reasons=[
+                            *fallback_reasons,
+                            *unresolved,
+                            *candidate_graph.unresolved,
+                            "ast_build_failed",
+                        ],
+                        status="needs_attention",
+                    )
+                )
                 continue
 
             confidence, breakdown = self.confidence_service.evaluate(
@@ -214,6 +238,26 @@ class ExtractionPipeline:
 
             rules.append(rule)
             review_items.append(review_item)
+            review_reasons = [
+                *[
+                    issue.error_label
+                    for issue in fragment_validation_report.warning_issues
+                ],
+                *rule.unresolved,
+            ]
+            if review_reasons or rule.confidence < 0.95:
+                review_queue.append(
+                    QueueItem(
+                        queue_id=f"RQ-{len(review_queue) + 1:03d}",
+                        queue_type="review",
+                        analysis_fragment_id=fragment.fragment_id,
+                        block_type=block_type,
+                        source_text=fragment.text,
+                        reasons=review_reasons or ["low_confidence_review"],
+                        review_id=review_item.review_id,
+                        status="ready",
+                    )
+                )
             parse_traces.append(trace)
             links.extend(rule_links)
 
@@ -231,6 +275,8 @@ class ExtractionPipeline:
             analysis_fragments=analysis_fragments,
             fragment_validation_reports=fragment_validation_reports,
             profile_improvement_candidates=profile_improvement_candidates,
+            fallback_queue=fallback_queue,
+            review_queue=review_queue,
             rules=rules,
             review_items=review_items,
             parse_traces=parse_traces,

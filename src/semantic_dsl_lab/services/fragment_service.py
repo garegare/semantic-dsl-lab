@@ -23,6 +23,29 @@ class FragmentService:
     }
 
     @staticmethod
+    def _resolve_document_block_rules(
+        base_profile: BaseProfile,
+        document_profile: DocumentProfile,
+    ) -> list[FragmentRule]:
+        """document_block 層向け rule を優先度順に解決する。"""
+        active_rules = {
+            rule.effect: rule
+            for rule in base_profile.rules
+            if rule.target_layer == "document_block"
+        }
+        for rule in document_profile.rules:
+            if rule.target_layer != "document_block":
+                continue
+            if rule.action in {"add", "override"}:
+                active_rules[rule.effect] = rule
+            elif rule.action == "disable":
+                active_rules.pop(rule.effect, None)
+        return sorted(
+            active_rules.values(),
+            key=lambda rule: (rule.priority, -len(rule.pattern), rule.rule_id),
+        )
+
+    @staticmethod
     def _resolve_fragment_rules(
         base_profile: BaseProfile,
         document_profile: DocumentProfile,
@@ -122,12 +145,22 @@ class FragmentService:
     @staticmethod
     def _split_block_to_sentences(
         block: DocumentBlock,
+        document_block_rules: list[FragmentRule],
     ) -> list[tuple[str, int]]:
         """block text を sentence 単位に切り出す。"""
         sentences: list[tuple[str, int]] = []
         block_text = block.text
         base_start = block.span.start if block.span is not None else 0
-        for match in re.finditer(r"[^。]+。|[^。]+$", block_text):
+        split_sentence_rule = next(
+            (rule for rule in document_block_rules if rule.effect == "split_sentence"),
+            None,
+        )
+        if split_sentence_rule is None:
+            return [(block_text, base_start)]
+        sentence_pattern = r"[^。]+。|[^。]+$"
+        if split_sentence_rule is not None and re.search(r"[!?]", split_sentence_rule.pattern):
+            sentence_pattern = r"[^。!?]+[。!?]|[^。!?]+$"
+        for match in re.finditer(sentence_pattern, block_text):
             sentence_text = block_text[match.start() : match.end()].strip()
             if sentence_text:
                 sentences.append((sentence_text, base_start + match.start()))
@@ -142,6 +175,9 @@ class FragmentService:
         """DocumentParseResult を raw / analysis fragment に変換する。"""
         raw_fragments: list[RawFragment] = []
         analysis_fragments: list[AnalysisFragment] = []
+        document_block_rules = self._resolve_document_block_rules(
+            base_profile, document_profile
+        )
         fragment_rules = self._resolve_fragment_rules(base_profile, document_profile)
         raw_index = 1
         analysis_index = 1
@@ -150,7 +186,7 @@ class FragmentService:
             if block.block_type not in self.FRAGMENTABLE_BLOCK_TYPES:
                 continue
             for sentence_index, (sentence_text, sentence_start) in enumerate(
-                self._split_block_to_sentences(block),
+                self._split_block_to_sentences(block, document_block_rules),
                 start=1,
             ):
                 raw_parts, split_decisions = self._split_block_to_raw_parts(

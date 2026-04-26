@@ -1,5 +1,6 @@
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
+from semantic_dsl_lab.models.profile import BaseProfile, DocumentProfile, FragmentRule
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
@@ -98,3 +99,57 @@ def test_fragment_service_inherits_heading_path_from_document_block() -> None:
     ]
     assert raw_fragments[0].heading_path == ["ログイン機能"]
     assert analysis_fragments[0].heading_path == ["ログイン機能"]
+
+
+def test_fragment_service_respects_disabled_document_block_split_rule() -> None:
+    parse_result = DocumentParserService().parse(
+        source_ref="S1",
+        source_text="ログインする。記録する。",
+    )
+    raw_fragments, analysis_fragments = FragmentService().create_fragments(
+        parse_result=parse_result,
+        base_profile=BaseProfile(
+            profile_id="base",
+            rules=[],
+        ),
+        document_profile=DocumentProfile(
+            profile_id="doc",
+            extends="base",
+            rules=[],
+        ),
+    )
+
+    assert [fragment.text for fragment in raw_fragments] == ["ログインする。記録する。"]
+    assert [fragment.text for fragment in analysis_fragments] == ["ログインする。記録する。"]
+
+
+def test_fragment_service_applies_document_block_split_rule() -> None:
+    parse_result = DocumentParserService().parse(
+        source_ref="S1",
+        source_text="ログインする。記録する。",
+    )
+    raw_fragments, analysis_fragments = FragmentService().create_fragments(
+        parse_result=parse_result,
+        base_profile=BaseProfile(
+            profile_id="base",
+            rules=[],
+        ),
+        document_profile=DocumentProfile(
+            profile_id="doc",
+            extends="base",
+            rules=[
+                FragmentRule(
+                    rule_id="DB-001",
+                    action="add",
+                    pattern="。$",
+                    effect="split_sentence",
+                    target_layer="document_block",
+                    priority=10,
+                    confidence=0.99,
+                )
+            ],
+        ),
+    )
+
+    assert [fragment.text for fragment in raw_fragments] == ["ログインする。", "記録する。"]
+    assert [fragment.text for fragment in analysis_fragments] == ["ログインする。", "記録する。"]

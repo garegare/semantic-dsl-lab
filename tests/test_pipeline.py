@@ -75,3 +75,16 @@ def test_pipeline_exposes_fragment_validation_for_exception_clause() -> None:
         line == "fragment_validation:AF-001:warning_issue=unresolved_exception_scope"
         for line in result.parse_traces[0].decision_log
     )
+
+
+def test_pipeline_populates_review_and_fallback_queues() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="ただし管理者アカウントはロック対象外とする。不明な文です。",
+    )
+
+    assert any(item.queue_type == "review" for item in result.review_queue)
+    assert any(item.queue_type == "fallback" for item in result.fallback_queue)
+    assert any(item.review_id is not None for item in result.review_queue)
+    assert any("ast_build_failed" in item.reasons for item in result.fallback_queue)
