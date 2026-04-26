@@ -12,4 +12,21 @@ def test_document_validation_reports_missing_heading_context_for_plain_paragraph
 
     assert len(reports) == 1
     assert reports[0].block_type == "paragraph"
-    assert reports[0].warning_issues == ["missing_heading_context"]
+    assert [issue.error_label for issue in reports[0].warning_issues] == [
+        "missing_heading_context"
+    ]
+
+
+def test_document_validation_reports_missing_table_header_context() -> None:
+    parse_result = DocumentParserService().parse(
+        source_ref="S1",
+        source_text="| 項目 | 値 |\n| 失敗回数 | 5 |\n",
+    )
+
+    reports = DocumentValidationService().validate(parse_result)
+
+    assert len(reports) == 1
+    assert reports[0].block_type == "table"
+    assert [issue.error_label for issue in reports[0].warning_issues] == [
+        "missing_table_header_context"
+    ]

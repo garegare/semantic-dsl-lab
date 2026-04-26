@@ -100,7 +100,9 @@ class ValidationService:
             )
             if case.expected_needs_context:
                 actual_needs_context = (
-                    validation_report.needs_context if validation_report is not None else []
+                    [issue.error_label for issue in validation_report.needs_context]
+                    if validation_report is not None
+                    else []
                 )
                 if actual_needs_context != case.expected_needs_context:
                     self._append_issue(
@@ -113,7 +115,9 @@ class ValidationService:
 
             if case.expected_blocking_issues:
                 actual_blocking_issues = (
-                    validation_report.blocking_issues if validation_report is not None else []
+                    [issue.error_label for issue in validation_report.blocking_issues]
+                    if validation_report is not None
+                    else []
                 )
                 if actual_blocking_issues != case.expected_blocking_issues:
                     self._append_issue(
@@ -126,7 +130,9 @@ class ValidationService:
 
             if case.expected_warning_issues:
                 actual_warning_issues = (
-                    validation_report.warning_issues if validation_report is not None else []
+                    [issue.error_label for issue in validation_report.warning_issues]
+                    if validation_report is not None
+                    else []
                 )
                 if actual_warning_issues != case.expected_warning_issues:
                     self._append_issue(

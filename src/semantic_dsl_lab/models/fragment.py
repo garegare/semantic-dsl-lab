@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from semantic_dsl_lab.models.validation_issue import ValidationIssue
+
 
 class Span(BaseModel):
     """元文中の文字位置。"""
@@ -34,9 +36,9 @@ class FragmentValidationReport(BaseModel):
     analysis_fragment_id: str
     raw_fragment_ids: list[str] = Field(default_factory=list)
     sufficient_for_ast: bool = True
-    needs_context: list[str] = Field(default_factory=list)
-    blocking_issues: list[str] = Field(default_factory=list)
-    warning_issues: list[str] = Field(default_factory=list)
+    needs_context: list[ValidationIssue] = Field(default_factory=list)
+    blocking_issues: list[ValidationIssue] = Field(default_factory=list)
+    warning_issues: list[ValidationIssue] = Field(default_factory=list)
     suggestions: list[FragmentValidationSuggestion] = Field(default_factory=list)
 
 

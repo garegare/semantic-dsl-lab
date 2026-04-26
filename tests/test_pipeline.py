@@ -14,9 +14,11 @@ def test_pipeline_extracts_login_rule() -> None:
     assert len(result.rules) == 1
     assert result.document_parse_result is not None
     assert result.document_blocks[0].block_type == "paragraph"
-    assert result.document_block_validation_reports[0].warning_issues == [
-        "missing_heading_context"
+    warning_labels = [
+        issue.error_label
+        for issue in result.document_block_validation_reports[0].warning_issues
     ]
+    assert warning_labels == ["missing_heading_context"]
     assert result.rules[0].dsl == expected_dsl
     assert result.review_items[0].generated_text.startswith("ログインが5回連続で失敗した場合")
     assert result.review_items[0].template_match_summary.selected_template_id == "T001"
@@ -54,9 +56,13 @@ def test_pipeline_exposes_fragment_validation_for_exception_clause() -> None:
     )
 
     assert result.fragment_validation_reports[0].sufficient_for_ast is True
-    assert "needs_previous_rule" in result.fragment_validation_reports[0].needs_context
+    assert "needs_previous_rule" in [
+        issue.error_label for issue in result.fragment_validation_reports[0].needs_context
+    ]
     assert result.fragment_validation_reports[0].blocking_issues == []
-    assert "context dependency detected" in result.fragment_validation_reports[0].warning_issues
+    assert "context dependency detected" in [
+        issue.error_label for issue in result.fragment_validation_reports[0].warning_issues
+    ]
     assert any(
         line == "fragment_validation:AF-001:needs_context=needs_previous_rule"
         for line in result.parse_traces[0].decision_log

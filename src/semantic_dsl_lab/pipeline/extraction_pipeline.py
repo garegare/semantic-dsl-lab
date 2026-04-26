@@ -131,10 +131,9 @@ class ExtractionPipeline:
         fragment_validation_reports = self.fragment_validation_service.validate(
             analysis_fragments=analysis_fragments,
             raw_fragments=raw_fragments,
+            document_blocks=document_parse_result.blocks,
         )
-        profile_improvement_candidates = self.profile_improvement_service.collect(
-            fragment_validation_reports
-        )
+        profile_improvement_candidates: list[ProfileImprovementCandidate] = []
 
         rules: list[Rule] = []
         review_items: list[ReviewItem] = []
@@ -217,6 +216,11 @@ class ExtractionPipeline:
             review_items.append(review_item)
             parse_traces.append(trace)
             links.extend(rule_links)
+
+        profile_improvement_candidates = self.profile_improvement_service.collect(
+            fragment_validation_reports,
+            review_items=review_items,
+        )
 
         # 返却値は後段の UI や review 導線でそのまま使う。
         return ExtractionResult(

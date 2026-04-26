@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from semantic_dsl_lab.models.fragment import Span
+from semantic_dsl_lab.models.validation_issue import ValidationIssue
 
 DocumentBlockType = Literal[
     "document",
@@ -56,5 +57,5 @@ class DocumentBlockValidationReport(BaseModel):
     block_id: str
     block_type: DocumentBlockType
     heading_path: list[str] = Field(default_factory=list)
-    issues: list[str] = Field(default_factory=list)
-    warning_issues: list[str] = Field(default_factory=list)
+    issues: list[ValidationIssue] = Field(default_factory=list)
+    warning_issues: list[ValidationIssue] = Field(default_factory=list)

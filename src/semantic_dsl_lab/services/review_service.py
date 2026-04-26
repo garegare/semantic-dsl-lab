@@ -104,6 +104,7 @@ class ReviewService:
         return ReviewItem(
             review_id=f"REV-{rule.rule_id}",
             rule_id=rule.rule_id,
+            analysis_fragment_id=fragment.fragment_id,
             source_text=rule.source_text,
             block_type=block_type,
             heading_path=fragment.heading_path,
@@ -113,8 +114,14 @@ class ReviewService:
             confidence=rule.confidence,
             unresolved=rule.unresolved,
             fragment_validation_summary=[
-                *fragment_validation_report.blocking_issues,
-                *fragment_validation_report.warning_issues,
+                *[
+                    issue.error_label
+                    for issue in fragment_validation_report.blocking_issues
+                ],
+                *[
+                    issue.error_label
+                    for issue in fragment_validation_report.warning_issues
+                ],
             ],
             trace_summary=trace.decision_log[:8],
             template_match_summary=self._build_template_summary(match_result),

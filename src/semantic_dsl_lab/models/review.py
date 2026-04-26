@@ -34,6 +34,7 @@ class ReviewItem(BaseModel):
 
     review_id: str
     rule_id: str
+    analysis_fragment_id: str | None = None
     source_text: str
     block_type: str | None = None
     heading_path: list[str] = Field(default_factory=list)

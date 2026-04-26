@@ -139,6 +139,50 @@
         "システムはアカウントをロックする。"
       ],
       "expected_dsl": "WHEN(COUNT(CONSECUTIVE(EVENT(C_LOGIN, RESULT_FAILURE)), 5), SHALL(C_SYSTEM, C_LOCK, C_ACCOUNT))"
+    },
+    {
+      "case_id": "VC-007",
+      "source_text": "## ログイン設定\n| 項目 | 値 |\n| --- | --- |\n| 上限 | 5 |",
+      "expected_blocks": [
+        {
+          "block_type": "heading",
+          "text": "ログイン設定",
+          "depth": 2,
+          "heading_path": [
+            "ログイン設定"
+          ]
+        },
+        {
+          "block_type": "table",
+          "text": "| 項目 | 値 |\n| --- | --- |\n| 上限 | 5 |",
+          "depth": 0,
+          "heading_path": [
+            "ログイン設定"
+          ]
+        }
+      ]
+    },
+    {
+      "case_id": "VC-008",
+      "source_text": "## 実装例\n```python\nprint('lock')\n```",
+      "expected_blocks": [
+        {
+          "block_type": "heading",
+          "text": "実装例",
+          "depth": 2,
+          "heading_path": [
+            "実装例"
+          ]
+        },
+        {
+          "block_type": "code_block",
+          "text": "print('lock')",
+          "depth": 0,
+          "heading_path": [
+            "実装例"
+          ]
+        }
+      ]
     }
   ],
   "status": "active"

@@ -45,17 +45,17 @@ class TraceService:
             for decision in raw_fragment.split_decisions
         ]
         validation_logs = [
-            f"fragment_validation:{fragment.fragment_id}:blocking_issue={issue}"
+            f"fragment_validation:{fragment.fragment_id}:blocking_issue={issue.error_label}"
             for issue in fragment_validation_report.blocking_issues
         ]
         validation_logs.extend(
             [
-                f"fragment_validation:{fragment.fragment_id}:warning_issue={issue}"
+                f"fragment_validation:{fragment.fragment_id}:warning_issue={issue.error_label}"
                 for issue in fragment_validation_report.warning_issues
             ]
         )
         validation_logs.extend(
-            f"fragment_validation:{fragment.fragment_id}:needs_context={need}"
+            f"fragment_validation:{fragment.fragment_id}:needs_context={need.error_label}"
             for need in fragment_validation_report.needs_context
         )
         # trace は誤解析時の見返し用なので、最小でも template と confidence は残す。
