@@ -20,8 +20,56 @@
         "ただし管理者アカウントは",
         "ロック対象外とする。"
       ],
+      "expected_needs_context": [
+        "needs_previous_rule",
+        "needs_exception_scope"
+      ],
+      "expected_warning_issues": [
+        "context dependency detected",
+        "exception clause has no previous context"
+      ],
       "expected_template_id": "T003",
       "expected_dsl": "EXCEPT(R-001, TARGET(C_ADMIN_ACCOUNT))"
+    },
+    {
+      "case_id": "VC-003",
+      "source_text": "上記の場合、管理者が承認する。",
+      "expected_fragments": [
+        "上記の場合、",
+        "管理者が承認する。"
+      ],
+      "expected_needs_context": [
+        "needs_previous_reference"
+      ],
+      "expected_warning_issues": [
+        "context dependency detected"
+      ]
+    },
+    {
+      "case_id": "VC-004",
+      "source_text": "同様とする。",
+      "expected_fragments": [
+        "同様とする。"
+      ],
+      "expected_needs_context": [
+        "needs_similarity_reference"
+      ],
+      "expected_warning_issues": [
+        "context dependency detected"
+      ]
+    },
+    {
+      "case_id": "VC-005",
+      "source_text": "対象外とする。",
+      "expected_fragments": [
+        "対象外とする。"
+      ],
+      "expected_needs_context": [
+        "needs_exception_scope"
+      ],
+      "expected_warning_issues": [
+        "context dependency detected"
+      ]
     }
   ],
   "status": "active"

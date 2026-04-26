@@ -7,13 +7,17 @@
       "rule_id": "BP-001",
       "action": "add",
       "pattern": "。$",
-      "effect": "split_sentence"
+      "effect": "split_sentence",
+      "priority": 10,
+      "confidence": 0.99
     },
     {
       "rule_id": "BP-002",
       "action": "add",
       "pattern": "(場合|とき|時|際|なら)(、|は、|は)",
-      "effect": "split_after_condition_clause"
+      "effect": "split_after_condition_clause",
+      "priority": 40,
+      "confidence": 0.9
     }
   ],
   "status": "approved"

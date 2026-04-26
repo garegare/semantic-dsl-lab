@@ -65,6 +65,50 @@ class ValidationService:
                     " | ".join(actual_fragments),
                 )
 
+            validation_report = (
+                result.fragment_validation_reports[0]
+                if result.fragment_validation_reports
+                else None
+            )
+            if case.expected_needs_context:
+                actual_needs_context = (
+                    validation_report.needs_context if validation_report is not None else []
+                )
+                if actual_needs_context != case.expected_needs_context:
+                    self._append_issue(
+                        issues,
+                        case,
+                        "expected_needs_context",
+                        " | ".join(case.expected_needs_context),
+                        " | ".join(actual_needs_context),
+                    )
+
+            if case.expected_blocking_issues:
+                actual_blocking_issues = (
+                    validation_report.blocking_issues if validation_report is not None else []
+                )
+                if actual_blocking_issues != case.expected_blocking_issues:
+                    self._append_issue(
+                        issues,
+                        case,
+                        "expected_blocking_issues",
+                        " | ".join(case.expected_blocking_issues),
+                        " | ".join(actual_blocking_issues),
+                    )
+
+            if case.expected_warning_issues:
+                actual_warning_issues = (
+                    validation_report.warning_issues if validation_report is not None else []
+                )
+                if actual_warning_issues != case.expected_warning_issues:
+                    self._append_issue(
+                        issues,
+                        case,
+                        "expected_warning_issues",
+                        " | ".join(case.expected_warning_issues),
+                        " | ".join(actual_warning_issues),
+                    )
+
             if case.expected_template_id is not None:
                 actual_template_id = (
                     result.parse_traces[0].template_id if result.parse_traces else "(missing)"

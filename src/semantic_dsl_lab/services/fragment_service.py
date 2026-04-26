@@ -44,7 +44,10 @@ class FragmentService:
                 active_rules[rule.effect] = rule
             elif rule.action == "disable":
                 active_rules.pop(rule.effect, None)
-        return list(active_rules.values())
+        return sorted(
+            active_rules.values(),
+            key=lambda rule: (rule.priority, -len(rule.pattern), rule.rule_id),
+        )
 
     @staticmethod
     def _find_boundary_by_rule(text: str, rule: FragmentRule) -> int | None:
@@ -80,6 +83,8 @@ class FragmentService:
                     effect=rule.effect,
                     pattern=rule.pattern,
                     boundary=boundary,
+                    priority=rule.priority,
+                    confidence=rule.confidence,
                 )
 
         return [decisions_by_boundary[boundary] for boundary in sorted(decisions_by_boundary)]

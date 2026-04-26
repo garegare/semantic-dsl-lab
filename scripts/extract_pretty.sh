@@ -43,7 +43,8 @@ def print_fragments(result) -> None:
                     print(
                         "    - "
                         f"{decision.rule_id} "
-                        f"({decision.effect}, boundary={decision.boundary})"
+                        f"({decision.effect}, boundary={decision.boundary}, "
+                        f"priority={decision.priority}, confidence={decision.confidence:.2f})"
                     )
             else:
                 print("  split_decisions: -")
@@ -83,6 +84,16 @@ def print_fragments(result) -> None:
                     "  warning_issues: "
                     + (" / ".join(report.warning_issues) if report.warning_issues else "-")
                 )
+
+    print_section("profile improvement candidates")
+    if not result.profile_improvement_candidates:
+        print("- なし")
+    else:
+        for candidate in result.profile_improvement_candidates:
+            print(
+                f"- {candidate.candidate_id}: {candidate.kind} / "
+                f"priority={candidate.priority} / {candidate.summary}"
+            )
 
 
 def collect_candidate_info(decision_log: list[str]) -> tuple[list[str], dict[str, list[str]]]:

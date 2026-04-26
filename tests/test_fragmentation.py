@@ -23,6 +23,8 @@ def test_fragment_service_splits_condition_and_rejoins_analysis_fragment() -> No
     ]
     assert raw_fragments[0].parent_fragment_id == raw_fragments[1].parent_fragment_id
     assert [decision.rule_id for decision in raw_fragments[0].split_decisions] == ["BP-002"]
+    assert raw_fragments[0].split_decisions[0].priority == 40
+    assert raw_fragments[0].split_decisions[0].confidence == 0.9
     assert len(analysis_fragments) == 1
     assert analysis_fragments[0].text == (
         "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"

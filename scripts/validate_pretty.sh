@@ -36,6 +36,18 @@ for case in validation_set.cases:
         print("  expected_fragments:")
         for fragment in case.expected_fragments:
             print(f"    - {fragment}")
+    if case.expected_needs_context:
+        print(f"  expected_needs_context: {', '.join(case.expected_needs_context)}")
+    if case.expected_blocking_issues:
+        print(
+            "  expected_blocking_issues: "
+            + ", ".join(case.expected_blocking_issues)
+        )
+    if case.expected_warning_issues:
+        print(
+            "  expected_warning_issues: "
+            + ", ".join(case.expected_warning_issues)
+        )
     if case.expected_template_id:
         print(f"  expected_template_id: {case.expected_template_id}")
     if case.expected_dsl:

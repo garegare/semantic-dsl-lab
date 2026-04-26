@@ -7,13 +7,17 @@
       "rule_id": "FP-001",
       "action": "add",
       "pattern": "^ただし.+?は(?:、)?",
-      "effect": "split_as_exception"
+      "effect": "split_as_exception",
+      "priority": 20,
+      "confidence": 0.96
     },
     {
       "rule_id": "FP-002",
       "action": "override",
       "pattern": "^ロックされた.+?は(?:、)?",
-      "effect": "split_as_state_condition"
+      "effect": "split_as_state_condition",
+      "priority": 30,
+      "confidence": 0.93
     }
   ],
   "status": "draft"

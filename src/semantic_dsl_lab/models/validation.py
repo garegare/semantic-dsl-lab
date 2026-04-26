@@ -7,6 +7,9 @@ class ValidationCase(BaseModel):
     case_id: str
     source_text: str
     expected_fragments: list[str] = Field(default_factory=list)
+    expected_needs_context: list[str] = Field(default_factory=list)
+    expected_blocking_issues: list[str] = Field(default_factory=list)
+    expected_warning_issues: list[str] = Field(default_factory=list)
     expected_template_id: str | None = None
     expected_dsl: str | None = None
 

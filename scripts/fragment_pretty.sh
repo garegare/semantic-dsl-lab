@@ -18,10 +18,7 @@ fi
 PYTHONPATH="${ROOT_DIR}/src" python3 - "${SOURCE_TEXT}" <<'PY'
 import sys
 
-from semantic_dsl_lab.config import RESOURCES_DIR
-from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
-from semantic_dsl_lab.services.fragment_service import FragmentService
-from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
+from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 
 
 def print_section(title: str) -> None:
@@ -29,22 +26,10 @@ def print_section(title: str) -> None:
 
 
 source_text = sys.argv[1]
-profile_repository = ProfileRepository()
-base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
-document_profile = profile_repository.load_document(
-    RESOURCES_DIR / "profiles" / "login_document_profile.json"
-)
-
-raw_fragments, analysis_fragments = FragmentService().create_fragments(
-    source_ref="CLI",
-    source_text=source_text,
-    base_profile=base_profile,
-    document_profile=document_profile,
-)
-validation_reports = FragmentValidationService().validate(
-    analysis_fragments=analysis_fragments,
-    raw_fragments=raw_fragments,
-)
+result = ExtractionPipeline().extract(source_ref="CLI", source_text=source_text)
+raw_fragments = result.raw_fragments
+analysis_fragments = result.analysis_fragments
+validation_reports = result.fragment_validation_reports
 
 print_section("元文")
 print(source_text)
@@ -65,7 +50,9 @@ else:
                 print(
                     "    - "
                     f"{decision.rule_id} "
-                    f"({decision.effect}, boundary={decision.boundary}, pattern={decision.pattern})"
+                    f"({decision.effect}, boundary={decision.boundary}, "
+                    f"priority={decision.priority}, confidence={decision.confidence:.2f}, "
+                    f"pattern={decision.pattern})"
                 )
         else:
             print("  split_decisions: -")
@@ -107,4 +94,25 @@ else:
                     print(f"    - {suggestion.kind}: {suggestion.message}")
             else:
                 print("  suggestions: -")
+
+print_section("profile improvement candidates")
+if not result.profile_improvement_candidates:
+    print("- なし")
+else:
+    for candidate in result.profile_improvement_candidates:
+        print(f"- {candidate.candidate_id}")
+        print(f"  kind: {candidate.kind}")
+        print(f"  effect: {candidate.effect or '-'}")
+        print(f"  priority: {candidate.priority}")
+        print(f"  summary: {candidate.summary}")
+        print(
+            "  source_fragment_ids: "
+            + (
+                ", ".join(candidate.source_fragment_ids)
+                if candidate.source_fragment_ids
+                else "-"
+            )
+        )
+        print(f"  source_issue: {candidate.source_issue or '-'}")
+        print(f"  suggested_pattern: {candidate.suggested_pattern or '-'}")
 PY

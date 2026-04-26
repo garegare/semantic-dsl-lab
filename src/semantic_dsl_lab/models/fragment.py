@@ -17,6 +17,8 @@ class FragmentSplitDecision(BaseModel):
     effect: str
     pattern: str
     boundary: int
+    priority: int = 100
+    confidence: float = 0.0
 
 
 class FragmentValidationSuggestion(BaseModel):
