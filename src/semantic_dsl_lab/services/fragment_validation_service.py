@@ -213,23 +213,28 @@ class FragmentValidationService:
                 )
             )
 
-        if (
-            source_block is not None
-            and source_block.block_type == "table"
-            and source_block.metadata.get("has_header", "false") != "true"
-        ):
-            warning_issues.append(
-                ValidationIssue(
-                    error_label="missing_table_header_context",
-                    severity="warning",
-                )
+        if source_block is not None and source_block.block_type == "table_cell":
+            table_block_id = source_block.metadata.get("table_block_id")
+            table_block = (
+                document_blocks.get(table_block_id) if table_block_id is not None else None
             )
-            suggestions.append(
-                FragmentValidationSuggestion(
-                    kind="improve_profile",
-                    message="table header 行を parser metadata と review に残す",
+            if (
+                source_block.metadata.get("cell_role") == "body"
+                and table_block is not None
+                and table_block.metadata.get("has_header", "false") != "true"
+            ):
+                warning_issues.append(
+                    ValidationIssue(
+                        error_label="missing_table_header_context",
+                        severity="warning",
+                    )
                 )
-            )
+                suggestions.append(
+                    FragmentValidationSuggestion(
+                        kind="improve_profile",
+                        message="table header 行を parser metadata と review に残す",
+                    )
+                )
 
         if (
             source_block is not None

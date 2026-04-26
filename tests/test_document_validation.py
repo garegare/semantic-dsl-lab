@@ -25,8 +25,15 @@ def test_document_validation_reports_missing_table_header_context() -> None:
 
     reports = DocumentValidationService().validate(parse_result)
 
-    assert len(reports) == 1
-    assert reports[0].block_type == "table"
-    assert [issue.error_label for issue in reports[0].warning_issues] == [
+    table_reports = [report for report in reports if report.block_type == "table"]
+    cell_reports = [report for report in reports if report.block_type == "table_cell"]
+
+    assert len(table_reports) == 1
+    assert [issue.error_label for issue in table_reports[0].warning_issues] == [
         "missing_table_header_context"
     ]
+    assert all(
+        [issue.error_label for issue in report.warning_issues]
+        == ["missing_table_header_context"]
+        for report in cell_reports
+    )

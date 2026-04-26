@@ -14,7 +14,13 @@ from semantic_dsl_lab.models.profile import BaseProfile, DocumentProfile, Fragme
 class FragmentService:
     """DocumentBlock から raw / analysis fragment を作る service。"""
 
-    FRAGMENTABLE_BLOCK_TYPES = {"paragraph", "list_item", "table", "note", "unknown"}
+    FRAGMENTABLE_BLOCK_TYPES = {
+        "paragraph",
+        "list_item",
+        "table_cell",
+        "note",
+        "unknown",
+    }
 
     @staticmethod
     def _resolve_fragment_rules(

@@ -56,6 +56,42 @@ class DocumentValidationService:
                     )
                 )
 
+            if (
+                block.block_type == "table_row"
+                and block.parent_block_id is None
+            ):
+                issues.append(
+                    ValidationIssue(
+                        error_label="missing_parent_block",
+                        severity="blocking",
+                    )
+                )
+
+            if (
+                block.block_type == "table_cell"
+                and block.parent_block_id is None
+            ):
+                issues.append(
+                    ValidationIssue(
+                        error_label="missing_parent_block",
+                        severity="blocking",
+                    )
+                )
+
+            if (
+                block.block_type == "table_cell"
+                and block.metadata.get("cell_role") == "body"
+                and block.metadata.get("table_block_id") in blocks_by_id
+            ):
+                table_block = blocks_by_id[block.metadata["table_block_id"]]
+                if table_block.metadata.get("has_header", "false") != "true":
+                    warning_issues.append(
+                        ValidationIssue(
+                            error_label="missing_table_header_context",
+                            severity="warning",
+                        )
+                    )
+
             if block.block_type in {"paragraph", "list_item"} and block.heading_path == []:
                 warning_issues.append(
                     ValidationIssue(

@@ -28,8 +28,8 @@ class TableParser(Protocol):
         sequence: int,
         heading_path: list[str],
         lines: list[LineWithSpan],
-    ) -> DocumentBlock:
-        """table lines を table block へ正規化する。"""
+    ) -> list[DocumentBlock]:
+        """table lines を table 系 block 群へ正規化する。"""
 
 
 class BaseDocumentParser:
@@ -74,33 +74,91 @@ class MarkdownTableParser:
         sequence: int,
         heading_path: list[str],
         lines: list[LineWithSpan],
-    ) -> DocumentBlock:
+    ) -> list[DocumentBlock]:
         normalized_lines = [line.strip() for line, _, _ in lines]
         has_header = (
             len(normalized_lines) >= 2
             and self.SEPARATOR_PATTERN.match(normalized_lines[1]) is not None
         )
-        header_line = normalized_lines[0]
-        column_count = len(
-            [cell for cell in header_line.strip("|").split("|") if cell.strip()]
+        row_lines = normalized_lines[:1] + normalized_lines[2:] if has_header else normalized_lines
+        row_spans = lines[:1] + lines[2:] if has_header else lines
+        column_count = max(
+            (
+                len([cell for cell in line.strip("|").split("|")])
+                for line in row_lines
+            ),
+            default=0,
         )
         span = Span(start=lines[0][1], end=lines[-1][2])
-        return BaseDocumentParser._make_block(
-            block_id=block_id,
-            block_type="table",
-            text="\n".join(normalized_lines),
-            source_ref=source_ref,
-            sequence=sequence,
-            span=span,
-            parent_block_id=None,
-            depth=0,
-            heading_path=heading_path,
-            metadata={
-                "has_header": str(has_header).lower(),
-                "column_count": str(column_count),
-                "row_count": str(len(normalized_lines) - (2 if has_header else 0)),
-            },
-        )
+        blocks = [
+            BaseDocumentParser._make_block(
+                block_id=block_id,
+                block_type="table",
+                text="\n".join(normalized_lines),
+                source_ref=source_ref,
+                sequence=sequence,
+                span=span,
+                parent_block_id=None,
+                depth=0,
+                heading_path=heading_path,
+                metadata={
+                    "has_header": str(has_header).lower(),
+                    "column_count": str(column_count),
+                    "row_count": str(max(len(row_lines) - (1 if has_header else 0), 0)),
+                },
+            )
+        ]
+        next_sequence = sequence + 1
+
+        for row_index, ((_row_text, row_start, row_end), normalized_row) in enumerate(
+            zip(row_spans, row_lines, strict=False),
+            start=1,
+        ):
+            row_cells = [cell.strip() for cell in normalized_row.strip("|").split("|")]
+            row_role = "header" if has_header and row_index == 1 else "body"
+            row_block_id = f"{block_id}-R{row_index:02d}"
+            blocks.append(
+                BaseDocumentParser._make_block(
+                    block_id=row_block_id,
+                    block_type="table_row",
+                    text=normalized_row,
+                    source_ref=source_ref,
+                    sequence=next_sequence,
+                    span=Span(start=row_start, end=row_end),
+                    parent_block_id=block_id,
+                    depth=1,
+                    heading_path=heading_path,
+                    metadata={
+                        "row_index": str(row_index),
+                        "row_role": row_role,
+                    },
+                )
+            )
+            next_sequence += 1
+            for column_index, cell_text in enumerate(row_cells, start=1):
+                cell_block_id = f"{row_block_id}-C{column_index:02d}"
+                blocks.append(
+                    BaseDocumentParser._make_block(
+                        block_id=cell_block_id,
+                        block_type="table_cell",
+                        text=cell_text,
+                        source_ref=source_ref,
+                        sequence=next_sequence,
+                        span=Span(start=row_start, end=row_end),
+                        parent_block_id=row_block_id,
+                        depth=2,
+                        heading_path=heading_path,
+                        metadata={
+                            "row_index": str(row_index),
+                            "column_index": str(column_index),
+                            "cell_role": row_role,
+                            "table_block_id": block_id,
+                        },
+                    )
+                )
+                next_sequence += 1
+
+        return blocks
 
 
 class MarkdownDocumentParser(BaseDocumentParser):
@@ -261,16 +319,15 @@ class MarkdownDocumentParser(BaseDocumentParser):
                         )
                     )
                     line_index += 1
-                blocks.append(
-                    self.table_parser.parse(
-                        source_ref=source_ref,
-                        block_id=f"B-{block_index:03d}",
-                        sequence=block_index,
-                        heading_path=list(heading_path),
-                        lines=table_lines,
-                    )
+                table_blocks = self.table_parser.parse(
+                    source_ref=source_ref,
+                    block_id=f"B-{block_index:03d}",
+                    sequence=block_index,
+                    heading_path=list(heading_path),
+                    lines=table_lines,
                 )
-                block_index += 1
+                blocks.extend(table_blocks)
+                block_index += len(table_blocks)
                 continue
 
             note_match = re.match(r"^>\s?(.*)$", stripped_line)

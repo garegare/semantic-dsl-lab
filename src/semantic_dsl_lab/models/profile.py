@@ -28,6 +28,7 @@ class ProfileImprovementCandidate(BaseModel):
     source_fragment_ids: list[str] = Field(default_factory=list)
     source_issue: str = ""
     suggested_pattern: str | None = None
+    evidence: list[str] = Field(default_factory=list)
     priority: int = 100
 
 

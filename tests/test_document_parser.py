@@ -40,9 +40,19 @@ def test_markdown_document_parser_builds_table_code_and_note_blocks() -> None:
     assert [block.block_type for block in parse_result.blocks] == [
         "heading",
         "table",
+        "table_row",
+        "table_cell",
+        "table_cell",
+        "table_row",
+        "table_cell",
+        "table_cell",
         "code_block",
         "note",
     ]
     assert parse_result.blocks[1].metadata["has_header"] == "true"
-    assert parse_result.blocks[2].metadata["language"] == "python"
-    assert parse_result.blocks[3].text == "注意: 管理者は対象外"
+    assert parse_result.blocks[2].parent_block_id == "B-002"
+    assert parse_result.blocks[3].parent_block_id == "B-002-R01"
+    assert parse_result.blocks[5].text == "| 上限 | 5 |"
+    assert parse_result.blocks[6].text == "上限"
+    assert parse_result.blocks[8].metadata["language"] == "python"
+    assert parse_result.blocks[9].text == "注意: 管理者は対象外"

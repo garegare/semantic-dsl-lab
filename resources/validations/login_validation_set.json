@@ -159,6 +159,54 @@
           "heading_path": [
             "ログイン設定"
           ]
+        },
+        {
+          "block_type": "table_row",
+          "text": "| 項目 | 値 |",
+          "depth": 1,
+          "heading_path": [
+            "ログイン設定"
+          ]
+        },
+        {
+          "block_type": "table_cell",
+          "text": "項目",
+          "depth": 2,
+          "heading_path": [
+            "ログイン設定"
+          ]
+        },
+        {
+          "block_type": "table_cell",
+          "text": "値",
+          "depth": 2,
+          "heading_path": [
+            "ログイン設定"
+          ]
+        },
+        {
+          "block_type": "table_row",
+          "text": "| 上限 | 5 |",
+          "depth": 1,
+          "heading_path": [
+            "ログイン設定"
+          ]
+        },
+        {
+          "block_type": "table_cell",
+          "text": "上限",
+          "depth": 2,
+          "heading_path": [
+            "ログイン設定"
+          ]
+        },
+        {
+          "block_type": "table_cell",
+          "text": "5",
+          "depth": 2,
+          "heading_path": [
+            "ログイン設定"
+          ]
         }
       ]
     },

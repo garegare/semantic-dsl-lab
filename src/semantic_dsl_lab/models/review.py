@@ -4,6 +4,23 @@ from pydantic import BaseModel, Field
 
 ReviewStatus = Literal["pending", "approved", "edited", "rejected"]
 ReviewTemplateCandidateStatus = Literal["selected", "matched", "rejected"]
+ReviewNoteSignalKind = Literal[
+    "clarify_scope",
+    "add_table_rule",
+    "add_context_rule",
+    "review_split_rule",
+    "review_feedback",
+]
+
+
+class ReviewNoteSignal(BaseModel):
+    """reviewer note から抽出した構造化シグナル。"""
+
+    kind: ReviewNoteSignalKind = "review_feedback"
+    effect: str | None = None
+    summary: str = ""
+    evidence: str = ""
+    suggested_pattern: str | None = None
 
 
 class ReviewTemplateCandidateSummary(BaseModel):
@@ -50,3 +67,4 @@ class ReviewItem(BaseModel):
     )
     review_status: ReviewStatus = "pending"
     reviewer_note: str = ""
+    reviewer_note_signals: list[ReviewNoteSignal] = Field(default_factory=list)
