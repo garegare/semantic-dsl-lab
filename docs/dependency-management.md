@@ -23,10 +23,31 @@
 
 1. `requirements.in` または `requirements-dev.in` と `pyproject.toml` を更新する
 2. lock file を更新する
-3. `python scripts/check_dependency_policy.py` を実行する
-4. `python3 -m pytest -q`
-5. `python3 -m ruff check .`
-6. `python3 -m mypy src tests`
+3. `./scripts/update_locks.sh`
+4. `git diff requirements.lock requirements-dev.lock` で更新範囲を確認する
+5. `python scripts/check_dependency_policy.py` を実行する
+6. `python3 -m pytest -q`
+7. `python3 -m ruff check .`
+8. `python3 -m mypy src tests`
+
+## lock 更新コマンド
+
+```bash
+./scripts/update_locks.sh
+```
+
+このスクリプトは一時 virtualenv を使って:
+
+- `requirements.in` から `requirements.lock`
+- `requirements-dev.in` から `requirements-dev.lock`
+
+を再生成する。`requirements-dev.lock` は runtime 側を `-r requirements.lock` で参照し、dev / build の差分だけを持つ。
+
+## GitHub Actions の pin 方針
+
+- workflow の action / reusable workflow は commit SHA で pin する
+- 行末コメントに対応する semver tag を残す
+- Dependabot で GitHub Actions 更新を継続し、SHA pin の更新 PR を受ける
 
 ## NLP 依存の扱い
 
