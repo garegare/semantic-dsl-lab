@@ -32,11 +32,20 @@ class CandidateGraphService:
         value: str,
         source: str,
         score: float = 1.0,
+        evidence_refs: list[str] | None = None,
     ) -> None:
         """後段で参照する確定候補を slot として保持する。"""
         if any(slot.name == name and slot.value == value for slot in resolved_slots):
             return
-        resolved_slots.append(ResolvedSlot(name=name, value=value, source=source, score=score))
+        resolved_slots.append(
+            ResolvedSlot(
+                name=name,
+                value=value,
+                source=source,
+                score=score,
+                evidence_refs=list(evidence_refs or []),
+            )
+        )
 
     @staticmethod
     def _find_block(
@@ -98,7 +107,11 @@ class CandidateGraphService:
                     )
                 )
                 self._append_resolved_slot(
-                    resolved_slots, concept_id.lower(), concept_id, "dictionary"
+                    resolved_slots,
+                    concept_id.lower(),
+                    concept_id,
+                    "dictionary",
+                    evidence_refs=[f"dictionary:{surface}->{concept_id}"],
                 )
                 node_index += 1
 
@@ -127,7 +140,11 @@ class CandidateGraphService:
                     )
                 )
                 self._append_resolved_slot(
-                    resolved_slots, "event_result", result_id, "result_dictionary"
+                    resolved_slots,
+                    "event_result",
+                    result_id,
+                    "result_dictionary",
+                    evidence_refs=[f"result_dictionary:{surface}->{result_id}"],
                 )
                 node_index += 1
 
@@ -151,42 +168,116 @@ class CandidateGraphService:
         count_match = re.search(r"(\d+)回", text)
         if count_match:
             self._append_resolved_slot(
-                resolved_slots, "count", count_match.group(1), "surface_rule"
+                resolved_slots,
+                "count",
+                count_match.group(1),
+                "surface_rule",
+                evidence_refs=[f"surface_rule:count={count_match.group(1)}"],
             )
 
         if "ログイン" in text:
-            self._append_resolved_slot(resolved_slots, "event_action", "C_LOGIN", "dictionary")
+            self._append_resolved_slot(
+                resolved_slots,
+                "event_action",
+                "C_LOGIN",
+                "dictionary",
+                evidence_refs=["dictionary:ログイン->C_LOGIN"],
+            )
         if "失敗" in text:
             self._append_resolved_slot(
-                resolved_slots, "event_result", "RESULT_FAILURE", "result_dictionary"
+                resolved_slots,
+                "event_result",
+                "RESULT_FAILURE",
+                "result_dictionary",
+                evidence_refs=["result_dictionary:失敗->RESULT_FAILURE"],
             )
         if "成功" in text:
             self._append_resolved_slot(
-                resolved_slots, "event_result", "RESULT_SUCCESS", "result_dictionary"
+                resolved_slots,
+                "event_result",
+                "RESULT_SUCCESS",
+                "result_dictionary",
+                evidence_refs=["result_dictionary:成功->RESULT_SUCCESS"],
             )
         if "システム" in text:
-            self._append_resolved_slot(resolved_slots, "actor", "C_SYSTEM", "dictionary")
+            self._append_resolved_slot(
+                resolved_slots,
+                "actor",
+                "C_SYSTEM",
+                "dictionary",
+                evidence_refs=["dictionary:システム->C_SYSTEM"],
+            )
         if "管理者" in text:
-            self._append_resolved_slot(resolved_slots, "actor", "C_ADMIN", "dictionary")
+            self._append_resolved_slot(
+                resolved_slots,
+                "actor",
+                "C_ADMIN",
+                "dictionary",
+                evidence_refs=["dictionary:管理者->C_ADMIN"],
+            )
         if "アカウント" in text:
-            self._append_resolved_slot(resolved_slots, "object", "C_ACCOUNT", "dictionary")
-            self._append_resolved_slot(resolved_slots, "target", "C_ACCOUNT", "dictionary")
+            self._append_resolved_slot(
+                resolved_slots,
+                "object",
+                "C_ACCOUNT",
+                "dictionary",
+                evidence_refs=["dictionary:アカウント->C_ACCOUNT"],
+            )
+            self._append_resolved_slot(
+                resolved_slots,
+                "target",
+                "C_ACCOUNT",
+                "dictionary",
+                evidence_refs=["dictionary:アカウント->C_ACCOUNT"],
+            )
         if "管理者アカウント" in text:
             self._append_resolved_slot(
-                resolved_slots, "exception_target", "C_ADMIN_ACCOUNT", "dictionary"
+                resolved_slots,
+                "exception_target",
+                "C_ADMIN_ACCOUNT",
+                "dictionary",
+                evidence_refs=["dictionary:管理者アカウント->C_ADMIN_ACCOUNT"],
             )
         if "ロック解除" in text:
-            self._append_resolved_slot(resolved_slots, "action", "C_UNLOCK", "dictionary")
+            self._append_resolved_slot(
+                resolved_slots,
+                "action",
+                "C_UNLOCK",
+                "dictionary",
+                evidence_refs=["dictionary:ロック解除->C_UNLOCK"],
+            )
         elif "ロック" in text:
-            self._append_resolved_slot(resolved_slots, "action", "C_LOCK", "dictionary")
+            self._append_resolved_slot(
+                resolved_slots,
+                "action",
+                "C_LOCK",
+                "dictionary",
+                evidence_refs=["dictionary:ロック->C_LOCK"],
+            )
         if "最終ログイン日時" in text:
-            self._append_resolved_slot(resolved_slots, "attribute", "C_LAST_LOGIN_AT", "dictionary")
+            self._append_resolved_slot(
+                resolved_slots,
+                "attribute",
+                "C_LAST_LOGIN_AT",
+                "dictionary",
+                evidence_refs=["dictionary:最終ログイン日時->C_LAST_LOGIN_AT"],
+            )
         if "最終ログイン日時" in text and "ログイン" in text:
-            self._append_resolved_slot(resolved_slots, "target", "C_ACCOUNT", "heuristic")
+            self._append_resolved_slot(
+                resolved_slots,
+                "target",
+                "C_ACCOUNT",
+                "heuristic",
+                evidence_refs=["heuristic:最終ログイン日時+ログイン->C_ACCOUNT"],
+            )
         if "ロックされた" in text:
-            self._append_resolved_slot(resolved_slots, "state", "LOCKED", "surface_rule")
-        if "ただし" in text:
-            self._append_resolved_slot(resolved_slots, "rule_ref", "R-001", "heuristic")
+            self._append_resolved_slot(
+                resolved_slots,
+                "state",
+                "LOCKED",
+                "surface_rule",
+                evidence_refs=["surface_rule:ロックされた->LOCKED"],
+            )
 
         source_block = (
             self._find_block(blocks_by_id, fragment.source_block_ids[0])
@@ -217,6 +308,7 @@ class CandidateGraphService:
                     header_label,
                     "table_header",
                     score=0.8,
+                    evidence_refs=[f"table_header:{header_label}"],
                 )
                 nodes.append(
                     CandidateNode(
@@ -244,6 +336,9 @@ class CandidateGraphService:
                     row_block.metadata.get("row_index", "0"),
                     "table_row",
                     score=0.6,
+                    evidence_refs=[
+                        f"table_row:{row_block.metadata.get('row_index', '0')}"
+                    ],
                 )
 
         if any("ログイン" in heading for heading in fragment.heading_path):

@@ -30,4 +30,5 @@ class ParseTrace(BaseModel):
     concept_matches: list[ConceptMatch] = Field(default_factory=list)
     profile_rules: list[str] = Field(default_factory=list)
     decision_log: list[str] = Field(default_factory=list)
+    link_summary: list[str] = Field(default_factory=list)
     confidence_breakdown: ConfidenceBreakdown = Field(default_factory=ConfidenceBreakdown)

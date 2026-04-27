@@ -1,5 +1,6 @@
 from semantic_dsl_lab.models.candidate_graph import CandidateGraph
 from semantic_dsl_lab.models.fragment import AnalysisFragment, FragmentValidationReport, RawFragment
+from semantic_dsl_lab.models.link import Link
 from semantic_dsl_lab.models.template import TemplateMatchResult
 from semantic_dsl_lab.models.trace import ConceptMatch, ConfidenceBreakdown, ParseTrace
 
@@ -16,6 +17,8 @@ class TraceService:
         candidate_graph: CandidateGraph,
         match_result: TemplateMatchResult,
         breakdown: ConfidenceBreakdown,
+        link_summary: list[str],
+        links: list[Link],
     ) -> ParseTrace:
         """候補抽出から template 選択までの根拠を trace として残す。"""
         matches = [
@@ -112,7 +115,15 @@ class TraceService:
                 ],
                 *match_result.reasons,
                 *[f"binding:{binding.name}={binding.value}" for binding in match_result.bindings],
+                *[
+                    (
+                        f"link:{link.role}:{link.to_type}:{link.to_id}:"
+                        f"status={link.status}:confidence={link.confidence:.2f}"
+                    )
+                    for link in links
+                ],
                 "template matched" if match_result.matched else "template missing",
             ],
+            link_summary=link_summary,
             confidence_breakdown=breakdown,
         )

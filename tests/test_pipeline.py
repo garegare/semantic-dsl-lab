@@ -20,6 +20,9 @@ def test_pipeline_extracts_login_rule() -> None:
     ]
     assert warning_labels == ["missing_heading_context"]
     assert result.rules[0].dsl == expected_dsl
+    assert result.rules[0].ast.provenance.source_fragment_id == "AF-001"
+    assert result.rules[0].ast.provenance.source_block_id == "B-001"
+    assert result.rules[0].ast.provenance.span is not None
     assert result.review_items[0].generated_text.startswith("ログインが5回連続で失敗した場合")
     assert result.review_items[0].template_match_summary.selected_template_id == "T001"
     assert result.review_items[0].template_match_summary.selected_summary.startswith("T001 を採用")
@@ -34,6 +37,8 @@ def test_pipeline_extracts_login_rule() -> None:
     assert "AF-001" in result.parse_traces[0].fragment_ids
     assert "F-001" in result.parse_traces[0].fragment_ids
     assert "B-001" in result.parse_traces[0].block_ids
+    assert "R-001 uses C_LOGIN as condition.event.action" in result.parse_traces[0].link_summary
+    assert "R-001 derived_from AF-001" in result.review_items[0].link_summary
     assert any(
         line
         == (
@@ -88,3 +93,93 @@ def test_pipeline_populates_review_and_fallback_queues() -> None:
     assert any(item.queue_type == "fallback" for item in result.fallback_queue)
     assert any(item.review_id is not None for item in result.review_queue)
     assert any("ast_build_failed" in item.reasons for item in result.fallback_queue)
+
+
+def test_pipeline_builds_stage1_links_for_rule_traceability() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
+    )
+
+    assert any(
+        link.from_id == "R-001"
+        and link.to_type == "analysis_fragment"
+        and link.to_id == "AF-001"
+        and link.role == "derived_from"
+        for link in result.links
+    )
+    assert any(
+        link.from_id == "R-001"
+        and link.to_type == "raw_fragment"
+        and link.to_id == "F-001"
+        and link.role == "source_fragment"
+        for link in result.links
+    )
+    assert any(
+        link.from_id == "R-001"
+        and link.to_type == "document_block"
+        and link.to_id == "B-001"
+        and link.role == "source_block"
+        for link in result.links
+    )
+    assert any(
+        link.from_id == "R-001"
+        and link.to_type == "concept"
+        and link.to_id == "C_LOGIN"
+        and link.role == "condition.event.action"
+        for link in result.links
+    )
+    assert any(
+        link.from_id == "R-001"
+        and link.status == "confirmed"
+        and link.confidence == 1.0
+        for link in result.links
+    )
+
+
+def test_pipeline_builds_rule_relation_candidates() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text=(
+            "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
+            "ただし管理者アカウントは対象外とする。"
+            "上記の場合、管理者はアカウントをロック解除できる。"
+            "同様とする場合、管理者はアカウントをロック解除できる。"
+        ),
+    )
+
+    assert any(
+        link.from_id == "R-002"
+        and link.to_type == "rule"
+        and link.to_id == "R-001"
+        and link.role == "exception_of"
+        and link.status == "candidate"
+        and link.confidence == 0.72
+        for link in result.links
+    )
+    assert any(
+        link.from_id == "R-003"
+        and link.to_type == "rule"
+        and link.to_id == "R-002"
+        and link.role == "refers_to"
+        and link.status == "needs_review"
+        for link in result.links
+    )
+    assert any(
+        link.from_id == "R-004"
+        and link.to_type == "rule"
+        and link.to_id == "R-003"
+        and link.role == "same_as"
+        and link.status == "needs_review"
+        for link in result.links
+    )
+    assert (
+        "R-002 candidate exception_of R-001 confidence=0.72"
+        in result.parse_traces[1].link_summary
+    )
+    assert (
+        "R-003 needs_review refers_to R-002 confidence=0.68"
+        in result.review_items[2].link_summary
+    )

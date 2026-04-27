@@ -4,12 +4,23 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from semantic_dsl_lab.models.fragment import Span
+
+
+class AstNodeProvenance(BaseModel):
+    """AST ノードがどの文脈から得られたかを表す。"""
+
+    source_fragment_id: str | None = None
+    source_block_id: str | None = None
+    span: Span | None = None
+    evidence_refs: list[str] = Field(default_factory=list)
+
 
 class AstNodeBase(BaseModel):
     """全 AST ノードが共通で持つ基底情報。"""
 
     op: str
-    source_fragment_id: str | None = None
+    provenance: AstNodeProvenance = Field(default_factory=AstNodeProvenance)
 
 
 class EventNode(AstNodeBase):
@@ -86,10 +97,9 @@ class WhenNode(AstNodeBase):
 
 
 class ExceptNode(AstNodeBase):
-    """既存 rule に対する例外を表す。"""
+    """既存 rule 群に対する例外内容を表す。"""
 
     op: Literal["EXCEPT"]
-    rule_ref: str
     target: AstNode
 
 

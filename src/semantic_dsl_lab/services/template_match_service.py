@@ -50,7 +50,11 @@ class TemplateMatchService:
         for slot in candidate_graph.resolved_slots:
             if slot.name == name:
                 return TemplateBinding(
-                    name=name, value=slot.value, source=slot.source, score=slot.score
+                    name=name,
+                    value=slot.value,
+                    source=slot.source,
+                    score=slot.score,
+                    evidence_refs=slot.evidence_refs,
                 )
         return None
 
@@ -111,7 +115,7 @@ class TemplateMatchService:
                     ),
                 ],
                 ["exception clause detected", "exclusion target resolved"],
-                ["rule_ref", "exception_target"],
+                ["exception_target"],
             ),
             (
                 "T005",

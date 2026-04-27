@@ -64,6 +64,7 @@ class ReviewItem(BaseModel):
     unresolved: list[str] = Field(default_factory=list)
     fragment_validation_summary: list[str] = Field(default_factory=list)
     trace_summary: list[str] = Field(default_factory=list)
+    link_summary: list[str] = Field(default_factory=list)
     template_match_summary: ReviewTemplateMatchSummary = Field(
         default_factory=ReviewTemplateMatchSummary
     )

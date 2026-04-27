@@ -32,6 +32,7 @@ class TemplateBinding(BaseModel):
     value: str
     source: str
     score: float = 0.0
+    evidence_refs: list[str] = Field(default_factory=list)
 
 
 class TemplateCandidateScore(BaseModel):

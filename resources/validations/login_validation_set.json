@@ -45,7 +45,7 @@
         "unresolved_exception_scope"
       ],
       "expected_template_id": "T003",
-      "expected_dsl": "EXCEPT(R-001, TARGET(C_ADMIN_ACCOUNT))"
+      "expected_dsl": "EXCEPT(TARGET(C_ADMIN_ACCOUNT))"
     },
     {
       "case_id": "VC-003",

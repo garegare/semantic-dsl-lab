@@ -35,6 +35,6 @@ class RegenerationService:
                     "システムはアカウントの最終ログイン日時を更新しなければならない。"
                 )
         if isinstance(node, ExceptNode):
-            return "ただし、管理者アカウントはこのロックの対象外とする。"
+            return "ただし、管理者アカウントは対象外とする。"
         # 未対応ノードは明示的に分かる文字列にしておく。
         return "再生成未対応"

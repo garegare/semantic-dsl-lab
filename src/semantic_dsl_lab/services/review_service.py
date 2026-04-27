@@ -124,5 +124,6 @@ class ReviewService:
                 ],
             ],
             trace_summary=trace.decision_log[:8],
+            link_summary=trace.link_summary,
             template_match_summary=self._build_template_summary(match_result),
         )

@@ -11,5 +11,12 @@ def test_pipeline_extracts_sample_rules() -> None:
     )
     result = pipeline.extract(source_ref="S", source_text=source_text)
     assert [rule.rule_id for rule in result.rules] == ["R-001", "R-002", "R-003", "R-004"]
-    assert result.rules[1].dsl == "EXCEPT(R-001, TARGET(C_ADMIN_ACCOUNT))"
+    assert result.rules[1].dsl == "EXCEPT(TARGET(C_ADMIN_ACCOUNT))"
+    assert any(
+        link.from_id == "R-002"
+        and link.to_id == "R-001"
+        and link.to_type == "rule"
+        and link.role == "exception_of"
+        for link in result.links
+    )
     assert result.rules[3].generated_text.endswith("更新しなければならない。")

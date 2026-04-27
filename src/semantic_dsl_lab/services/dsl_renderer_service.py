@@ -38,6 +38,6 @@ class DslRendererService:
         if isinstance(node, WhenNode):
             return f"WHEN({self.render(node.condition)}, {self.render(node.rule)})"
         if isinstance(node, ExceptNode):
-            return f"EXCEPT({node.rule_ref}, {self.render(node.target)})"
+            return f"EXCEPT({self.render(node.target)})"
         # 新しいノードを追加した時に未対応をすぐ見つける。
         raise TypeError(f"Unsupported node type: {type(node)!r}")
