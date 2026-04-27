@@ -258,9 +258,13 @@ class ExtractionPipeline:
                 )
             )
 
+        stage1_links_by_rule_id = {
+            context.rule.rule_id: context.stage1_links for context in rule_contexts
+        }
         relation_links = self.rule_relation_resolver.resolve(
             rules,
             {context.rule.rule_id: context.fragment for context in rule_contexts},
+            stage1_links_by_rule_id,
         )
         links = [
             *[link for context in rule_contexts for link in context.stage1_links],

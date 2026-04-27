@@ -13,7 +13,7 @@ from semantic_dsl_lab.models.ast import (
 )
 from semantic_dsl_lab.models.candidate_graph import CandidateGraph
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
-from semantic_dsl_lab.models.link import Link, LinkSource, LinkStatus
+from semantic_dsl_lab.models.link import Link, LinkSource, LinkStatus, LinkToType
 from semantic_dsl_lab.models.rule import Rule
 
 
@@ -24,7 +24,7 @@ class LinkService:
     def _append_link(
         links: list[Link],
         rule_id: str,
-        to_type: str,
+        to_type: LinkToType,
         to_id: str,
         role: str,
         *,
@@ -239,9 +239,13 @@ class LinkService:
 
         visit(rule.ast, "root")
 
+        heading_context_linked = False
         for node in candidate_graph.nodes:
             for evidence_item in node.evidences:
-                if evidence_item.evidence_type == "heading_context" and node.concept_id is not None:
+                if evidence_item.evidence_type != "heading_context":
+                    continue
+                heading_context_linked = True
+                if node.concept_id is not None:
                     self._append_link(
                         links,
                         rule.rule_id,
@@ -253,12 +257,38 @@ class LinkService:
                         source="heuristic",
                         evidence=[evidence_item.detail],
                     )
+                else:
+                    self._append_link(
+                        links,
+                        rule.rule_id,
+                        "context",
+                        evidence_item.detail,
+                        "heading_context",
+                        confidence=evidence_item.score,
+                        status="confirmed",
+                        source="heuristic",
+                        evidence=[evidence_item.detail],
+                    )
+
+        if fragment.heading_path and not heading_context_linked:
+            self._append_link(
+                links,
+                rule.rule_id,
+                "context",
+                " > ".join(fragment.heading_path),
+                "heading_context",
+                confidence=0.5,
+                status="confirmed",
+                source="fragment",
+                evidence=fragment.heading_path,
+            )
+
         for slot in candidate_graph.resolved_slots:
             if slot.name == "table_header":
                 self._append_link(
                     links,
                     rule.rule_id,
-                    "concept",
+                    "table_header",
                     slot.value,
                     "table_header",
                     confidence=slot.score,

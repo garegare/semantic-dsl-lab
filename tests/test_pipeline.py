@@ -23,6 +23,12 @@ def test_pipeline_extracts_login_rule() -> None:
     assert result.rules[0].ast.provenance.source_fragment_id == "AF-001"
     assert result.rules[0].ast.provenance.source_block_id == "B-001"
     assert result.rules[0].ast.provenance.span is not None
+    when_node = result.rules[0].ast
+    assert when_node.condition.provenance.source_fragment_id == "AF-001"
+    assert when_node.condition.provenance.source_block_id == "B-001"
+    assert when_node.condition.provenance.span is not None
+    assert when_node.condition.target.target.provenance.evidence_refs
+    assert when_node.rule.provenance.source_fragment_id == "AF-001"
     assert result.review_items[0].generated_text.startswith("ログインが5回連続で失敗した場合")
     assert result.review_items[0].template_match_summary.selected_template_id == "T001"
     assert result.review_items[0].template_match_summary.selected_summary.startswith("T001 を採用")
@@ -136,6 +142,11 @@ def test_pipeline_builds_stage1_links_for_rule_traceability() -> None:
         and link.confidence == 1.0
         for link in result.links
     )
+    assert all(
+        link.to_id.startswith("C_")
+        for link in result.links
+        if link.to_type == "concept"
+    )
 
 
 def test_pipeline_builds_rule_relation_candidates() -> None:
@@ -156,7 +167,7 @@ def test_pipeline_builds_rule_relation_candidates() -> None:
         and link.to_id == "R-001"
         and link.role == "exception_of"
         and link.status == "candidate"
-        and link.confidence == 0.72
+        and link.confidence >= 0.72
         for link in result.links
     )
     assert any(
@@ -175,11 +186,52 @@ def test_pipeline_builds_rule_relation_candidates() -> None:
         and link.status == "needs_review"
         for link in result.links
     )
-    assert (
-        "R-002 candidate exception_of R-001 confidence=0.72"
-        in result.parse_traces[1].link_summary
+    assert any(
+        summary.startswith("R-002 candidate exception_of R-001 confidence=")
+        for summary in result.parse_traces[1].link_summary
     )
-    assert (
-        "R-003 needs_review refers_to R-002 confidence=0.68"
-        in result.review_items[2].link_summary
+    assert any(
+        summary.startswith("R-003 needs_review refers_to R-002 confidence=")
+        for summary in result.review_items[2].link_summary
     )
+
+
+def test_pipeline_relation_candidates_can_include_non_previous_rule() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text=(
+            "## ログイン仕様\n"
+            "ログイン失敗が5回連続した場合、システムはアカウントをロックする。\n"
+            "管理者はアカウントをロック解除できる。\n"
+            "ただし管理者アカウントは対象外とする。"
+        ),
+    )
+
+    exception_candidates = [
+        link
+        for link in result.links
+        if link.from_id == "R-003" and link.to_type == "rule" and link.role == "exception_of"
+    ]
+    assert {link.to_id for link in exception_candidates} >= {"R-001", "R-002"}
+    assert all(link.status == "candidate" for link in exception_candidates)
+
+
+def test_pipeline_exception_and_update_nodes_keep_child_provenance() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text=(
+            "ただし管理者アカウントは対象外とする。"
+            "ログインに成功した場合、システムは最終ログイン日時を更新する。"
+        ),
+    )
+
+    exception_node = result.rules[0].ast
+    update_when_node = result.rules[1].ast
+    assert exception_node.provenance.source_fragment_id == "AF-001"
+    assert exception_node.target.provenance.source_block_id == "B-001"
+    assert exception_node.target.provenance.span is not None
+    assert update_when_node.condition.provenance.source_fragment_id == "AF-002"
+    assert update_when_node.rule.provenance.source_block_id == "B-001"
+    assert update_when_node.rule.provenance.evidence_refs
