@@ -83,10 +83,16 @@ def test_pipeline_handles_boundary_and_context_document() -> None:
     exception_only = fallback_by_text["ただし保守アカウントは対象外。"]
     assert "needs_previous_rule" in exception_only.reasons
     assert "needs_exception_scope" in exception_only.reasons
-    assert "context dependency detected" in warnings_by_fragment[exception_only.analysis_fragment_id]
+    assert (
+        "context dependency detected"
+        in warnings_by_fragment[exception_only.analysis_fragment_id]
+    )
 
     headerless_table = fallback_by_text["ログイン失敗"]
-    assert "missing_table_header_context" in warnings_by_fragment[headerless_table.analysis_fragment_id]
+    assert (
+        "missing_table_header_context"
+        in warnings_by_fragment[headerless_table.analysis_fragment_id]
+    )
 
     note_fragment = fallback_by_text["注意: 上記の監査ログは90日保持する。"]
     assert "ambiguous_note_scope" in warnings_by_fragment[note_fragment.analysis_fragment_id]
@@ -171,7 +177,10 @@ def test_boundary_document_builds_table_and_heading_context_graphs() -> None:
 
     assert any(
         fragment.text == "5回連続"
-        and any(slot.name == "table_header" and slot.value == "条件" for slot in graph.resolved_slots)
+        and any(
+            slot.name == "table_header" and slot.value == "条件"
+            for slot in graph.resolved_slots
+        )
         for fragment, graph in fragment_graph_pairs
     )
     assert any(

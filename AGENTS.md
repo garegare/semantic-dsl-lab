@@ -1,0 +1,110 @@
+# AGENTS
+
+## このリポジトリの目的
+
+`semantic-dsl-lab` は、低 LLM 依存で自然文を `DocumentBlock` / `Fragment` / `CandidateGraph` / `AST` / `Rule` / `Link` に変換し、人間確認を通じて辞書・テンプレート・分割プロファイルを育てる実験リポジトリ。
+
+## 全体処理フロー
+
+```text
+source_text
+→ DocumentBlock
+→ Fragment
+→ CandidateGraph
+→ AST
+→ Rule
+→ Link
+→ review / fallback
+→ 人間確認
+→ 辞書・template・profile へ反映
+```
+
+## 主要ディレクトリ
+
+- `src/semantic_dsl_lab/models`: 正準データモデル
+- `src/semantic_dsl_lab/services`: 各段階の処理ロジック
+- `src/semantic_dsl_lab/pipeline`: orchestration
+- `src/semantic_dsl_lab/repositories`: リソース読込
+- `src/semantic_dsl_lab/interfaces`: CLI などの入口
+- `resources/`: concept、result、template、profile、validation の初期データ
+- `tests/`: regression と境界ケースの確認
+- `docs/`: 設計・運用・方針
+
+## 守るべき設計原則
+
+- AST を正準表現にする
+- `DocumentBlock` と `Fragment` を first-class data として扱う
+- `Rule` / `Link` は source を追跡可能にする
+- AST 内 provenance と外部 `Link` の役割を分ける
+- `fallback_queue` と `review_queue` は局所確認のために使う
+- `profile_improvement_candidates` は候補であり、正本 profile ではない
+- profile rule は人間承認なしで自動適用しない
+- 重い NLP 依存は default runtime に入れず、optional dependency として扱う
+
+## 実装時の禁止事項
+
+- 文書全体を LLM に投げる設計にしない
+- `fallback_queue` 全件を LLM 処理しない
+- `review_queue` 全件を LLM 処理しない
+- profile rule を自動適用する処理を入れない
+- `profile_improvement_candidates` を正本 profile として扱わない
+- 依存を `pyproject.toml` に追加したら lock / audit / policy 更新を省略しない
+- docs と実装の責務説明を乖離させない
+- README.md に詳細仕様を増やし続けない
+
+## error_label の扱い
+
+`error_label` は必ず次の 3 区分へ分ける。
+
+- 機械処理
+- 人間確認
+- LLM 補助
+
+特に次のルールを守る。
+
+- 文書全体を LLM に投げない
+- `fallback_queue` 全件を LLM 処理しない
+- `review_queue` 全件を LLM 処理しない
+- `error_label` ごとに「機械処理 / 人間確認 / LLM 補助」を分ける
+- profile rule は人間承認なしで自動適用しない
+- `profile_improvement_candidates` は候補であり、正本 profile ではない
+- AST / Rule / Link は source を追跡可能にする
+- AST 内 provenance と外部 `Link` は役割を分ける
+- 依存追加時は lock / audit / dependency policy を更新する
+- 重い NLP 依存は default runtime に入れず、optional dependency として扱う
+- 変更後は `pytest` / `ruff` / `mypy` を通す
+
+## テスト・静的解析
+
+```bash
+python3 -m pytest -q
+python3 -m ruff check .
+python3 -m mypy src tests
+python scripts/check_dependency_policy.py
+```
+
+## LLM トークン節約方針
+
+- レビュー・実装ともに diff 優先
+- ファイル全体は、変更箇所の関数と直接の呼び出し元だけ読む
+- 再レビューは前回指摘と今回差分だけを見る
+- ビルド成果物、ロックファイル、ログ、自動生成ファイルはコンテキストに含めない
+- 文脈が足りないときだけ局所的に追加で読む
+- 文書全体や全 fragment を一括で扱う前提にしない
+
+## 変更時に更新すべき docs
+
+- `docs/architecture.md`
+- `docs/document-block-and-fragment.md`
+- `docs/traceability-and-links.md`
+- `docs/llm-fallback-policy.md`
+- `docs/validation-strategy.md`
+- `docs/dependency-management.md`
+- `docs/roadmap.md`
+
+## 補足
+
+- `README.md` は入口専用に保つ
+- 詳細仕様は `docs/` に寄せる
+- 新しい依存や fallback 方針の変更が入ったら、関連 docs も同時に更新する
+

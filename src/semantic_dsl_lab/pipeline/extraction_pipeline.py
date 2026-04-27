@@ -3,6 +3,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from semantic_dsl_lab.config import RESOURCES_DIR
+from semantic_dsl_lab.models.candidate_graph import CandidateGraph
 from semantic_dsl_lab.models.document_block import (
     DocumentBlock,
     DocumentBlockValidationReport,
@@ -17,7 +18,8 @@ from semantic_dsl_lab.models.link import Link
 from semantic_dsl_lab.models.profile import ProfileImprovementCandidate
 from semantic_dsl_lab.models.review import QueueItem, ReviewItem
 from semantic_dsl_lab.models.rule import Rule
-from semantic_dsl_lab.models.trace import ParseTrace
+from semantic_dsl_lab.models.template import TemplateMatchResult
+from semantic_dsl_lab.models.trace import ConfidenceBreakdown, ParseTrace
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
@@ -35,6 +37,7 @@ from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.profile_improvement_service import ProfileImprovementService
 from semantic_dsl_lab.services.regeneration_service import RegenerationService
 from semantic_dsl_lab.services.review_service import ReviewService
+from semantic_dsl_lab.services.rule_relation_resolver import RuleRelationResolver
 from semantic_dsl_lab.services.rule_service import RuleService
 from semantic_dsl_lab.services.template_match_service import TemplateMatchService
 from semantic_dsl_lab.services.trace_service import TraceService
@@ -60,6 +63,20 @@ class ExtractionResult(BaseModel):
     review_items: list[ReviewItem] = Field(default_factory=list)
     parse_traces: list[ParseTrace] = Field(default_factory=list)
     links: list[Link] = Field(default_factory=list)
+
+
+class RuleBuildContext(BaseModel):
+    """Rule 後段生成に必要な中間データ。"""
+
+    rule: Rule
+    fragment: AnalysisFragment
+    raw_fragments: list[RawFragment] = Field(default_factory=list)
+    fragment_validation_report: FragmentValidationReport
+    block_type: str | None = None
+    candidate_graph: CandidateGraph
+    match_result: TemplateMatchResult
+    confidence_breakdown: ConfidenceBreakdown
+    stage1_links: list[Link] = Field(default_factory=list)
 
 
 class ExtractionPipeline:
@@ -88,6 +105,7 @@ class ExtractionPipeline:
         self.review_service = ReviewService()
         self.trace_service = TraceService()
         self.link_service = LinkService()
+        self.rule_relation_resolver = RuleRelationResolver()
 
     def extract(
         self,
@@ -143,6 +161,7 @@ class ExtractionPipeline:
         review_items: list[ReviewItem] = []
         parse_traces: list[ParseTrace] = []
         links: list[Link] = []
+        rule_contexts: list[RuleBuildContext] = []
         validation_report_by_fragment = {
             report.analysis_fragment_id: report for report in fragment_validation_reports
         }
@@ -173,7 +192,8 @@ class ExtractionPipeline:
             )
             match_result = self.template_match_service.match(candidate_graph, templates)
             ast, unresolved = self.ast_builder_service.build(
-                fragment.fragment_id,
+                fragment,
+                fragment_raw_fragments,
                 match_result,
             )
             if ast is None:
@@ -216,50 +236,94 @@ class ExtractionPipeline:
             )
             rule.dsl = self.dsl_renderer_service.render(rule.ast)
             rule.generated_text = self.regeneration_service.regenerate(rule.ast)
-            trace = self.trace_service.create(
-                rule.rule_id,
-                fragment,
-                fragment_raw_fragments,
-                fragment_validation_report,
-                candidate_graph,
-                match_result,
-                breakdown,
-            )
-            review_item = self.review_service.create(
+            rule_links = self.link_service.build(
                 rule,
                 fragment,
-                block_type,
                 fragment_raw_fragments,
-                fragment_validation_report,
-                trace,
-                match_result,
+                candidate_graph,
             )
-            rule_links = self.link_service.build(rule)
 
             rules.append(rule)
+            rule_contexts.append(
+                RuleBuildContext(
+                    rule=rule,
+                    fragment=fragment,
+                    raw_fragments=fragment_raw_fragments,
+                    fragment_validation_report=fragment_validation_report,
+                    block_type=block_type,
+                    candidate_graph=candidate_graph,
+                    match_result=match_result,
+                    confidence_breakdown=breakdown,
+                    stage1_links=rule_links,
+                )
+            )
+
+        relation_links = self.rule_relation_resolver.resolve(
+            rules,
+            {context.rule.rule_id: context.fragment for context in rule_contexts},
+        )
+        links = [
+            *[link for context in rule_contexts for link in context.stage1_links],
+            *relation_links,
+        ]
+
+        links_by_rule_id = {
+            rule.rule_id: [link for link in links if link.from_id == rule.rule_id]
+            for rule in rules
+        }
+
+        for context in rule_contexts:
+            rule_link_summary = [
+                self.link_service.summarize(link)
+                for link in links_by_rule_id.get(context.rule.rule_id, [])
+            ]
+            trace = self.trace_service.create(
+                context.rule.rule_id,
+                context.fragment,
+                context.raw_fragments,
+                context.fragment_validation_report,
+                context.candidate_graph,
+                context.match_result,
+                context.confidence_breakdown,
+                rule_link_summary,
+                links_by_rule_id.get(context.rule.rule_id, []),
+            )
+            review_item = self.review_service.create(
+                context.rule,
+                context.fragment,
+                context.block_type,
+                context.raw_fragments,
+                context.fragment_validation_report,
+                trace,
+                context.match_result,
+            )
             review_items.append(review_item)
+            parse_traces.append(trace)
             review_reasons = [
                 *[
                     issue.error_label
-                    for issue in fragment_validation_report.warning_issues
+                    for issue in context.fragment_validation_report.warning_issues
                 ],
-                *rule.unresolved,
+                *context.rule.unresolved,
+                *[
+                    summary
+                    for summary in rule_link_summary
+                    if "candidate " in summary or "needs_review " in summary
+                ],
             ]
-            if review_reasons or rule.confidence < 0.95:
+            if review_reasons or context.rule.confidence < 0.95:
                 review_queue.append(
                     QueueItem(
                         queue_id=f"RQ-{len(review_queue) + 1:03d}",
                         queue_type="review",
-                        analysis_fragment_id=fragment.fragment_id,
-                        block_type=block_type,
-                        source_text=fragment.text,
+                        analysis_fragment_id=context.fragment.fragment_id,
+                        block_type=context.block_type,
+                        source_text=context.fragment.text,
                         reasons=review_reasons or ["low_confidence_review"],
                         review_id=review_item.review_id,
                         status="ready",
                     )
                 )
-            parse_traces.append(trace)
-            links.extend(rule_links)
 
         profile_improvement_candidates = self.profile_improvement_service.collect(
             fragment_validation_reports,

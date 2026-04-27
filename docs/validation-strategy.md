@@ -1,0 +1,55 @@
+# Validation Strategy
+
+## ValidationSet
+
+`ValidationSet` は、template や profile 変更時の回帰確認に使う固定サンプル群。
+
+`ValidationCase` には次のような期待値を置く。
+
+- `expected_blocks`
+- `expected_fragments`
+- `expected_template_id`
+- `expected_dsl`
+- `expected_needs_context`
+- `expected_blocking_issues`
+- `expected_warning_issues`
+
+## expected_blocks
+
+`expected_blocks` は、文書パース後の block 構造が崩れていないかを見るための期待値。
+
+特に見出し、段落、表、箇条書き、ネスト構造の regression に効く。
+
+## 大規模文書テスト
+
+大きい文書は、次の観点で分けて確認する。
+
+- 分割数が想定外に増えないか
+- `fallback_queue` が爆発しないか
+- `review_queue` が全件化しないか
+- 文脈が切れた fragment を誤って AST 化しないか
+
+## 境界ケーステスト
+
+境界ケースは、次のような入力を優先する。
+
+- ただし書き
+- 例外節
+- 省略参照
+- 表のヘッダ欠落
+- ネストした list item
+- note の適用範囲
+
+## regression test 方針
+
+回帰テストは、1 つの大きな end-to-end テストだけに寄せない。
+
+- document validation
+- fragment validation
+- candidate graph
+- pipeline
+- profile improvement
+- boundary cases
+
+のように段階ごとに分けて、壊れた場所が分かる形にする。
+

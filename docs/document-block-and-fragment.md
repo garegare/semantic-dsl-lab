@@ -1,0 +1,39 @@
+# DocumentBlock and Fragment
+
+## DocumentBlock
+
+`DocumentBlock` は、入力文書を見出し・段落・表・箇条書きなどに正規化した構造単位。
+
+実装上は `DocumentParserService` が `DocumentParseResult` を返し、`DocumentValidationService` が block 単位の妥当性を検査する。
+
+## Fragment
+
+`Fragment` は、AST 生成前の分割結果を表す基底モデル。
+
+- `RawFragment`: 元文に忠実な最小分割単位
+- `AnalysisFragment`: AST 生成に使う、文脈付きの意味単位
+
+`RawFragment` は span、適用 profile、split decision を保持する。`AnalysisFragment` は raw fragment 群と前後文脈を束ねる。
+
+## FragmentValidation
+
+`FragmentValidationReport` は `analysis_fragment` ごとの検証結果。
+
+主な見方は次の通り。
+
+- `needs_context`: 前後文脈が足りない
+- `blocking_issues`: AST 化を止める
+- `warning_issues`: review に出すべき注意点
+- `suggestions`: profile や split ルール改善の候補
+
+`FragmentValidationService` は、条件節の未分割、照応、例外範囲、表ヘッダ、ネスト list などを見て判定する。
+
+## fallback_queue / review_queue
+
+`ExtractionPipeline` は、検証と AST 生成の結果に応じて次の 2 つの導線を返す。
+
+- `fallback_queue`: まだ AST に落とせない断片
+- `review_queue`: AST はできたが人間確認が必要な断片
+
+この 2 つは、文書全体を LLM に投げるためのものではない。断片単位で局所的に扱い、必要な範囲だけ追加確認するための導線として使う。
+

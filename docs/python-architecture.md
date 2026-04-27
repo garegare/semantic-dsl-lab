@@ -18,7 +18,7 @@
 以下を満たす構成を最初から目指す。
 
 - MVPを素早く作れる
-- READMEにある `Fragment` / `Rule` / `ParseTrace` / `ValidationSet` を素直に表現できる
+- [architecture.md](architecture.md) にある `Fragment` / `Rule` / `ParseTrace` / `ValidationSet` を素直に表現できる
 - 1ファイル肥大化を避け、責務ごとに差し替えしやすい
 - NLP実験コードと正準モデルを分離できる
 - 将来の Rust 移植対象を見分けやすい
@@ -30,7 +30,7 @@
 - 辞書、テンプレート、profile は `resources/` と `repositories/` で扱う
 - UIやCLIは `interfaces/` に閉じ込める
 - 依存方向は外側から内側へ一方向にする
-- `README` にあるASTノード型を `Pydantic` で固定する
+- [architecture.md](architecture.md) にある AST ノード型を `Pydantic` で固定する
 
 ## コメント方針
 
@@ -45,7 +45,6 @@
 ```text
 semantic_dsl_lab/
   pyproject.toml
-  README.md
   docs/
     python-architecture.md
   src/
@@ -433,7 +432,7 @@ E2Eテストを書く。
 
 最低限:
 
-- READMEの4文サンプルが期待DSLまで到達する
+- architecture.md の4文サンプルが期待 DSL まで到達する
 - `ReviewItem` が生成される
 - `ParseTrace` に template id が入る
 
