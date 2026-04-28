@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from semantic_dsl_lab.models.bootstrap import ConceptCandidate, ProfileRuleCandidate
 from semantic_dsl_lab.models.document_block import DocumentBlock
 from semantic_dsl_lab.models.fragment import AnalysisFragment
+from semantic_dsl_lab.services.normalization_service import NormalizationService
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,9 @@ class ProfileCandidateRecord:
 
 class ProfileCandidateExtractor:
     """document_profile 向け rule 候補を抽出する。"""
+
+    def __init__(self) -> None:
+        self.normalization_service = NormalizationService()
 
     FRAGMENT_RULES: tuple[ProfileRuleSpec, ...] = (
         ProfileRuleSpec(
@@ -96,6 +100,15 @@ class ProfileCandidateExtractor:
                 mapping.setdefault(fragment_id, []).append(candidate)
         return mapping
 
+    def _has_normalized_bridge(self, concepts: list[ConceptCandidate]) -> bool:
+        for candidate in concepts:
+            cluster = self.normalization_service.get_cluster(candidate.normalization_cluster_id)
+            if cluster is None:
+                continue
+            if cluster.action_canonical or cluster.result_canonical:
+                return True
+        return False
+
     def extract(
         self,
         analysis_fragments: list[AnalysisFragment],
@@ -130,6 +143,8 @@ class ProfileCandidateExtractor:
                 if evidence not in record.evidence:
                     record.evidence.append(evidence)
                 if any(concept.roles for concept in fragment_concepts):
+                    record.concept_signal_count += 1
+                if self._has_normalized_bridge(fragment_concepts):
                     record.concept_signal_count += 1
                 if any(concept.heading_paths for concept in fragment_concepts):
                     record.heading_signal_count += 1

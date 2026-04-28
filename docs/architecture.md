@@ -11,6 +11,7 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 
 - `DocumentBlock` 層で文書を正規化する
 - `Fragment` 層で分割と文脈付けを行う
+- `Normalization` 層で concept / result / template / profile / extract をまたぐ名寄せ cluster を管理する
 - `CandidateGraph` 層で辞書一致と特徴量を集約する
 - `AST` 層で `WHEN / EVENT / STATE / COUNT / CONSECUTIVE / EXCEPT / TARGET / SHALL / MAY / MUST_NOT / SHOULD / UPDATE / SET / CLEAR` の正準構造に変換する
 - `Rule` / `Link` 層で保存と追跡を可能にする
@@ -119,6 +120,7 @@ source_text
 - `ConceptCandidateExtractor`: 辞書未収載の概念候補を集約する
   現状は `resources/bootstrap/seeds/*.json` の seed 注入に依存する部分があり、将来的には元文書のみでも候補抽出できるようにする
 - `ResultCandidateExtractor`: result 辞書未収載の outcome 候補を集約する
+- `NormalizationRepository` / `NormalizationService`: `resources/normalization/*.json` の cluster resource を読み込み、concept / result / template / profile / extract で共通の canonical / alias / action-result bridge を引く
 - `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
@@ -128,8 +130,7 @@ source_text
 - `DraftEvaluationService`: approved resource と temporary resource で `ExtractionPipeline` を再実行し、Rule / fallback / review 件数を比較する
 - `FragmentValidationService`: AST 前段として十分か、どの文脈が足りないかを判定する
 - `ParseService`: 形態素解析・係り受け解析の結果を扱う。default は heuristic backend、optional で Sudachi backend を差し替え可能にする
-- `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する
-- `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する。table では `table_header` に加えて `column_header` / `row_header` / `table_row_context` / `table_cell_context` を将来拡張用の文脈として保持する
+- `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する。table では `table_header` に加えて `column_header` / `row_header` / `table_row_context` / `table_cell_context` を将来拡張用の文脈として保持し、正規化 cluster の alias 展開と action-result bridge もここで利用する
 - `TemplateMatchService`: 既知テンプレートとの照合を行う
 - `TemplateMatchService`: 既知テンプレートとの照合を行う。`T009` は表意味解析の暫定 template として扱い、MVP では review 前提で使う
 - `AstBuilderService`: template binding から AST ノードを安定生成し、未解決 slot を `unresolved` として返す
@@ -165,6 +166,7 @@ source_text
 - `include-candidates` は検証用途に限る。candidate status を temporary resource に混ぜても approved resource へ反映した扱いにしない。
 - generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
 - bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
+- `resources/normalization/*.json` は surface 置換ではなく cross-layer 名寄せ cluster として扱い、action / result の bridge はここで管理する。
 - `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。
 - `SET / CLEAR` は予約ノードとして維持する。default template はまだこれらを emit しないが、DSL / 再生成 / Link では将来利用に備えた下流対応を入れている。
 

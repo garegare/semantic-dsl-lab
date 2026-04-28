@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from semantic_dsl_lab.models.bootstrap import ConceptCandidate, TemplateCandidate
 from semantic_dsl_lab.models.fragment import AnalysisFragment
+from semantic_dsl_lab.services.normalization_service import NormalizationService
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,9 @@ class TemplateCandidateRecord:
 
 class TemplateCandidateExtractor:
     """fragment から template 候補を起こす。"""
+
+    def __init__(self) -> None:
+        self.normalization_service = NormalizationService()
 
     TEMPLATE_RULES: tuple[TemplateRuleSpec, ...] = (
         TemplateRuleSpec(
@@ -112,6 +116,13 @@ class TemplateCandidateExtractor:
         if slot not in record.required_slots:
             record.required_slots.append(slot)
 
+    def _has_bridge_result(self, concepts: list[ConceptCandidate]) -> bool:
+        for candidate in concepts:
+            cluster = self.normalization_service.get_cluster(candidate.normalization_cluster_id)
+            if cluster is not None and cluster.result_canonical is not None:
+                return True
+        return False
+
     def extract(
         self,
         analysis_fragments: list[AnalysisFragment],
@@ -151,6 +162,8 @@ class TemplateCandidateExtractor:
                     "event_source" in concept.roles for concept in fragment_concepts
                 ):
                     self._append_slot(record, "event_source")
+                    record.concept_signal_count += 1
+                if rule.output_op == "WHEN" and self._has_bridge_result(fragment_concepts):
                     record.concept_signal_count += 1
                 if any(concept.heading_paths for concept in fragment_concepts):
                     record.heading_signal_count += 1

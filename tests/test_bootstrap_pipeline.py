@@ -117,6 +117,7 @@ def test_concept_candidate_extractor_finds_terms_without_seed_entries() -> None:
     candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
 
     assert candidate_by_surface["token"].suggested_type == "entity"
+    assert candidate_by_surface["token"].normalization_cluster_id == "NORM-ENT-TOKEN"
     assert candidate_by_surface["共有する"].suggested_type == "action"
     assert "共有しないでください" in candidate_by_surface["共有する"].aliases
     assert candidate_by_surface["secret"].suggested_type == "entity"
@@ -140,6 +141,7 @@ def test_concept_candidate_extractor_applies_normalization_dictionary() -> None:
     candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
 
     assert "token" in candidate_by_surface
+    assert candidate_by_surface["token"].normalization_cluster_id == "NORM-ENT-TOKEN"
     assert "トークン" in candidate_by_surface["token"].aliases
     assert candidate_by_surface["共有する"].suggested_type == "action"
 

@@ -14,6 +14,7 @@ from semantic_dsl_lab.services.normalization_service import NormalizationService
 @dataclass
 class ConceptCandidateRecord:
     surface: str
+    normalization_cluster_id: str | None
     suggested_concept_id: str
     suggested_type: str
     aliases: list[str]
@@ -318,17 +319,23 @@ class ConceptCandidateExtractor:
         """辞書未収載の surface を候補化する。"""
         known_concept_ids = {concept.concept_id for concept in existing_concepts}
         known_surfaces = {
-            self._normalize_surface(
-                self.normalization_service.normalize_surface(surface, "concept")
-            )
+            self._normalize_surface(expanded_surface)
             for concept in existing_concepts
-            for surface in [concept.canonical_name, *concept.aliases]
+            for expanded_surface in self.normalization_service.expand_aliases(
+                [concept.canonical_name, *concept.aliases],
+                "concept",
+            )
         }
         aggregated: OrderedDict[str, ConceptCandidateRecord] = OrderedDict()
 
         for fragment_index, fragment in enumerate(analysis_fragments):
             for spec in self.concept_seed_entries:
                 canonical = self.normalization_service.normalize_surface(spec.canonical, "concept")
+                normalization_cluster_id = self.normalization_service.cluster_id_for_surface(
+                    canonical,
+                    "concept",
+                )
+                aggregate_key = normalization_cluster_id or self._normalize_surface(canonical)
                 if spec.concept_id in known_concept_ids:
                     continue
                 if self._normalize_surface(canonical) in known_surfaces:
@@ -341,9 +348,10 @@ class ConceptCandidateExtractor:
                 if not matched_variants:
                     continue
                 record = aggregated.setdefault(
-                    canonical,
+                    aggregate_key,
                     ConceptCandidateRecord(
                         surface=canonical,
+                        normalization_cluster_id=normalization_cluster_id,
                         suggested_concept_id=spec.concept_id,
                         suggested_type=spec.concept_type,
                         aliases=[],
@@ -383,13 +391,19 @@ class ConceptCandidateExtractor:
                     heuristic_match.surface,
                     "concept",
                 )
+                normalization_cluster_id = self.normalization_service.cluster_id_for_surface(
+                    heuristic_match.surface,
+                    "concept",
+                )
                 normalized_surface = self._normalize_surface(canonical_surface)
+                aggregate_key = normalization_cluster_id or normalized_surface
                 if normalized_surface in known_surfaces:
                     continue
-                existing_record = aggregated.get(normalized_surface)
+                existing_record = aggregated.get(aggregate_key)
                 if existing_record is None:
                     record = ConceptCandidateRecord(
                         surface=canonical_surface,
+                        normalization_cluster_id=normalization_cluster_id,
                         suggested_concept_id=self._build_auto_concept_id(
                             canonical_surface
                         ),
@@ -402,11 +416,13 @@ class ConceptCandidateExtractor:
                         heading_paths=[],
                         first_fragment_index=fragment_index,
                     )
-                    aggregated[normalized_surface] = record
+                    aggregated[aggregate_key] = record
                 else:
                     record = existing_record
                     if record.first_fragment_index is None:
                         record.first_fragment_index = fragment_index
+                    if record.normalization_cluster_id is None:
+                        record.normalization_cluster_id = normalization_cluster_id
                 alias = self._sanitize_surface(heuristic_match.evidence_surface)
                 if (
                     alias
@@ -446,6 +462,7 @@ class ConceptCandidateExtractor:
                 ConceptCandidate(
                     candidate_id=f"CC-{index:03d}",
                     surface=record.surface,
+                    normalization_cluster_id=record.normalization_cluster_id,
                     suggested_concept_id=record.suggested_concept_id,
                     suggested_type=record.suggested_type,
                     aliases=list(record.aliases),

@@ -16,6 +16,6 @@ def test_resource_repositories_load_json() -> None:
     )
     assert any(seed.concept_id == "C_TOKEN" for seed in concept_seeds)
     assert any(concept.concept_id == "C_LOGIN" for concept in concepts)
-    assert any(entry.canonical == "token" for entry in normalizations)
+    assert any(entry.cluster_id == "NORM-ENT-TOKEN" for entry in normalizations)
     assert any(template.template_id == "T001" for template in templates)
     assert validation_set.validation_set_id == "VS-LOGIN-001"

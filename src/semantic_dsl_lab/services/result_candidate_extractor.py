@@ -18,6 +18,7 @@ class ResultPhraseSpec:
 @dataclass
 class ResultCandidateRecord:
     surface: str
+    normalization_cluster_id: str | None
     suggested_result_id: str
     aliases: list[str]
     source_fragment_ids: list[str]
@@ -71,15 +72,23 @@ class ResultCandidateExtractor:
     ) -> list[ResultCandidate]:
         """既知 result にない outcome 表現を draft 候補化する。"""
         known_surfaces = {
-            self._normalize_surface(self.normalization_service.normalize_surface(surface, "result"))
+            self._normalize_surface(expanded_surface)
             for result in existing_results
-            for surface in [result.canonical_name, *result.aliases]
+            for expanded_surface in self.normalization_service.expand_aliases(
+                [result.canonical_name, *result.aliases],
+                "result",
+            )
         }
         aggregated: OrderedDict[str, ResultCandidateRecord] = OrderedDict()
 
         for fragment in analysis_fragments:
             for spec in self.RESULT_SPECS:
                 canonical = self.normalization_service.normalize_surface(spec.canonical, "result")
+                normalization_cluster_id = self.normalization_service.cluster_id_for_surface(
+                    canonical,
+                    "result",
+                )
+                aggregate_key = normalization_cluster_id or self._normalize_surface(canonical)
                 if self._normalize_surface(canonical) in known_surfaces:
                     continue
                 matched_variants = [
@@ -90,9 +99,10 @@ class ResultCandidateExtractor:
                 if not matched_variants:
                     continue
                 record = aggregated.setdefault(
-                    canonical,
+                    aggregate_key,
                     ResultCandidateRecord(
                         surface=canonical,
+                        normalization_cluster_id=normalization_cluster_id,
                         suggested_result_id=spec.result_id,
                         aliases=[],
                         source_fragment_ids=[],
@@ -118,6 +128,7 @@ class ResultCandidateExtractor:
                 ResultCandidate(
                     candidate_id=f"RC-{index:03d}",
                     surface=record.surface,
+                    normalization_cluster_id=record.normalization_cluster_id,
                     suggested_result_id=record.suggested_result_id,
                     aliases=list(record.aliases),
                     source_fragment_ids=list(record.source_fragment_ids),

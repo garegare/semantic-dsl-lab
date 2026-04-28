@@ -10,6 +10,7 @@ class ConceptCandidate(BaseModel):
 
     candidate_id: str
     surface: str
+    normalization_cluster_id: str | None = None
     suggested_concept_id: str
     suggested_type: str
     aliases: list[str] = Field(default_factory=list)
@@ -37,6 +38,7 @@ class ResultCandidate(BaseModel):
 
     candidate_id: str
     surface: str
+    normalization_cluster_id: str | None = None
     suggested_result_id: str
     aliases: list[str] = Field(default_factory=list)
     source_fragment_ids: list[str] = Field(default_factory=list)

@@ -247,6 +247,21 @@ class CandidateGraphService:
                     "dictionary",
                     evidence_refs=[f"dictionary:{surface}->{concept_id}"],
                 )
+                bridged_result = self.normalization_service.bridge_action_to_result(surface)
+                bridged_result_id = (
+                    None if bridged_result is None else result_map.get(bridged_result)
+                )
+                if bridged_result_id is not None:
+                    self._append_resolved_slot(
+                        resolved_slots,
+                        "event_result",
+                        bridged_result_id,
+                        "normalization_bridge",
+                        score=0.75,
+                        evidence_refs=[
+                            f"normalization_bridge:action={surface}->result={bridged_result}"
+                        ],
+                    )
                 node_index += 1
 
         for surface, result_id in result_map.items():
@@ -280,6 +295,21 @@ class CandidateGraphService:
                     "result_dictionary",
                     evidence_refs=[f"result_dictionary:{surface}->{result_id}"],
                 )
+                bridged_action = self.normalization_service.bridge_result_to_action(surface)
+                bridged_concept_id = (
+                    None if bridged_action is None else concept_map.get(bridged_action)
+                )
+                if bridged_concept_id is not None:
+                    self._append_resolved_slot(
+                        resolved_slots,
+                        "action",
+                        bridged_concept_id,
+                        "normalization_bridge",
+                        score=0.7,
+                        evidence_refs=[
+                            f"normalization_bridge:result={surface}->action={bridged_action}"
+                        ],
+                    )
                 node_index += 1
 
         # signal は文の特徴を表す軽量なフラグで、template matching 側が参照する。

@@ -1,6 +1,7 @@
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
+from semantic_dsl_lab.models.result_type import ResultType
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
@@ -168,3 +169,33 @@ def test_candidate_graph_matches_normalized_concept_aliases() -> None:
     )
 
     assert any(node.concept_id == "C_TOKEN" and node.surface == "トークン" for node in graph.nodes)
+
+
+def test_candidate_graph_bridges_result_surface_to_action_and_result() -> None:
+    _, analysis_fragments = create_fragments("revoked された token は無効とする。")
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[
+            Concept(
+                concept_id="C_REVOKE",
+                type="action",
+                canonical_name="取り消す",
+                aliases=[],
+            )
+        ],
+        results=[
+            ResultType(
+                result_id="RESULT_CANCELLED",
+                canonical_name="取消",
+                aliases=[],
+            )
+        ],
+    )
+
+    assert any(
+        slot.name == "event_result" and slot.value == "RESULT_CANCELLED"
+        for slot in graph.resolved_slots
+    )
+    assert any(slot.name == "action" and slot.value == "C_REVOKE" for slot in graph.resolved_slots)
