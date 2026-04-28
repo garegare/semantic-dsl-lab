@@ -18,6 +18,7 @@ class TraceService:
         match_result: TemplateMatchResult,
         breakdown: ConfidenceBreakdown,
         link_summary: list[str],
+        link_review_summary: list[str],
         links: list[Link],
     ) -> ParseTrace:
         """候補抽出から template 選択までの根拠を trace として残す。"""
@@ -125,5 +126,6 @@ class TraceService:
                 "template matched" if match_result.matched else "template missing",
             ],
             link_summary=link_summary,
+            link_review_summary=link_review_summary,
             confidence_breakdown=breakdown,
         )

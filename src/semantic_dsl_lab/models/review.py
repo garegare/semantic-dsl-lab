@@ -65,6 +65,7 @@ class ReviewItem(BaseModel):
     fragment_validation_summary: list[str] = Field(default_factory=list)
     trace_summary: list[str] = Field(default_factory=list)
     link_summary: list[str] = Field(default_factory=list)
+    related_link_review_ids: list[str] = Field(default_factory=list)
     template_match_summary: ReviewTemplateMatchSummary = Field(
         default_factory=ReviewTemplateMatchSummary
     )

@@ -202,6 +202,34 @@ def test_pipeline_builds_rule_relation_candidates() -> None:
         summary.startswith("R-003 needs_review refers_to R-002 confidence=")
         for summary in result.review_items[2].link_summary
     )
+    assert any(
+        summary.startswith("R-002 candidate exception_of R-001 confidence=")
+        for summary in result.parse_traces[1].link_review_summary
+    )
+    assert result.review_items[1].related_link_review_ids
+    assert any(
+        item.review_id in result.review_items[1].related_link_review_ids
+        and item.link_id.startswith("L-R-002-EXCEPTION_OF-")
+        for item in result.link_review_items
+    )
+
+
+def test_pipeline_exposes_link_review_items_for_stage2_candidates() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text=(
+            "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
+            "ただし管理者アカウントは対象外とする。"
+        ),
+    )
+
+    assert any(
+        item.link_id == "L-R-002-EXCEPTION_OF-R-001"
+        and item.review_status == "pending"
+        and item.status == "candidate"
+        for item in result.link_review_items
+    )
 
 
 def test_pipeline_relation_candidates_can_include_non_previous_rule() -> None:

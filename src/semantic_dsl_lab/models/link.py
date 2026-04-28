@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-LinkStatus = Literal["confirmed", "candidate", "needs_review"]
+LinkStatus = Literal["confirmed", "candidate", "needs_review", "rejected"]
 LinkSource = Literal["ast", "fragment", "heuristic", "review"]
 LinkFromType = Literal["rule"]
 LinkToType = Literal[
@@ -39,3 +39,34 @@ class Link(BaseModel):
         if self.to_type == "result" and not self.to_id.startswith("RESULT_"):
             raise ValueError("result link must target a result_id starting with 'RESULT_'")
         return self
+
+
+LinkReviewStatus = Literal["pending", "approved", "rejected", "edited"]
+LinkReviewDecisionType = Literal["approve", "reject"]
+
+
+class LinkReviewItem(BaseModel):
+    """候補 link の人間確認単位。"""
+
+    review_id: str
+    link_id: str
+    from_type: str
+    from_id: str
+    to_type: str
+    to_id: str
+    role: str
+    confidence: float
+    status: LinkStatus
+    source: LinkSource
+    evidence: list[str] = Field(default_factory=list)
+    summary: str
+    review_status: LinkReviewStatus = "pending"
+    reviewer_note: str = ""
+
+
+class LinkReviewDecision(BaseModel):
+    """候補 link の採用 / 却下指示。"""
+
+    link_id: str
+    decision: LinkReviewDecisionType
+    reviewer_note: str = ""

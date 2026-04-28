@@ -4,9 +4,10 @@
 
 1. AST / Rule 基盤を固める
 2. Link stage1 / stage2 を分ける
-3. fallback 処理を断片単位で精密化する
-4. profile 改善候補の採否フローを固める
-5. ValidationSet を増やして regression を強化する
+3. Link review / query の活用範囲を広げる
+4. fallback 処理を断片単位で精密化する
+5. profile 改善候補の採否フローを固める
+6. ValidationSet を増やして regression を強化する
 
 ## AST / Rule 基盤
 
@@ -24,6 +25,18 @@ AST ノード単位で provenance を保ちつつ、代表仕様で `AST -> DSL 
 ## Link stage1 / stage2
 
 stage1 は AST と fragment の局所 link、stage2 は rule 横断の集約 link という分け方で整理する。
+
+MVP としては次まで入った状態を完了に近い基盤とみなす。
+
+- stage1 confirmed link を生成できる
+- stage2 candidate / needs_review link を生成できる
+- `LinkReviewItem` へ載せて approve / reject できる
+- confirmed link を `LinkQueryService` から参照できる
+
+次段の主題は 2 つある。
+
+- `review_queue` / `fallback_queue` と link review の運用境界を整理する
+- link を使った後段検索や補助判断を広げる
 
 ## fallback 処理
 

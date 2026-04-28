@@ -36,6 +36,9 @@ source_text
 - `DocumentBlock` と `Fragment` を first-class data として扱う
 - `Rule` / `Link` は source を追跡可能にする
 - AST 内 provenance と外部 `Link` の役割を分ける
+- Rule 間 link は人間確認前に `confirmed` にしない
+- `candidate` / `needs_review` link は `LinkReviewItem` に載せる
+- `LinkStatus` / `confidence` / `source` / `evidence` を途中で落とさない
 - `fallback_queue` と `review_queue` は局所確認のために使う
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - profile rule は人間承認なしで自動適用しない
@@ -70,6 +73,9 @@ source_text
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - AST / Rule / Link は source を追跡可能にする
 - AST 内 provenance と外部 `Link` は役割を分ける
+- Rule 間 link は人間確認前に `confirmed` にしない
+- `candidate` / `needs_review` link は `LinkReviewItem` に載せる
+- `LinkStatus` / `confidence` / `source` / `evidence` を途中で落とさない
 - 依存追加時は lock / audit / dependency policy を更新する
 - 重い NLP 依存は default runtime に入れず、optional dependency として扱う
 - 変更後は `pytest` / `ruff` / `mypy` を通す
@@ -107,4 +113,3 @@ python scripts/check_dependency_policy.py
 - `README.md` は入口専用に保つ
 - 詳細仕様は `docs/` に寄せる
 - 新しい依存や fallback 方針の変更が入ったら、関連 docs も同時に更新する
-

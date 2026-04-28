@@ -14,7 +14,7 @@ from semantic_dsl_lab.models.fragment import (
     FragmentValidationReport,
     RawFragment,
 )
-from semantic_dsl_lab.models.link import Link
+from semantic_dsl_lab.models.link import Link, LinkReviewItem
 from semantic_dsl_lab.models.profile import ProfileImprovementCandidate
 from semantic_dsl_lab.models.review import QueueItem, ReviewItem
 from semantic_dsl_lab.models.rule import Rule
@@ -32,6 +32,7 @@ from semantic_dsl_lab.services.document_validation_service import DocumentValida
 from semantic_dsl_lab.services.dsl_renderer_service import DslRendererService
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
+from semantic_dsl_lab.services.link_review_service import LinkReviewService
 from semantic_dsl_lab.services.link_service import LinkService
 from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.profile_improvement_service import ProfileImprovementService
@@ -63,6 +64,7 @@ class ExtractionResult(BaseModel):
     review_items: list[ReviewItem] = Field(default_factory=list)
     parse_traces: list[ParseTrace] = Field(default_factory=list)
     links: list[Link] = Field(default_factory=list)
+    link_review_items: list[LinkReviewItem] = Field(default_factory=list)
 
 
 class RuleBuildContext(BaseModel):
@@ -107,6 +109,7 @@ class ExtractionPipeline:
         self.review_service = ReviewService()
         self.trace_service = TraceService()
         self.link_service = LinkService()
+        self.link_review_service = LinkReviewService()
         self.rule_relation_resolver = RuleRelationResolver()
 
     def extract(
@@ -163,6 +166,7 @@ class ExtractionPipeline:
         review_items: list[ReviewItem] = []
         parse_traces: list[ParseTrace] = []
         links: list[Link] = []
+        link_review_items: list[LinkReviewItem] = []
         rule_contexts: list[RuleBuildContext] = []
         validation_report_by_fragment = {
             report.analysis_fragment_id: report for report in fragment_validation_reports
@@ -307,8 +311,16 @@ class ExtractionPipeline:
             rule.rule_id: [link for link in links if link.from_id == rule.rule_id]
             for rule in rules
         }
+        link_review_items = self.link_review_service.create_items(links)
+        link_review_items_by_rule_id = {
+            rule.rule_id: [
+                item for item in link_review_items if item.from_id == rule.rule_id
+            ]
+            for rule in rules
+        }
 
         for context in rule_contexts:
+            related_link_reviews = link_review_items_by_rule_id.get(context.rule.rule_id, [])
             rule_link_summary = [
                 self.link_service.summarize(link)
                 for link in links_by_rule_id.get(context.rule.rule_id, [])
@@ -322,6 +334,7 @@ class ExtractionPipeline:
                 context.match_result,
                 context.confidence_breakdown,
                 rule_link_summary,
+                [item.summary for item in related_link_reviews],
                 links_by_rule_id.get(context.rule.rule_id, []),
             )
             review_item = self.review_service.create(
@@ -332,6 +345,7 @@ class ExtractionPipeline:
                 context.fragment_validation_report,
                 trace,
                 context.match_result,
+                related_link_reviews,
             )
             review_items.append(review_item)
             parse_traces.append(trace)
@@ -386,4 +400,5 @@ class ExtractionPipeline:
             review_items=review_items,
             parse_traces=parse_traces,
             links=links,
+            link_review_items=link_review_items,
         )

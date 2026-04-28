@@ -1,4 +1,5 @@
 from semantic_dsl_lab.models.fragment import AnalysisFragment, FragmentValidationReport, RawFragment
+from semantic_dsl_lab.models.link import LinkReviewItem
 from semantic_dsl_lab.models.review import (
     ReviewItem,
     ReviewTemplateCandidateStatus,
@@ -99,6 +100,7 @@ class ReviewService:
         fragment_validation_report: FragmentValidationReport,
         trace: ParseTrace,
         match_result: TemplateMatchResult,
+        related_link_reviews: list[LinkReviewItem],
     ) -> ReviewItem:
         """Rule から review 画面用の項目を作る。"""
         return ReviewItem(
@@ -125,5 +127,8 @@ class ReviewService:
             ],
             trace_summary=trace.decision_log[:8],
             link_summary=trace.link_summary,
+            related_link_review_ids=[
+                link_review.review_id for link_review in related_link_reviews
+            ],
             template_match_summary=self._build_template_summary(match_result),
         )
