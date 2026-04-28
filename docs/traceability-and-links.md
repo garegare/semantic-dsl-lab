@@ -21,6 +21,8 @@ AST ノードは `AstNodeProvenance` を持つ。
 
 - `Rule -> concept`
 - `Rule -> result`
+- `Rule -> context`
+- `Rule -> table_header`
 - `Rule -> DocumentBlock`
 - `Rule -> Fragment`
 - `Rule -> Rule`
@@ -37,19 +39,50 @@ AST ノードは `AstNodeProvenance` を持つ。
 - `object`
 - `condition.*`
 - `target`
+- `heading_context`
+- `table_header`
 
 AST ノードの provenance と、外部 link の役割を混同しないことが重要。
+
+補足:
+
+- `to_type=concept` は `C_*` の concept id のみを指す
+- `to_type=result` は `RESULT_*` の result id のみを指す
+- 見出し文字列や table header の自然語は `context` / `table_header` に分け、concept link と混ぜない
 
 ## rule -> rule
 
 `Rule -> Rule` は、例外関係、依存関係、上書き関係、参照関係を表す。
 
-現行実装ではこの関係は主に設計上の拡張点として扱う。`EXCEPT` のような構造や、文書横断の関係をまとめる段階を stage2 と考えると分かりやすい。
+現行実装では `RuleRelationResolver` が stage2 として候補 link を作る。
+
+- `ただし` は `exception_of`
+- `上記` / `当該` は `refers_to`
+- `同様` は `same_as`
+
+これらは最初から確定 link にせず、`candidate` または `needs_review` として保持する。
 
 ## Link 生成 stage1 / stage2
 
 - stage1: AST と fragment から局所的に作れる link を生成する
 - stage2: 複数 `Rule` をまたぐ関係や文書レベルの集約 link を作る
 
-stage1 は現在の `LinkService.build()` に相当し、stage2 は今後の集約・正規化レイヤーとして扱う。
+stage1 は現在の `LinkService.build()` に相当し、stage2 は `RuleRelationResolver.resolve()` に相当する。
 
+## stage2 の候補数上限
+
+`RuleRelationResolver` は 1 つの relation marker ごとに、参照候補を最大 3 件まで返す。
+
+3 件に絞る理由は次の通り。
+
+- review 画面で人が比較可能な件数に抑える
+- 直前 rule だけに固定せず、近傍の有力候補は残す
+- 同一 heading や shared concept による別候補を保持しつつ、ノイズを増やしすぎない
+
+候補の優先順位は confidence で決める。confidence は主に次の要素で調整する。
+
+- rule distance が近い
+- `heading_path` が一致する
+- stage1 の concept link に shared concept がある
+
+上限 3 件は「正解候補を 1 件に決め打ちしないが、review 可能性は保つ」ための運用上の上限であり、意味的な上限ではない。必要なら将来は UI と合わせて見直す。
