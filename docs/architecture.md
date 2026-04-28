@@ -2,7 +2,7 @@
 
 ## 全体アーキテクチャ
 
-このリポジトリは、自然文を段階的に構造化して `Rule(AST)` に落とす抽出パイプラインを中心にしている。
+このリポジトリは、自然文を段階的に構造化して `Rule(AST)` に落とす抽出パイプラインと、実文から draft resource を起こす bootstrap パイプラインを持つ。
 
 役割は大きく分けて次の通り。
 
@@ -12,6 +12,7 @@
 - `AST` 層で `WHEN / EVENT / STATE / COUNT / CONSECUTIVE / EXCEPT / TARGET / SHALL / MAY / MUST_NOT / SHOULD / UPDATE / SET / CLEAR` の正準構造に変換する
 - `Rule` / `Link` 層で保存と追跡を可能にする
 - `Review` / `fallback` 層で人間確認へ流す
+- `ResourceBootstrap` 層で concept / result / template / profile の draft 候補を作る
 
 ## 処理フロー
 
@@ -35,11 +36,19 @@ source_text
 
 現行実装では `ExtractionPipeline.extract()` が orchestration を担当し、各段階の具体処理は service に分離している。
 
+bootstrap 側は `ResourceBootstrapPipeline.bootstrap()` が担当し、既存 resource を参照しながら draft candidate と review item だけを返す。approved resource は更新しない。
+
 ## 主要コンポーネント責務
 
 - `DocumentParserService`: 文章を `DocumentBlock` 群へ分解する
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
 - `FragmentService`: `base_profile` と `document_profile` から `RawFragment` / `AnalysisFragment` を作る
+- `ConceptCandidateExtractor`: 辞書未収載の概念候補を集約する
+- `ResultCandidateExtractor`: result 辞書未収載の outcome 候補を集約する
+- `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす
+- `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
+- `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
+- `ResourceDraftWriter`: draft candidate を `resources/bootstrap/...` 配下へ JSON 出力する
 - `FragmentValidationService`: AST 前段として十分か、どの文脈が足りないかを判定する
 - `ParseService`: 形態素解析・係り受け解析の結果を扱う
 - `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する
@@ -61,11 +70,17 @@ source_text
 
 ## 実装分割
 
+抽出と bootstrap は役割を分ける。
+
+- `ExtractionPipeline`: 既存 resource を前提に `AST / Rule / Link / Review / QueueHandlingPlan` を作る
+- `ResourceBootstrapPipeline`: 実文を前提に `concept / result / template / profile` の draft candidate と `BootstrapReviewItem` を作る
+
 ## 補足
 
 - `ExtractionResult.queue_handling_plans` は queue item ごとの次処理方針を表す。
 - `QueueHandlingPlan` を通さずに queue item を直接 LLM に投げない。
 - `LlmAssistPayloadService` は対象 fragment と前後 1 件ずつの局所文脈だけを扱う。
+- bootstrap candidate は人間承認前提で扱い、approved concept / template / profile を直接更新しない。
 - `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。
 - `SET / CLEAR` は予約ノードとして維持する。default template はまだこれらを emit しないが、DSL / 再生成 / Link では将来利用に備えた下流対応を入れている。
 

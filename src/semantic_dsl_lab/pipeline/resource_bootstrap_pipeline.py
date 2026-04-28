@@ -1,0 +1,101 @@
+from pathlib import Path
+
+from semantic_dsl_lab.config import RESOURCES_DIR
+from semantic_dsl_lab.models.bootstrap import ResourceBootstrapResult
+from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
+from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
+from semantic_dsl_lab.repositories.result_repository import ResultRepository
+from semantic_dsl_lab.repositories.template_repository import TemplateRepository
+from semantic_dsl_lab.services.bootstrap_review_service import BootstrapReviewService
+from semantic_dsl_lab.services.concept_candidate_extractor import ConceptCandidateExtractor
+from semantic_dsl_lab.services.document_parser_service import DocumentParserService
+from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.profile_candidate_extractor import ProfileCandidateExtractor
+from semantic_dsl_lab.services.resource_draft_writer import ResourceDraftWriter
+from semantic_dsl_lab.services.result_candidate_extractor import ResultCandidateExtractor
+from semantic_dsl_lab.services.template_candidate_extractor import TemplateCandidateExtractor
+
+
+class ResourceBootstrapPipeline:
+    """実文から resource 候補の draft を作る pipeline。"""
+
+    def __init__(self) -> None:
+        self.concept_repository = ConceptRepository()
+        self.result_repository = ResultRepository()
+        self.template_repository = TemplateRepository()
+        self.profile_repository = ProfileRepository()
+
+        self.document_parser_service = DocumentParserService()
+        self.fragment_service = FragmentService()
+        self.concept_candidate_extractor = ConceptCandidateExtractor()
+        self.result_candidate_extractor = ResultCandidateExtractor()
+        self.template_candidate_extractor = TemplateCandidateExtractor()
+        self.profile_candidate_extractor = ProfileCandidateExtractor()
+        self.bootstrap_review_service = BootstrapReviewService()
+        self.resource_draft_writer = ResourceDraftWriter()
+
+    def bootstrap(
+        self,
+        source_ref: str,
+        source_text: str,
+        base_profile_path: Path | None = None,
+        document_profile_path: Path | None = None,
+        concepts_path: Path | None = None,
+        results_path: Path | None = None,
+        templates_path: Path | None = None,
+        output_dir: Path | None = None,
+    ) -> ResourceBootstrapResult:
+        """source_text から draft resource 候補を作る。"""
+        concepts = self.concept_repository.load(
+            concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json"
+        )
+        results = self.result_repository.load(
+            results_path or RESOURCES_DIR / "results" / "default_results.json"
+        )
+        # bootstrap は既存 template も参照するが、現段では重複排除用途のみで保持する。
+        self.template_repository.load(
+            templates_path or RESOURCES_DIR / "templates" / "default_templates.json"
+        )
+        base_profile = self.profile_repository.load_base(
+            base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json"
+        )
+        document_profile = self.profile_repository.load_document(
+            document_profile_path
+            or RESOURCES_DIR / "profiles" / "login_document_profile.json"
+        )
+
+        document_parse_result = self.document_parser_service.parse(
+            source_ref=source_ref,
+            source_text=source_text,
+        )
+        raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
+            parse_result=document_parse_result,
+            base_profile=base_profile,
+            document_profile=document_profile,
+        )
+        concept_candidates = self.concept_candidate_extractor.extract(
+            analysis_fragments=analysis_fragments,
+            existing_concepts=concepts,
+        )
+        result_candidates = self.result_candidate_extractor.extract(
+            analysis_fragments=analysis_fragments,
+            existing_results=results,
+        )
+        template_candidates = self.template_candidate_extractor.extract(
+            analysis_fragments=analysis_fragments
+        )
+        profile_rule_candidates = self.profile_candidate_extractor.extract(
+            analysis_fragments=analysis_fragments,
+            document_blocks=document_parse_result.blocks,
+        )
+        result = self.bootstrap_review_service.build_result(
+            concept_candidates=concept_candidates,
+            result_candidates=result_candidates,
+            template_candidates=template_candidates,
+            profile_rule_candidates=profile_rule_candidates,
+        )
+
+        if output_dir is not None:
+            self.resource_draft_writer.write(output_dir=output_dir, result=result)
+
+        return result

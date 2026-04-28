@@ -19,6 +19,8 @@ source_text
 → 辞書・template・profile へ反映
 ```
 
+bootstrap 時は別フローで `DocumentBlock / Fragment` から draft candidate を作るが、正本 resource は自動更新しない。
+
 ## 主要ディレクトリ
 
 - `src/semantic_dsl_lab/models`: 正準データモデル
@@ -43,6 +45,7 @@ source_text
 - `fallback_queue` / `review_queue` の各 item は必ず `QueueHandlingPlan` を経由して次処理を決める
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - profile rule は人間承認なしで自動適用しない
+- bootstrap candidate は候補であり、正本 concept / result / template / profile ではない
 - 重い NLP 依存は default runtime に入れず、optional dependency として扱う
 
 ## 実装時の禁止事項
@@ -52,6 +55,7 @@ source_text
 - `review_queue` 全件を LLM 処理しない
 - profile rule を自動適用する処理を入れない
 - `profile_improvement_candidates` を正本 profile として扱わない
+- bootstrap draft を approved resource へ自動反映しない
 - 依存を `pyproject.toml` に追加したら lock / audit / policy 更新を省略しない
 - docs と実装の責務説明を乖離させない
 - README.md に詳細仕様を増やし続けない
@@ -66,10 +70,12 @@ source_text
 - profile 改善候補
 - 辞書改善候補
 - template 改善候補
+- bootstrap draft candidate
 
 特に次のルールを守る。
 
 - 文書全体を LLM に投げない
+- bootstrap のためにも文書全体を LLM に投げない
 - `fallback_queue` 全件を LLM 処理しない
 - `review_queue` 全件を LLM 処理しない
 - `error_label` ごとに「機械処理 / 人間確認 / LLM 補助」を分ける
@@ -77,6 +83,7 @@ source_text
 - unknown label は `human_review` に倒す
 - profile rule は人間承認なしで自動適用しない
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
+- bootstrap candidate は人間承認前提の draft として扱う
 - AST / Rule / Link は source を追跡可能にする
 - AST 内 provenance と外部 `Link` は役割を分ける
 - Rule 間 link は人間確認前に `confirmed` にしない

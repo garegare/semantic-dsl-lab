@@ -7,7 +7,8 @@
 3. Link review / query の活用範囲を広げる
 4. fallback 処理を断片単位で精密化する
 5. profile 改善候補の採否フローを固める
-6. ValidationSet を増やして regression を強化する
+6. resource bootstrap を実文評価フローへ組み込む
+7. ValidationSet を増やして regression を強化する
 
 ## AST / Rule 基盤
 
@@ -41,6 +42,15 @@ MVP としては次まで入った状態を完了に近い基盤とみなす。
 ## fallback 処理
 
 文書全体を LLM に投げず、`fallback_queue` の原因を見て局所的に再解析する。
+
+## resource bootstrap
+
+既定 resource がドメインに合わず `Rule` が 0 件になるケースに備え、実文から draft resource を起こす前段を整備する。
+
+- `DocumentBlock` / `Fragment` の機械構造化を再利用する
+- concept / result / template / profile は candidate として出す
+- approved resource は自動更新しない
+- 人間確認後にだけ正本へ反映する
 
 ## profile_improvement_candidates
 

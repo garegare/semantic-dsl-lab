@@ -17,6 +17,8 @@
 
 unknown label は安全側で `human_review` に倒す。
 
+bootstrap は別系統の前段 pipeline とし、まず機械候補生成を使う。LLM は bootstrap candidate の説明補助や未知語の補助に限定する。
+
 ## LLM に投げる対象
 
 LLM は補助に限定する。
@@ -27,11 +29,13 @@ LLM は補助に限定する。
 - `unresolved` の抽出補助
 - `document_profile` の改善候補提案
 - 低 confidence 断片の局所補助
+- bootstrap candidate の説明補助
 
 ## LLM に投げない対象
 
 - 文書全体
 - 全 fragment
+- bootstrap 用 source 全文
 - 承認済みデータの自動上書き
 - 正本 profile の自動変更
 - 人間承認なしの概念マージ
@@ -106,3 +110,5 @@ LLM 補助は `queue_handling_plans` と `llm_assist_payloads` を経由する�
 - queue 全件
 
 LLM 補助の結果も自動適用しない。人間承認前提で扱う。
+
+bootstrap candidate も同様で、draft JSON へ出すだけに留める。

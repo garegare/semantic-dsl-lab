@@ -1,0 +1,146 @@
+import re
+from collections import OrderedDict
+from dataclasses import dataclass
+
+from semantic_dsl_lab.models.bootstrap import ProfileRuleCandidate
+from semantic_dsl_lab.models.document_block import DocumentBlock
+from semantic_dsl_lab.models.fragment import AnalysisFragment
+
+
+@dataclass(frozen=True)
+class ProfileRuleSpec:
+    pattern: str
+    effect: str
+    target_layer: str
+    regex: str
+
+
+@dataclass
+class ProfileCandidateRecord:
+    pattern: str
+    effect: str
+    target_layer: str
+    source_fragment_ids: list[str]
+    evidence: list[str]
+
+
+class ProfileCandidateExtractor:
+    """document_profile 向け rule 候補を抽出する。"""
+
+    FRAGMENT_RULES: tuple[ProfileRuleSpec, ...] = (
+        ProfileRuleSpec(
+            pattern=".+しないでください",
+            effect="mark_as_prohibition",
+            target_layer="analysis_fragment",
+            regex=r".+しないでください",
+        ),
+        ProfileRuleSpec(
+            pattern=".+してください",
+            effect="mark_as_instruction",
+            target_layer="analysis_fragment",
+            regex=r".+してください",
+        ),
+        ProfileRuleSpec(
+            pattern="^Do not .+",
+            effect="mark_as_prohibition",
+            target_layer="analysis_fragment",
+            regex=r"(?i)^do not .+",
+        ),
+        ProfileRuleSpec(
+            pattern="^You must .+",
+            effect="mark_as_instruction",
+            target_layer="analysis_fragment",
+            regex=r"(?i)^(you )?must .+",
+        ),
+        ProfileRuleSpec(
+            pattern="^You should .+",
+            effect="mark_as_recommendation",
+            target_layer="analysis_fragment",
+            regex=r"(?i)^(you )?should .+",
+        ),
+        ProfileRuleSpec(
+            pattern="^If .+",
+            effect="mark_as_condition_clause",
+            target_layer="analysis_fragment",
+            regex=r"(?i)^if .+",
+        ),
+    )
+
+    def extract(
+        self,
+        analysis_fragments: list[AnalysisFragment],
+        document_blocks: list[DocumentBlock],
+    ) -> list[ProfileRuleCandidate]:
+        """分割や文脈補助に使えそうな profile rule 候補を返す。"""
+        aggregated: OrderedDict[tuple[str, str, str], ProfileCandidateRecord] = OrderedDict()
+
+        for fragment in analysis_fragments:
+            for rule in self.FRAGMENT_RULES:
+                if re.search(rule.regex, fragment.text) is None:
+                    continue
+                key = (rule.pattern, rule.effect, rule.target_layer)
+                record = aggregated.setdefault(
+                    key,
+                    ProfileCandidateRecord(
+                        pattern=rule.pattern,
+                        effect=rule.effect,
+                        target_layer=rule.target_layer,
+                        source_fragment_ids=[],
+                        evidence=[],
+                    ),
+                )
+                if fragment.fragment_id not in record.source_fragment_ids:
+                    record.source_fragment_ids.append(fragment.fragment_id)
+                evidence = f"{fragment.fragment_id}:{fragment.text}"
+                if evidence not in record.evidence:
+                    record.evidence.append(evidence)
+                break
+
+        if any(block.block_type == "note" for block in document_blocks):
+            aggregated.setdefault(
+                ("^>\\s?.+", "mark_as_note", "document_block"),
+                ProfileCandidateRecord(
+                    pattern="^>\\s?.+",
+                    effect="mark_as_note",
+                    target_layer="document_block",
+                    source_fragment_ids=[],
+                    evidence=["document_block:note"],
+                ),
+            )
+        if any(block.block_type == "list_item" for block in document_blocks):
+            aggregated.setdefault(
+                (".+", "inherit_list_item_context", "analysis_fragment"),
+                ProfileCandidateRecord(
+                    pattern=".+",
+                    effect="inherit_list_item_context",
+                    target_layer="analysis_fragment",
+                    source_fragment_ids=[],
+                    evidence=["document_block:list_item"],
+                ),
+            )
+        if any(block.heading_path for block in document_blocks if block.block_type != "heading"):
+            aggregated.setdefault(
+                (".+", "inherit_heading_context", "analysis_fragment"),
+                ProfileCandidateRecord(
+                    pattern=".+",
+                    effect="inherit_heading_context",
+                    target_layer="analysis_fragment",
+                    source_fragment_ids=[],
+                    evidence=["document_block:heading_path"],
+                ),
+            )
+
+        candidates: list[ProfileRuleCandidate] = []
+        for index, record in enumerate(aggregated.values(), start=1):
+            candidates.append(
+                ProfileRuleCandidate(
+                    candidate_id=f"PC-{index:03d}",
+                    pattern=record.pattern,
+                    effect=record.effect,
+                    target_layer=record.target_layer,
+                    source_fragment_ids=list(record.source_fragment_ids),
+                    evidence=list(record.evidence),
+                    confidence=min(0.25 + 0.1 * len(record.evidence), 0.7),
+                )
+            )
+        return candidates
