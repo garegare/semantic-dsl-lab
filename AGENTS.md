@@ -56,6 +56,9 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - profile rule は人間承認なしで自動適用しない
 - bootstrap candidate は候補であり、正本 concept / result / template / profile ではない
 - bootstrap draft compile は temporary resource を作るだけで、approved resource を更新しない
+- 類似候補は自動で統合しない
+- 類似候補の整理では理由と evidence を必ず残す
+- 類似候補の整理結果を approved resource へ直接反映しない
 - `status=candidate` の draft を approved resource に反映しない
 - approved resource への書き込みは dry-run を基本にし、明示 write のときだけ実行する
 - bootstrap / extract を別系統として固定せず、`FullPipeline` の部分実行として整合させる
@@ -108,6 +111,7 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - profile rule は人間承認なしで自動適用しない
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - bootstrap candidate は人間承認前提の draft として扱う
+- 類似候補の機械判定は AI補助・人間確認の前段であり、自動統合や正本更新を行わない
 - generated temporary resource は approved resource と区別し、検証後に明示的な人間判断なしで正本扱いしない
 - candidate の role / score / warning は evidence を残したまま downstream に渡す
 - AST / Rule / Link は source を追跡可能にする

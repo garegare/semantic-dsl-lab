@@ -148,6 +148,11 @@ def main() -> None:
         )
         print("Bootstrap result:")
         print(f"- concept_candidates: {len(bootstrap_result.concept_candidates)}")
+        print(f"- candidate_similarities: {len(bootstrap_result.candidate_similarities)}")
+        print(
+            "- candidate_similarity_groups: "
+            f"{len(bootstrap_result.candidate_similarity_groups)}"
+        )
         print(f"- result_candidates: {len(bootstrap_result.result_candidates)}")
         print(f"- template_candidates: {len(bootstrap_result.template_candidates)}")
         print(f"- profile_rule_candidates: {len(bootstrap_result.profile_rule_candidates)}")

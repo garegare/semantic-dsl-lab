@@ -1,5 +1,8 @@
 from semantic_dsl_lab.models.bootstrap import (
+    AiCandidateCurationInput,
     BootstrapReviewItem,
+    CandidateSimilarity,
+    CandidateSimilarityGroup,
     ConceptCandidate,
     ProfileRuleCandidate,
     ResourceBootstrapResult,
@@ -24,9 +27,21 @@ class BootstrapReviewService:
         result_candidates: list[ResultCandidate],
         template_candidates: list[TemplateCandidate],
         profile_rule_candidates: list[ProfileRuleCandidate],
+        candidate_similarity_groups: list[CandidateSimilarityGroup] | None = None,
+        candidate_similarities: list[CandidateSimilarity] | None = None,
     ) -> list[BootstrapReviewItem]:
         """各候補に対する review item をまとめる。"""
         items: list[BootstrapReviewItem] = []
+        candidate_similarity_groups = candidate_similarity_groups or []
+        candidate_similarities = candidate_similarities or []
+        group_ids_by_candidate_id = self._group_ids_by_candidate_id(candidate_similarity_groups)
+        similarity_summary_by_candidate_id = self._similarity_summary_by_candidate_id(
+            concept_candidates=concept_candidates,
+            candidate_similarity_groups=candidate_similarity_groups,
+        )
+        related_candidate_ids_by_candidate_id = self._related_candidate_ids_by_candidate_id(
+            candidate_similarities
+        )
 
         for candidate in concept_candidates:
             items.append(
@@ -42,6 +57,13 @@ class BootstrapReviewService:
                     evidence=candidate.evidence,
                     review_priority=candidate.review_priority,
                     warnings=list(candidate.warnings),
+                    similarity_group_ids=group_ids_by_candidate_id.get(candidate.candidate_id, []),
+                    similarity_summary=similarity_summary_by_candidate_id.get(
+                        candidate.candidate_id, ""
+                    ),
+                    related_candidate_ids=related_candidate_ids_by_candidate_id.get(
+                        candidate.candidate_id, []
+                    ),
                 )
             )
         for result_candidate in result_candidates:
@@ -111,6 +133,9 @@ class BootstrapReviewService:
         result_candidates: list[ResultCandidate],
         template_candidates: list[TemplateCandidate],
         profile_rule_candidates: list[ProfileRuleCandidate],
+        candidate_similarities: list[CandidateSimilarity] | None = None,
+        candidate_similarity_groups: list[CandidateSimilarityGroup] | None = None,
+        ai_candidate_curation_inputs: list[AiCandidateCurationInput] | None = None,
     ) -> ResourceBootstrapResult:
         """review item 付きの bootstrap result を返す。"""
         return ResourceBootstrapResult(
@@ -118,10 +143,68 @@ class BootstrapReviewService:
             result_candidates=result_candidates,
             template_candidates=template_candidates,
             profile_rule_candidates=profile_rule_candidates,
+            candidate_similarities=candidate_similarities or [],
+            candidate_similarity_groups=candidate_similarity_groups or [],
+            ai_candidate_curation_inputs=ai_candidate_curation_inputs or [],
             review_items=self.build_review_items(
                 concept_candidates=concept_candidates,
                 result_candidates=result_candidates,
                 template_candidates=template_candidates,
                 profile_rule_candidates=profile_rule_candidates,
+                candidate_similarity_groups=candidate_similarity_groups,
+                candidate_similarities=candidate_similarities,
             ),
         )
+
+    @staticmethod
+    def _group_ids_by_candidate_id(
+        candidate_similarity_groups: list[CandidateSimilarityGroup],
+    ) -> dict[str, list[str]]:
+        mapping: dict[str, list[str]] = {}
+        for group in candidate_similarity_groups:
+            for candidate_id in group.candidate_ids:
+                mapping.setdefault(candidate_id, []).append(group.group_id)
+        return mapping
+
+    @staticmethod
+    def _related_candidate_ids_by_candidate_id(
+        candidate_similarities: list[CandidateSimilarity],
+    ) -> dict[str, list[str]]:
+        mapping: dict[str, list[str]] = {}
+        for similarity in candidate_similarities:
+            mapping.setdefault(similarity.left_candidate_id, []).append(
+                similarity.right_candidate_id
+            )
+            mapping.setdefault(similarity.right_candidate_id, []).append(
+                similarity.left_candidate_id
+            )
+        return {
+            candidate_id: list(dict.fromkeys(related_ids))
+            for candidate_id, related_ids in mapping.items()
+        }
+
+    @staticmethod
+    def _similarity_summary_by_candidate_id(
+        concept_candidates: list[ConceptCandidate],
+        candidate_similarity_groups: list[CandidateSimilarityGroup],
+    ) -> dict[str, str]:
+        surface_by_id = {
+            candidate.candidate_id: candidate.surface for candidate in concept_candidates
+        }
+        summaries: dict[str, list[str]] = {}
+        for group in candidate_similarity_groups:
+            labels = [
+                surface_by_id[candidate_id]
+                for candidate_id in group.candidate_ids
+                if candidate_id in surface_by_id
+            ]
+            label_text = ", ".join(labels[:3])
+            if len(labels) > 3:
+                label_text += ", ..."
+            summary = f"{group.group_type}: {label_text}"
+            for candidate_id in group.candidate_ids:
+                summaries.setdefault(candidate_id, []).append(summary)
+        return {
+            candidate_id: " | ".join(items)
+            for candidate_id, items in summaries.items()
+        }

@@ -83,6 +83,7 @@ MVP としては次まで入った状態を完了に近い基盤とみなす。
 現状評価は ★。`ResourceBootstrapPipeline` と `BootstrapDraftCompiler` に加え、`review_priority`、heading evidence、warning、`apply-approved` による approved candidate の反映導線が入った。
 heuristic ParseService の述語正規化・複合名詞 chunk・助詞パターン shallow role により、Sudachi なしでも「語彙・表現の洗い出し」を ☆ 寄りへ進める。
 seed なし bootstrap では、`Xに Yする` / `Xは対象外` / `Xから Yする` / `Xへ Yする` / `Xとして Yする` の shallow role、heading 活用、不自然な組み合わせ warning を追加済み。
+さらに「候補類似度・名寄せ候補生成」を機械判定層として追加し、`CandidateSimilarityService` が `same/alias/parent-child/subspan/granularity/related/review` を evidence 付きで返すようになった。これは最終系にかなり近い整理層だが、自動統合や approved resource 更新は行わず、AI補助と人間確認の前段に留める。
 一方で、人間確認結果の編集反映や候補統合の運用は継続する。
 
 ## profile_improvement_candidates
@@ -113,7 +114,8 @@ profile rule は自動適用しない。
 
 1. `★ 語彙・表現の洗い出し` を「元文書のみ」で動くようにする
 2. `△ AIによる候補整理` として bootstrap 語彙候補向けの LLM 候補整理 payload / service を追加する
-3. `★ 人間確認` の後段として `BootstrapReviewItem` の承認 / 修正 / 却下結果を draft candidate に反映する
-4. approved apply の conflict 解消や編集フローを整え、review から正本反映までを滑らかにする
+3. `★ 候補類似度・名寄せ候補生成` は機械判定層として最終系に近いので、以後は rule 追加より review UX と AI入力整形を優先する
+4. `★ 人間確認` の後段として `BootstrapReviewItem` の承認 / 修正 / 却下結果を draft candidate に反映する
+5. approved apply の conflict 解消や編集フローを整え、review から正本反映までを滑らかにする
 
 これらを埋めると、`FullPipeline` は「元文書のみを基本入力にしつつ、候補生成から評価までを閉じた形で回せる」状態に近づく。

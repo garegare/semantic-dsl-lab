@@ -8,6 +8,7 @@ from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
 from semantic_dsl_lab.repositories.template_repository import TemplateRepository
 from semantic_dsl_lab.services.bootstrap_review_service import BootstrapReviewService
+from semantic_dsl_lab.services.candidate_similarity_service import CandidateSimilarityService
 from semantic_dsl_lab.services.concept_candidate_extractor import ConceptCandidateExtractor
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
@@ -34,6 +35,7 @@ class ResourceBootstrapPipeline:
         self.result_candidate_extractor = ResultCandidateExtractor()
         self.template_candidate_extractor = TemplateCandidateExtractor()
         self.profile_candidate_extractor = ProfileCandidateExtractor()
+        self.candidate_similarity_service = CandidateSimilarityService()
         self.bootstrap_review_service = BootstrapReviewService()
         self.resource_draft_writer = ResourceDraftWriter()
 
@@ -107,11 +109,19 @@ class ResourceBootstrapPipeline:
             document_blocks=document_parse_result.blocks,
             concept_candidates=concept_candidates,
         )
+        (
+            candidate_similarities,
+            candidate_similarity_groups,
+            ai_candidate_curation_inputs,
+        ) = self.candidate_similarity_service.analyze_concept_candidates(concept_candidates)
         result = self.bootstrap_review_service.build_result(
             concept_candidates=concept_candidates,
             result_candidates=result_candidates,
             template_candidates=template_candidates,
             profile_rule_candidates=profile_rule_candidates,
+            candidate_similarities=candidate_similarities,
+            candidate_similarity_groups=candidate_similarity_groups,
+            ai_candidate_curation_inputs=ai_candidate_curation_inputs,
         )
 
         if output_dir is not None:

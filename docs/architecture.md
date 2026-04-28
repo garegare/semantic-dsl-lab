@@ -126,6 +126,7 @@ source_text
 - `NormalizationRepository` / `NormalizationService`: `resources/normalization/*.json` の cluster resource を読み込み、concept / result / template / profile / extract で共通の canonical / alias / action-result bridge を引く
 - `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
+- `CandidateSimilarityService`: seed なし bootstrap で分散した concept candidate に対して、正規化一致・部分包含・構成語一致・role 一致・evidence 近接から `CandidateSimilarity` / `CandidateSimilarityGroup` を作る。自動統合はせず、AI補助と人間確認の前段整理だけを担当する
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
 - `ApprovedResourceApplyService`: `status=approved` の candidate だけを正本 resource へ反映する。既存 ID は上書きせず、dry-run を既定にする
 - `ResourceDraftWriter`: draft candidate を `resources/bootstrap/...` 配下へ JSON 出力する
@@ -158,6 +159,7 @@ source_text
 - `ExtractionPipeline`: 既存 resource を前提に `AST / Rule / Link / Review / QueueHandlingPlan` を作る。`FullPipeline` 後半と `Extract` 部分実行を担当する
 - `ResourceBootstrapPipeline`: 実文を前提に `concept / result / template / profile` の draft candidate と `BootstrapReviewItem` を作る。`FullPipeline` 前半と `Bootstrap` 部分実行を担当する
   concept 候補は現状 `concept_seed_path` で渡した seed JSON の補助を受けるが、seed は必須入力ではなく任意補助として扱う
+  また `CandidateSimilarityService` により、候補統合ではなく確認用の `merge/alias/parent-child/related/review` グループを返し、`BootstrapReviewItem` から辿れるようにする
 - `BootstrapDraftCompiler`: `concept_candidates.json` / `result_candidates.json` / `template_candidates.json` / `profile_rule_candidates.json` を temporary resource へ compile する
 - `DraftEvaluationService`: `compile-draft` 後の temporary resource を使って extract の before / after を比較する。`Draft Evaluation` 部分実行を担当する
 - `ApprovedResourceApplyService`: human review 後の approved candidate を approved resource に機械反映する。`candidate` status は対象外で、warning は削除理由ではなく review 補助として残す
@@ -168,6 +170,7 @@ source_text
 - `QueueHandlingPlan` を通さずに queue item を直接 LLM に投げない。
 - `LlmAssistPayloadService` は対象 fragment と前後 1 件ずつの局所文脈だけを扱う。
 - bootstrap candidate は人間承認前提で扱い、approved concept / template / profile を直接更新しない。
+- candidate similarity は機械判定の整理層であり、approved resource へ直接反映しない。類似理由と evidence を保持したまま AI補助・人間確認へ渡す。
 - bootstrap 語彙候補向けに AI 整理を入れる場合も、文書全体ではなく候補語・短い周辺文・見出し程度の局所 payload だけを扱う。
 - heuristic ParseService は lightweight backend のまま、述語正規化・複合名詞 chunk・助詞パターン shallow role で bootstrap 前段の候補品質を上げる。Sudachi は必須化しない。
 - candidate の `role` / `review_priority` / warning は evidence を保持したまま downstream に渡す。warning は自動除外ではなく `BootstrapReviewItem` と LLM 補助の優先付け材料として使う。

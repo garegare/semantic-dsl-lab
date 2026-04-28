@@ -1,7 +1,10 @@
 from semantic_dsl_lab.models.ast import AstNode
 from semantic_dsl_lab.models.bootstrap import (
+    AiCandidateCurationInput,
     ApplyResult,
     BootstrapReviewItem,
+    CandidateSimilarity,
+    CandidateSimilarityGroup,
     CandidateWarning,
     CompiledDraftResources,
     ConceptCandidate,
@@ -26,9 +29,12 @@ from semantic_dsl_lab.models.rule import Rule
 
 __all__ = [
     "AnalysisFragment",
+    "AiCandidateCurationInput",
     "ApplyResult",
     "AstNode",
     "BootstrapReviewItem",
+    "CandidateSimilarity",
+    "CandidateSimilarityGroup",
     "CandidateWarning",
     "CompiledDraftResources",
     "ConceptCandidate",

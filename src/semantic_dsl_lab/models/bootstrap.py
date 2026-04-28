@@ -121,8 +121,60 @@ class BootstrapReviewItem(BaseModel):
     evidence: list[str] = Field(default_factory=list)
     review_priority: int = 0
     warnings: list[CandidateWarning] = Field(default_factory=list)
+    similarity_group_ids: list[str] = Field(default_factory=list)
+    similarity_summary: str = ""
+    related_candidate_ids: list[str] = Field(default_factory=list)
     review_status: Literal["pending", "approved", "edited", "rejected"] = "pending"
     reviewer_note: str = ""
+
+
+class CandidateSimilarity(BaseModel):
+    """候補間の機械判定による類似関係。"""
+
+    similarity_id: str
+    left_candidate_id: str
+    right_candidate_id: str
+    relation_type: Literal[
+        "same_surface",
+        "alias_candidate",
+        "parent_child_candidate",
+        "subspan_candidate",
+        "granularity_candidate",
+        "related_context_candidate",
+        "needs_ai_review",
+        "needs_human_review",
+    ]
+    score: float
+    reasons: list[str] = Field(default_factory=list)
+    evidence: list[str] = Field(default_factory=list)
+    confidence: float = 0.0
+
+
+class CandidateSimilarityGroup(BaseModel):
+    """類似候補を review 用にまとめた確認グループ。"""
+
+    group_id: str
+    candidate_ids: list[str] = Field(default_factory=list)
+    representative_candidate_id: str | None = None
+    group_type: Literal[
+        "merge_candidate",
+        "alias_candidate",
+        "parent_child_candidate",
+        "related_candidate",
+        "needs_review",
+    ]
+    score: float
+    reasons: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class AiCandidateCurationInput(BaseModel):
+    """AI候補整理入力。"""
+
+    group_id: str
+    candidates: list[ConceptCandidate] = Field(default_factory=list)
+    similarities: list[CandidateSimilarity] = Field(default_factory=list)
+    instruction: str
 
 
 class ResourceBootstrapResult(BaseModel):
@@ -132,6 +184,9 @@ class ResourceBootstrapResult(BaseModel):
     result_candidates: list[ResultCandidate] = Field(default_factory=list)
     template_candidates: list[TemplateCandidate] = Field(default_factory=list)
     profile_rule_candidates: list[ProfileRuleCandidate] = Field(default_factory=list)
+    candidate_similarities: list[CandidateSimilarity] = Field(default_factory=list)
+    candidate_similarity_groups: list[CandidateSimilarityGroup] = Field(default_factory=list)
+    ai_candidate_curation_inputs: list[AiCandidateCurationInput] = Field(default_factory=list)
     review_items: list[BootstrapReviewItem] = Field(default_factory=list)
 
 

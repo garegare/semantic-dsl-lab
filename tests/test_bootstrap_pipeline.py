@@ -860,9 +860,10 @@ def test_resource_bootstrap_pipeline_returns_result() -> None:
     result = pipeline.bootstrap(
         source_ref="S1",
         source_text=(
-            "# API Security\n\n"
-            "- token を共有しないでください。\n"
-            "- 漏えいした場合は token を取り消してください。\n"
+            "# GitHub Automation\n\n"
+            "- personal access token を使う。\n"
+            "- access token を共有しないでください。\n"
+            "- GitHub Actions ワークフローでは GitHub Actions シークレットを設定してください。\n"
         ),
     )
 
@@ -870,6 +871,9 @@ def test_resource_bootstrap_pipeline_returns_result() -> None:
     assert result.concept_candidates
     assert result.template_candidates
     assert result.profile_rule_candidates
+    assert result.candidate_similarities
+    assert result.candidate_similarity_groups
+    assert result.ai_candidate_curation_inputs
     assert result.review_items
 
 
@@ -989,7 +993,11 @@ def test_resource_bootstrap_pipeline_writes_draft_json_without_touching_approved
 
     result = pipeline.bootstrap(
         source_ref="S1",
-        source_text="token を共有しないでください。",
+        source_text=(
+            "personal access token を使う。"
+            "access token を共有しないでください。"
+            "GitHub Actions ワークフローでは GitHub Actions シークレットを設定してください。"
+        ),
         concept_seed_path=_api_security_seed_path(),
         output_dir=output_dir,
     )
@@ -997,6 +1005,12 @@ def test_resource_bootstrap_pipeline_writes_draft_json_without_touching_approved
     after_hash = hashlib.sha256(approved_path.read_bytes()).hexdigest()
     assert result.concept_candidates
     assert json.loads((output_dir / "concept_candidates.json").read_text(encoding="utf-8"))
+    assert json.loads(
+        (output_dir / "candidate_similarities.json").read_text(encoding="utf-8")
+    )
+    assert json.loads(
+        (output_dir / "candidate_similarity_groups.json").read_text(encoding="utf-8")
+    )
     assert json.loads((output_dir / "result_candidates.json").read_text(encoding="utf-8")) == []
     assert json.loads((output_dir / "template_candidates.json").read_text(encoding="utf-8"))
     assert json.loads(
@@ -1005,6 +1019,8 @@ def test_resource_bootstrap_pipeline_writes_draft_json_without_touching_approved
     assert json.loads(
         (output_dir / "bootstrap_review_items.json").read_text(encoding="utf-8")
     )
+    assert any(item.similarity_group_ids for item in result.review_items)
+    assert any(item.related_candidate_ids for item in result.review_items)
     assert before_hash == after_hash
 
 
@@ -1035,4 +1051,8 @@ def test_cli_bootstrap_prints_summary_and_writes_output(
     captured = capsys.readouterr()
     assert "Bootstrap result:" in captured.out
     assert "concept_candidates:" in captured.out
+    assert "candidate_similarities:" in captured.out
+    assert "candidate_similarity_groups:" in captured.out
     assert (output_dir / "concept_candidates.json").exists()
+    assert (output_dir / "candidate_similarities.json").exists()
+    assert (output_dir / "candidate_similarity_groups.json").exists()
