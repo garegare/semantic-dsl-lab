@@ -1,6 +1,7 @@
 import re
 from collections import OrderedDict
 from dataclasses import dataclass
+from hashlib import sha1
 
 from semantic_dsl_lab.models.bootstrap import ConceptCandidate, ConceptSeedEntry
 from semantic_dsl_lab.models.concept import Concept
@@ -18,21 +19,152 @@ class ConceptCandidateRecord:
     evidence: list[str]
 
 
+@dataclass(frozen=True)
+class HeuristicConceptMatch:
+    surface: str
+    concept_type: str
+    evidence_surface: str
+
+
 class ConceptCandidateExtractor:
     """実文から concept 候補を集約する。"""
 
-    def __init__(self, concept_seed_entries: list[ConceptSeedEntry]) -> None:
-        self.concept_seed_entries = concept_seed_entries
+    ENGLISH_STOPWORDS = {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "be",
+        "by",
+        "for",
+        "from",
+        "if",
+        "in",
+        "is",
+        "must",
+        "not",
+        "of",
+        "on",
+        "or",
+        "please",
+        "should",
+        "that",
+        "the",
+        "to",
+        "when",
+    }
+    JAPANESE_STOPWORDS = {
+        "こと",
+        "ため",
+        "とき",
+        "もの",
+        "場合",
+        "必要",
+        "機能",
+        "状態",
+    }
+    ACTION_SUFFIXES = (
+        "してください",
+        "して下さい",
+        "しないでください",
+        "しない",
+        "します",
+        "する",
+        "した",
+        "して",
+        "される",
+        "された",
+        "させる",
+    )
+    ACTION_PATTERN = re.compile(
+        r"(?:^|[\s、。・,:;()\[\]{}]|[をがはにへでと])"
+        r"(?P<surface>[A-Za-z][A-Za-z0-9_-]*|[一-龯ァ-ヶー][一-龯ぁ-んァ-ヶー]{1,20})"
+        r"(?P<suffix>してください|して下さい|しないでください|しない|します|する|した|して|される|された|させる)"
+    )
+    ENTITY_CONTEXT_PATTERN = re.compile(
+        r"(?:^|[\s、。・,:;()\[\]{}])"
+        r"(?P<surface>"
+        r"[A-Za-z][A-Za-z0-9_-]*(?:\s+[A-Za-z][A-Za-z0-9_-]*){0,2}"
+        r"|"
+        r"[一-龯ァ-ヶー][一-龯ァ-ヶーA-Za-z0-9_-]{1,30}"
+        r")\s*(?=(?:を|が|は|に|へ|で|から|まで|と|や|の))"
+    )
+
+    def __init__(self, concept_seed_entries: list[ConceptSeedEntry] | None = None) -> None:
+        self.concept_seed_entries = concept_seed_entries or []
 
     @staticmethod
     def _normalize_surface(text: str) -> str:
         return re.sub(r"\s+", " ", text.strip().lower())
+
+    @staticmethod
+    def _sanitize_surface(text: str) -> str:
+        return re.sub(r"\s+", " ", text.strip(" \t\r\n-:;,.()[]{}"))
 
     @classmethod
     def _matches_variant(cls, text: str, variant: str) -> bool:
         if re.search(r"[A-Za-z]", variant):
             return re.search(rf"(?i)\b{re.escape(variant)}\b", text) is not None
         return variant in text
+
+    @classmethod
+    def _is_stopword(cls, surface: str) -> bool:
+        normalized = cls._normalize_surface(surface)
+        if not normalized:
+            return True
+        if re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*(?:\s+[A-Za-z][A-Za-z0-9_-]*){0,2}", surface):
+            return all(part.lower() in cls.ENGLISH_STOPWORDS for part in surface.split())
+        return normalized in cls.JAPANESE_STOPWORDS
+
+    @classmethod
+    def _build_auto_concept_id(cls, surface: str) -> str:
+        slug = re.sub(r"[^A-Za-z0-9]+", "_", surface.upper()).strip("_")
+        if slug:
+            return f"C_AUTO_{slug[:40]}"
+        digest = sha1(surface.encode("utf-8")).hexdigest()[:10].upper()
+        return f"C_AUTO_{digest}"
+
+    @classmethod
+    def _heuristic_type_priority(cls, concept_type: str) -> int:
+        return {"event": 3, "action": 2, "entity": 1}.get(concept_type, 0)
+
+    @classmethod
+    def _extract_heuristic_matches(cls, fragment: AnalysisFragment) -> list[HeuristicConceptMatch]:
+        matches: OrderedDict[str, HeuristicConceptMatch] = OrderedDict()
+
+        for action_match in cls.ACTION_PATTERN.finditer(fragment.text):
+            surface = cls._sanitize_surface(action_match.group("surface"))
+            if cls._is_stopword(surface):
+                continue
+            suffix = action_match.group("suffix")
+            concept_type = "event" if suffix in {"した", "された"} else "action"
+            key = cls._normalize_surface(surface)
+            matches[key] = HeuristicConceptMatch(
+                surface=surface,
+                concept_type=concept_type,
+                evidence_surface=f"{surface}{suffix}",
+            )
+
+        for entity_match in cls.ENTITY_CONTEXT_PATTERN.finditer(fragment.text):
+            surface = cls._sanitize_surface(entity_match.group("surface"))
+            if cls._is_stopword(surface):
+                continue
+            key = cls._normalize_surface(surface)
+            existing = matches.get(key)
+            if (
+                existing is not None
+                and cls._heuristic_type_priority(existing.concept_type)
+                >= cls._heuristic_type_priority("entity")
+            ):
+                continue
+            matches[key] = HeuristicConceptMatch(
+                surface=surface,
+                concept_type="entity",
+                evidence_surface=surface,
+            )
+
+        return list(matches.values())
 
     def extract(
         self,
@@ -85,6 +217,40 @@ class ConceptCandidateExtractor:
                     evidence = f"{fragment.fragment_id}:{variant}"
                     if evidence not in record.evidence:
                         record.evidence.append(evidence)
+            for heuristic_match in self._extract_heuristic_matches(fragment):
+                normalized_surface = self._normalize_surface(heuristic_match.surface)
+                if normalized_surface in known_surfaces:
+                    continue
+                existing_record = aggregated.get(normalized_surface)
+                if existing_record is None:
+                    record = ConceptCandidateRecord(
+                        surface=heuristic_match.surface,
+                        suggested_concept_id=self._build_auto_concept_id(
+                            heuristic_match.surface
+                        ),
+                        suggested_type=heuristic_match.concept_type,
+                        aliases=[],
+                        source_fragment_ids=[],
+                        source_block_ids=[],
+                        evidence=[],
+                    )
+                    aggregated[normalized_surface] = record
+                else:
+                    record = existing_record
+                if (
+                    record.suggested_concept_id.startswith("C_AUTO_")
+                    and self._heuristic_type_priority(heuristic_match.concept_type)
+                    > self._heuristic_type_priority(record.suggested_type)
+                ):
+                    record.suggested_type = heuristic_match.concept_type
+                if fragment.fragment_id not in record.source_fragment_ids:
+                    record.source_fragment_ids.append(fragment.fragment_id)
+                for block_id in fragment.source_block_ids:
+                    if block_id not in record.source_block_ids:
+                        record.source_block_ids.append(block_id)
+                evidence = f"{fragment.fragment_id}:{heuristic_match.evidence_surface}"
+                if evidence not in record.evidence:
+                    record.evidence.append(evidence)
 
         candidates: list[ConceptCandidate] = []
         for index, record in enumerate(aggregated.values(), start=1):

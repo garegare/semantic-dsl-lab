@@ -87,7 +87,30 @@ def test_concept_candidate_extractor_uses_seed_entries() -> None:
         existing_concepts=[],
     )
 
-    assert [candidate.suggested_concept_id for candidate in candidates] == ["C_VAULT"]
+    assert any(candidate.suggested_concept_id == "C_VAULT" for candidate in candidates)
+    assert any(candidate.surface == "保護" for candidate in candidates)
+
+
+def test_concept_candidate_extractor_finds_terms_without_seed_entries() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "token を共有しないでください。漏えいした場合は secret を取り消してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert candidate_by_surface["token"].suggested_type == "entity"
+    assert candidate_by_surface["共有"].suggested_type == "action"
+    assert candidate_by_surface["secret"].suggested_type == "entity"
+    assert candidate_by_surface["取り消"].suggested_type == "action"
+    assert candidate_by_surface["漏えい"].suggested_type == "event"
+    assert all(
+        candidate.suggested_concept_id.startswith("C_AUTO_") for candidate in candidates
+    )
 
 
 def test_template_candidate_extractor_builds_must_not_candidate() -> None:
@@ -181,6 +204,18 @@ def test_resource_bootstrap_pipeline_returns_result() -> None:
     assert result.review_items
 
 
+def test_resource_bootstrap_pipeline_extracts_concepts_without_seed_path() -> None:
+    pipeline = ResourceBootstrapPipeline()
+
+    result = pipeline.bootstrap(
+        source_ref="S1",
+        source_text="token を共有しないでください。",
+        concept_seed_path=None,
+    )
+
+    assert any(candidate.surface == "token" for candidate in result.concept_candidates)
+
+
 def test_resource_bootstrap_pipeline_accepts_concept_seed_path(tmp_path: Path) -> None:
     seed_path = tmp_path / "custom_concept_seed.json"
     seed_path.write_text(
@@ -206,9 +241,10 @@ def test_resource_bootstrap_pipeline_accepts_concept_seed_path(tmp_path: Path) -
         concept_seed_path=seed_path,
     )
 
-    assert [candidate.suggested_concept_id for candidate in result.concept_candidates] == [
-        "C_VAULT"
-    ]
+    assert any(
+        candidate.surface == "vault" and candidate.suggested_concept_id == "C_VAULT"
+        for candidate in result.concept_candidates
+    )
 
 
 def test_seed_swap_changes_candidate_vocabulary(tmp_path: Path) -> None:
@@ -232,22 +268,46 @@ def test_seed_swap_changes_candidate_vocabulary(tmp_path: Path) -> None:
     pipeline = ResourceBootstrapPipeline()
     default_result = pipeline.bootstrap(
         source_ref="S1",
-        source_text="token を共有しないでください。",
+        source_text="vault を保護してください。",
     )
     custom_result = pipeline.bootstrap(
         source_ref="S1",
-        source_text="token を共有しないでください。",
+        source_text="vault を保護してください。",
         concept_seed_path=seed_path,
     )
 
     assert any(
-        candidate.suggested_concept_id == "C_TOKEN"
+        candidate.surface == "vault" and candidate.suggested_concept_id.startswith("C_AUTO_")
         for candidate in default_result.concept_candidates
     )
-    assert all(
-        candidate.suggested_concept_id != "C_TOKEN"
+    assert any(
+        candidate.suggested_concept_id == "C_VAULT"
         for candidate in custom_result.concept_candidates
     )
+
+
+def test_cli_bootstrap_works_without_concept_seed(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    source_path = tmp_path / "api-security.md"
+    source_path.write_text("token を共有しないでください。", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "bootstrap",
+            str(source_path),
+        ],
+    )
+
+    main()
+
+    captured = capsys.readouterr()
+    assert "Bootstrap result:" in captured.out
+    assert "concept_candidates:" in captured.out
 
 
 def test_resource_bootstrap_pipeline_writes_draft_json_without_touching_approved_resources(

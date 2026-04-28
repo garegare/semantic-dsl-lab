@@ -61,8 +61,10 @@ class ResourceBootstrapPipeline:
         base_profile = self.profile_repository.load_base(
             base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json"
         )
-        concept_seed_entries = self.bootstrap_seed_repository.load_concept_seeds(
-            concept_seed_path
+        concept_seed_entries = (
+            self.bootstrap_seed_repository.load_concept_seeds(concept_seed_path)
+            if concept_seed_path is not None
+            else []
         )
         concept_candidate_extractor = ConceptCandidateExtractor(
             concept_seed_entries=concept_seed_entries
