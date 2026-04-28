@@ -135,6 +135,13 @@ class ResultCandidateExtractor:
                     source_block_ids=list(record.source_block_ids),
                     evidence=list(record.evidence),
                     confidence=min(0.3 + 0.1 * len(record.source_fragment_ids), 0.7),
+                    review_priority=min(
+                        100,
+                        24
+                        + len(record.source_fragment_ids) * 12
+                        + len(record.aliases) * 4
+                        + len(record.evidence) * 3,
+                    ),
                 )
             )
         return candidates

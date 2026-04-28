@@ -201,6 +201,13 @@ class ProfileCandidateExtractor:
                         + 0.02 * record.heading_signal_count,
                         0.8,
                     ),
+                    review_priority=min(
+                        100,
+                        24
+                        + len(record.evidence) * 8
+                        + record.concept_signal_count * 5
+                        + record.heading_signal_count * 4,
+                    ),
                 )
             )
         return candidates

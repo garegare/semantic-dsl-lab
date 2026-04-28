@@ -188,6 +188,13 @@ class TemplateCandidateExtractor:
                         + 0.02 * record.heading_signal_count,
                         0.75,
                     ),
+                    review_priority=min(
+                        100,
+                        26
+                        + len(record.source_fragment_ids) * 10
+                        + record.concept_signal_count * 5
+                        + record.heading_signal_count * 4,
+                    ),
                 )
             )
         return candidates

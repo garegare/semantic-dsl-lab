@@ -14,6 +14,7 @@ from semantic_dsl_lab.models.parse import ParseResult
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
 from semantic_dsl_lab.repositories.bootstrap_seed_repository import BootstrapSeedRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
+from semantic_dsl_lab.services.bootstrap_review_service import BootstrapReviewService
 from semantic_dsl_lab.services.concept_candidate_extractor import ConceptCandidateExtractor
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
@@ -400,6 +401,180 @@ def test_concept_candidate_extractor_scores_heading_and_reappearance() -> None:
     assert token_candidate.heading_paths == [["Token 管理"]]
     assert token_candidate.confidence >= 0.48
     assert "object" in token_candidate.roles
+
+
+@pytest.mark.parametrize(
+    ("text", "surface", "expected_roles"),
+    [
+        ("リポジトリにプッシュしないでください。", "リポジトリ", {"target", "context"}),
+        ("管理者アカウントは対象外とする。", "管理者アカウント", {"target", "topic"}),
+        ("環境変数から読み込む。", "環境変数", {"source", "context"}),
+        ("ログへ記録する。", "ログ", {"destination", "target", "context"}),
+        ("管理者として実行する。", "管理者", {"role_context", "context"}),
+    ],
+)
+def test_concept_candidate_extractor_adds_extended_roles(
+    text: str,
+    surface: str,
+    expected_roles: set[str],
+) -> None:
+    _, analysis_fragments = _build_analysis_fragments(text)
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert expected_roles <= set(candidate_by_surface[surface].roles)
+
+
+def test_concept_candidate_extractor_adds_result_role_for_target_out() -> None:
+    _, analysis_fragments = _build_analysis_fragments("管理者アカウントは対象外とする。")
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert {"result", "context"} <= set(candidate_by_surface["対象外"].roles)
+
+
+def test_concept_candidate_extractor_prioritizes_role_candidates_over_reference_noise() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "# Token 管理\n\n"
+        "token を更新してください。\n"
+        "詳細を参照してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert (
+        candidate_by_surface["token"].review_priority
+        > candidate_by_surface["Token 管理"].review_priority
+    )
+
+
+def test_concept_candidate_extractor_keeps_heading_context_evidence_and_low_heading_only_confidence(
+) -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "# API 資格情報の保護\n\n"
+        "認証資格情報を共有しないでください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert "API 資格情報" in candidate_by_surface
+    assert any(
+        "heading_context" in evidence for evidence in candidate_by_surface["API 資格情報"].evidence
+    )
+    assert (
+        candidate_by_surface["API 資格情報"].confidence
+        < candidate_by_surface["認証資格情報"].confidence
+    )
+    assert candidate_by_surface["認証資格情報"].review_priority > 0
+
+
+def test_concept_candidate_extractor_boosts_heading_reappeared_candidates() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "# Token 管理\n\n"
+        "token を共有しないでください。\n"
+        "token を保護してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert (
+        candidate_by_surface["token"].review_priority
+        > candidate_by_surface["Token 管理"].review_priority
+    )
+
+
+def test_concept_candidate_extractor_marks_unnatural_object_action_warning_without_removal(
+) -> None:
+    _, analysis_fragments = _build_analysis_fragments("secret を取り消してください。")
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert "secret" in candidate_by_surface
+    assert "取り消す" in candidate_by_surface
+    assert any(
+        warning.warning_label == "unnatural_object_action_combo"
+        for warning in candidate_by_surface["secret"].warnings
+    )
+
+
+def test_concept_candidate_extractor_marks_generic_object_warning() -> None:
+    _, analysis_fragments = _build_analysis_fragments("使用を禁止してください。")
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert any(
+        warning.warning_label == "generic_surface_role"
+        for warning in candidate_by_surface["使用"].warnings
+    )
+
+
+def test_bootstrap_review_service_sorts_by_review_priority_and_includes_warnings() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "# Token 管理\n\n"
+        "token を共有しないでください。\n"
+        "secret を取り消してください。"
+    )
+
+    concept_candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+    review_items = BootstrapReviewService().build_review_items(
+        concept_candidates=concept_candidates,
+        result_candidates=[],
+        template_candidates=[],
+        profile_rule_candidates=[],
+    )
+
+    assert review_items == sorted(
+        review_items,
+        key=lambda item: (item.review_priority, len(item.warnings), len(item.evidence)),
+        reverse=True,
+    )
+    assert any(item.warnings for item in review_items)
 
 
 def test_template_candidate_extractor_builds_must_not_candidate() -> None:

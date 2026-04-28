@@ -2,8 +2,14 @@ import re
 from collections import OrderedDict
 from dataclasses import dataclass
 from hashlib import sha1
+from typing import Literal
 
-from semantic_dsl_lab.models.bootstrap import ConceptCandidate, ConceptRole, ConceptSeedEntry
+from semantic_dsl_lab.models.bootstrap import (
+    CandidateWarning,
+    ConceptCandidate,
+    ConceptRole,
+    ConceptSeedEntry,
+)
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.parse import ParsedToken, ParseResult
@@ -25,6 +31,8 @@ class ConceptCandidateRecord:
     heading_paths: list[list[str]]
     feature_tags: list[str]
     first_fragment_index: int | None
+    heading_hit_count: int = 0
+    body_hit_count: int = 0
     confidence_signal: float = 0.0
 
 
@@ -343,12 +351,24 @@ class ConceptCandidateExtractor:
             return ("object",)
         if role == "tool":
             return ("tool", "context")
+        if role == "source":
+            return ("source", "context")
+        if role == "destination":
+            return ("destination", "target", "context")
+        if role == "role_context":
+            return ("role_context", "context")
         if role == "context":
+            if any(item.startswith("pattern:XにYする") for item in evidence):
+                return ("target", "context")
             return ("context",)
         if role == "subject":
             if any("conditional_subject" == item for item in evidence):
                 return ("event_source", "actor")
+            if any("pattern:Xは対象外" == item for item in evidence):
+                return ("target", "topic")
             return ("actor",)
+        if role == "result":
+            return ("result", "context")
         return ()
 
     @staticmethod
@@ -360,6 +380,190 @@ class ConceptCandidateExtractor:
         if role == "result":
             return "result"
         return "entity"
+
+    @classmethod
+    def _heading_matches(cls, fragment: AnalysisFragment) -> list[HeuristicConceptMatch]:
+        matches: list[HeuristicConceptMatch] = []
+        for heading_surface in ConceptCandidateFeatures.heading_surface_candidates(
+            fragment.heading_path
+        ):
+            normalized_surface = cls._sanitize_surface(heading_surface)
+            if not normalized_surface or cls._is_stopword(normalized_surface):
+                continue
+            evidence_tags = ["source:heading", "feature:heading_context"]
+            if cls._normalize_surface(normalized_surface) not in cls._normalize_surface(
+                fragment.text
+            ):
+                evidence_tags.append("feature:heading_only")
+            matches.append(
+                HeuristicConceptMatch(
+                    surface=normalized_surface,
+                    concept_type="entity",
+                    evidence_surface=normalized_surface,
+                    confidence=0.22,
+                    evidence_tags=tuple(evidence_tags),
+                )
+            )
+        return matches
+
+    @classmethod
+    def _candidate_key_for_surface(cls, surface: str) -> str:
+        return cls._normalize_surface(cls._sanitize_surface(surface))
+
+    @classmethod
+    def _build_candidate_warnings(
+        cls,
+        candidates: list[ConceptCandidate],
+        analysis_fragments: list[AnalysisFragment],
+        parsed_fragments: dict[str, ParseResult] | None,
+    ) -> dict[str, list[CandidateWarning]]:
+        warnings_by_candidate_id: dict[str, list[CandidateWarning]] = {}
+        candidate_by_surface = {
+            cls._candidate_key_for_surface(candidate.surface): candidate for candidate in candidates
+        }
+        fragment_by_id = {fragment.fragment_id: fragment for fragment in analysis_fragments}
+        warning_index = 1
+
+        def register(
+            candidate: ConceptCandidate | None,
+            fragment_id: str,
+            warning_label: str,
+            message: str,
+            evidence: list[str],
+            *,
+            severity: Literal["info", "warning", "needs_review"] = "warning",
+        ) -> None:
+            nonlocal warning_index
+            if candidate is None:
+                return
+            warning = CandidateWarning(
+                warning_id=f"CW-{warning_index:03d}",
+                candidate_id=candidate.candidate_id,
+                fragment_id=fragment_id,
+                warning_label=warning_label,
+                message=message,
+                evidence=evidence,
+                severity=severity,
+            )
+            warning_index += 1
+            warnings_by_candidate_id.setdefault(candidate.candidate_id, []).append(warning)
+
+        suspicious_combo_rules = (
+            (
+                {"secret", "credential", "認証資格情報", "資格情報", "シークレット"},
+                {"取り消す"},
+                "unnatural_object_action_combo",
+                "secret 系の object に 取り消す を直接結び付けているため review が必要です。",
+            ),
+            (
+                {"system", "システム"},
+                {"共有する"},
+                "unnatural_object_action_combo",
+                "system 系の object に 共有する を結び付けており不自然な可能性があります。",
+            ),
+        )
+
+        for candidate in candidates:
+            normalized_surface = cls._candidate_key_for_surface(candidate.surface)
+            if candidate.surface in {"使用", "利用", "詳細"} and (
+                set(candidate.roles) & {"object", "context", "result"}
+                or candidate.suggested_type in {"entity", "action"}
+            ):
+                fragment_id = (
+                    candidate.source_fragment_ids[0] if candidate.source_fragment_ids else ""
+                )
+                register(
+                    candidate,
+                    fragment_id,
+                    "generic_surface_role",
+                    f"{candidate.surface} は generic な語で、role 解釈の見直しが必要です。",
+                    [*candidate.evidence, "warning:generic_surface_role"],
+                    severity="needs_review",
+                )
+            if "feature:url_derived" in {
+                part
+                for evidence in candidate.evidence
+                for part in evidence.split(":")
+                if part.startswith("feature:")
+            } and set(candidate.roles) & {
+                "object",
+                "tool",
+                "target",
+                "source",
+                "destination",
+            }:
+                fragment_id = (
+                    candidate.source_fragment_ids[0] if candidate.source_fragment_ids else ""
+                )
+                register(
+                    candidate,
+                    fragment_id,
+                    "url_role_candidate",
+                    "URL 由来の候補だけで role が成立しているため review が必要です。",
+                    [*candidate.evidence, "warning:url_role_candidate"],
+                    severity="needs_review",
+                )
+            candidate_by_surface[normalized_surface] = candidate
+
+        if not parsed_fragments:
+            return warnings_by_candidate_id
+
+        for fragment_id, parse_result in parsed_fragments.items():
+            fragment = fragment_by_id.get(fragment_id)
+            if fragment is None:
+                continue
+            action_roles = [
+                role for role in parse_result.shallow_roles if role.role in {"action", "event"}
+            ]
+            object_roles = [
+                role
+                for role in parse_result.shallow_roles
+                if role.role in {"object", "context", "source", "destination", "role_context"}
+            ]
+            for object_role in object_roles:
+                object_candidate = candidate_by_surface.get(
+                    cls._candidate_key_for_surface(object_role.lemma or object_role.surface)
+                )
+                for action_role in action_roles:
+                    normalized_object = cls._candidate_key_for_surface(
+                        object_role.lemma or object_role.surface
+                    )
+                    normalized_action = cls._candidate_key_for_surface(action_role.lemma)
+                    for object_surfaces, action_surfaces, label, message in suspicious_combo_rules:
+                        normalized_object_surfaces = {
+                            cls._candidate_key_for_surface(item) for item in object_surfaces
+                        }
+                        normalized_action_surfaces = {
+                            cls._candidate_key_for_surface(item) for item in action_surfaces
+                        }
+                        if (
+                            normalized_object in normalized_object_surfaces
+                            and normalized_action in normalized_action_surfaces
+                        ):
+                            action_candidate = candidate_by_surface.get(normalized_action)
+                            evidence = [
+                                f"{fragment_id}:{fragment.text}",
+                                f"pattern:{object_role.surface}->{action_role.lemma}",
+                                f"shallow_role:{object_role.role}",
+                            ]
+                            register(
+                                object_candidate,
+                                fragment_id,
+                                label,
+                                message,
+                                evidence,
+                                severity="needs_review",
+                            )
+                            register(
+                                action_candidate,
+                                fragment_id,
+                                label,
+                                message,
+                                evidence,
+                                severity="needs_review",
+                            )
+
+        return warnings_by_candidate_id
 
     @staticmethod
     def _token_index_by_id(parse_result: ParseResult) -> dict[str, int]:
@@ -547,6 +751,8 @@ class ConceptCandidateExtractor:
                         heading_paths=[],
                         feature_tags=[],
                         first_fragment_index=fragment_index,
+                        heading_hit_count=0,
+                        body_hit_count=0,
                         confidence_signal=0.0,
                     ),
                 )
@@ -603,6 +809,8 @@ class ConceptCandidateExtractor:
                         heading_paths=[],
                         feature_tags=[],
                         first_fragment_index=fragment_index,
+                        heading_hit_count=0,
+                        body_hit_count=0,
                         confidence_signal=0.0,
                     )
                     aggregated[aggregate_key] = record
@@ -648,6 +856,10 @@ class ConceptCandidateExtractor:
                         record.feature_tags.append(feature_tag)
                 if "tool" in record.roles and "object" in record.roles:
                     record.roles = [role for role in record.roles if role != "object"]
+                if "source:heading" in heuristic_match.evidence_tags:
+                    record.heading_hit_count += 1
+                else:
+                    record.body_hit_count += 1
                 record.confidence_signal = max(
                     record.confidence_signal,
                     heuristic_match.confidence,
@@ -659,10 +871,80 @@ class ConceptCandidateExtractor:
                 ):
                     if heading_path not in record.heading_paths:
                         record.heading_paths.append(heading_path)
+            for heading_match in self._heading_matches(fragment):
+                canonical_surface = self.normalization_service.normalize_surface(
+                    heading_match.surface,
+                    "concept",
+                )
+                normalization_cluster_id = self.normalization_service.cluster_id_for_surface(
+                    heading_match.surface,
+                    "concept",
+                )
+                normalized_surface = self._normalize_surface(canonical_surface)
+                aggregate_key = normalization_cluster_id or normalized_surface
+                if normalized_surface in known_surfaces:
+                    continue
+                record = aggregated.setdefault(
+                    aggregate_key,
+                    ConceptCandidateRecord(
+                        surface=canonical_surface,
+                        normalization_cluster_id=normalization_cluster_id,
+                        suggested_concept_id=self._build_auto_concept_id(canonical_surface),
+                        suggested_type=heading_match.concept_type,
+                        aliases=[],
+                        source_fragment_ids=[],
+                        source_block_ids=[],
+                        evidence=[],
+                        roles=[],
+                        heading_paths=[],
+                        feature_tags=[],
+                        first_fragment_index=fragment_index,
+                        heading_hit_count=0,
+                        body_hit_count=0,
+                        confidence_signal=0.0,
+                    ),
+                )
+                if fragment.fragment_id not in record.source_fragment_ids:
+                    record.source_fragment_ids.append(fragment.fragment_id)
+                for block_id in fragment.source_block_ids:
+                    if block_id not in record.source_block_ids:
+                        record.source_block_ids.append(block_id)
+                if fragment.heading_path and fragment.heading_path not in record.heading_paths:
+                    record.heading_paths.append(list(fragment.heading_path))
+                heading_evidence = (
+                    f"{fragment.fragment_id}:heading_context:{' > '.join(fragment.heading_path)}"
+                )
+                if heading_evidence not in record.evidence:
+                    record.evidence.append(heading_evidence)
+                match_evidence = f"{fragment.fragment_id}:heading:{heading_match.evidence_surface}"
+                if match_evidence not in record.evidence:
+                    record.evidence.append(match_evidence)
+                for feature_tag in heading_match.evidence_tags:
+                    if feature_tag not in record.feature_tags:
+                        record.feature_tags.append(feature_tag)
+                record.heading_hit_count += 1
+                record.confidence_signal = max(record.confidence_signal, heading_match.confidence)
 
         candidates: list[ConceptCandidate] = []
         for index, record in enumerate(aggregated.values(), start=1):
             occurrence_count = len(record.source_fragment_ids)
+            confidence = min(
+                ConceptCandidateFeatures.score_record(
+                    suggested_type=record.suggested_type,
+                    surface=record.surface,
+                    aliases=record.aliases,
+                    evidence_count=len(record.evidence),
+                    occurrence_count=occurrence_count,
+                    heading_path_count=len(record.heading_paths),
+                    heading_hit_count=record.heading_hit_count,
+                    body_hit_count=record.body_hit_count,
+                    roles=record.roles,
+                    feature_tags=record.feature_tags,
+                    first_fragment_index=record.first_fragment_index,
+                )
+                + min(record.confidence_signal * 0.12, 0.1),
+                0.95,
+            )
             candidates.append(
                 ConceptCandidate(
                     candidate_id=f"CC-{index:03d}",
@@ -677,21 +959,40 @@ class ConceptCandidateExtractor:
                     roles=list(record.roles),
                     heading_paths=[list(path) for path in record.heading_paths],
                     occurrence_count=occurrence_count,
-                    confidence=min(
-                        ConceptCandidateFeatures.score_record(
-                            suggested_type=record.suggested_type,
-                            surface=record.surface,
-                            aliases=record.aliases,
-                            evidence_count=len(record.evidence),
-                            occurrence_count=occurrence_count,
-                            heading_path_count=len(record.heading_paths),
-                            roles=record.roles,
-                            feature_tags=record.feature_tags,
-                            first_fragment_index=record.first_fragment_index,
-                        )
-                        + min(record.confidence_signal * 0.12, 0.1),
-                        0.95,
-                    ),
+                    confidence=confidence,
                 )
+            )
+        warnings_by_candidate_id = self._build_candidate_warnings(
+            candidates,
+            analysis_fragments,
+            parsed_fragments,
+        )
+        for candidate in candidates:
+            candidate.warnings = list(warnings_by_candidate_id.get(candidate.candidate_id, []))
+            feature_tags = [
+                part
+                for evidence in candidate.evidence
+                for part in evidence.split(":")
+                if (
+                    part.startswith("feature:")
+                    or part.startswith("source:")
+                    or part.startswith("chunk_type:")
+                )
+            ]
+            candidate.review_priority = ConceptCandidateFeatures.review_priority(
+                surface=candidate.surface,
+                confidence=candidate.confidence,
+                occurrence_count=candidate.occurrence_count,
+                heading_hit_count=sum(
+                    1 for evidence in candidate.evidence if ":heading:" in evidence
+                ),
+                body_hit_count=sum(
+                    1
+                    for evidence in candidate.evidence
+                    if ":heading:" not in evidence and ":heading_context:" not in evidence
+                ),
+                roles=candidate.roles,
+                feature_tags=feature_tags,
+                warning_count=len(candidate.warnings),
             )
         return candidates

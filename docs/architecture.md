@@ -44,7 +44,8 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
   `ResourceBootstrapPipeline` は実装済みだが、語彙候補は seed 依存が残る
 → ★ 人間確認
   候補を人間が承認・修正・却下する
-  `BootstrapReviewItem` はあるが、承認 / 修正 / 却下の反映フローは未完成
+  `BootstrapReviewItem` はあり、`review_priority` と warning を見ながら確認できる
+  承認 / 修正 / 却下の完全な反映フローはまだ継続実装中
 → ☆ 試験用リソース化
   候補を temporary resource に変換する
   `BootstrapDraftCompiler` は実装済みで、approved resource は変更しない
@@ -54,9 +55,10 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 → ☆ 評価
   before / after を比較する
   `DraftEvaluationService` で Rule 件数や fallback 件数などを比較できる
-→ △ 正本リソースへ反映
+→ ★ 正本リソースへ反映
   効果があり内容も妥当な候補だけを approved resource に反映する
-  自動反映しない方針はあるが、承認済み候補を正本へ反映する導線は未実装
+  `ApprovedResourceApplyService` と `apply-approved` CLI で、`status=approved` の候補だけを dry-run / 明示 write で反映できる
+  candidate の自動 approved 化や自動採用はしない
 ```
 
 ## 部分実行の位置付け
@@ -118,12 +120,14 @@ source_text
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
 - `FragmentService`: `base_profile` と `document_profile` から `RawFragment` / `AnalysisFragment` を作る
 - `ConceptCandidateExtractor`: 辞書未収載の概念候補を集約する
-  現状は `resources/bootstrap/seeds/*.json` の seed 注入に依存する部分があり、将来的には元文書のみでも候補抽出できるようにする
+  見出し語、複合名詞 chunk、shallow role、warning を evidence ごとに集約し、`review_priority` を付ける
+  `Xに Yする` / `Xは対象外` / `Xから Yする` / `Xへ Yする` / `Xとして Yする` のような助詞パターンも shallow role として拾う
 - `ResultCandidateExtractor`: result 辞書未収載の outcome 候補を集約する
 - `NormalizationRepository` / `NormalizationService`: `resources/normalization/*.json` の cluster resource を読み込み、concept / result / template / profile / extract で共通の canonical / alias / action-result bridge を引く
 - `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
+- `ApprovedResourceApplyService`: `status=approved` の candidate だけを正本 resource へ反映する。既存 ID は上書きせず、dry-run を既定にする
 - `ResourceDraftWriter`: draft candidate を `resources/bootstrap/...` 配下へ JSON 出力する
 - `BootstrapDraftCompiler`: bootstrap candidate JSON と approved resource を merge し、approved resource を変更せず temporary resource を生成する
 - `BootstrapSeedRepository`: bootstrap 用 seed JSON を読み込む
@@ -156,6 +160,7 @@ source_text
   concept 候補は現状 `concept_seed_path` で渡した seed JSON の補助を受けるが、seed は必須入力ではなく任意補助として扱う
 - `BootstrapDraftCompiler`: `concept_candidates.json` / `result_candidates.json` / `template_candidates.json` / `profile_rule_candidates.json` を temporary resource へ compile する
 - `DraftEvaluationService`: `compile-draft` 後の temporary resource を使って extract の before / after を比較する。`Draft Evaluation` 部分実行を担当する
+- `ApprovedResourceApplyService`: human review 後の approved candidate を approved resource に機械反映する。`candidate` status は対象外で、warning は削除理由ではなく review 補助として残す
 
 ## 補足
 
@@ -165,10 +170,12 @@ source_text
 - bootstrap candidate は人間承認前提で扱い、approved concept / template / profile を直接更新しない。
 - bootstrap 語彙候補向けに AI 整理を入れる場合も、文書全体ではなく候補語・短い周辺文・見出し程度の局所 payload だけを扱う。
 - heuristic ParseService は lightweight backend のまま、述語正規化・複合名詞 chunk・助詞パターン shallow role で bootstrap 前段の候補品質を上げる。Sudachi は必須化しない。
+- candidate の `role` / `review_priority` / warning は evidence を保持したまま downstream に渡す。warning は自動除外ではなく `BootstrapReviewItem` と LLM 補助の優先付け材料として使う。
 - bootstrap 品質改善では、base heuristic は「汎用な検出機構と feature 抽出」を担当し、domain 固有の語彙意味づけや alias 収束は normalization / profile / resource で吸収する。必要に応じて technical document 向けの最低限の検出パターンは入れてよいが、正規化 canonical や policy 的な意味は base heuristic に埋め込まない。
 - `ParseResult` の shape は backend で変えない。`tokens` は backend 依存でも、`chunks` / `shallow_roles` は常に同じ DTO として返す。
 - `include-candidates` は検証用途に限る。candidate status を temporary resource に混ぜても approved resource へ反映した扱いにしない。
 - generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
+- approved resource への実書き込みは dry-run 既定の `apply-approved` からだけ行い、`--write` を付けたときだけファイルを更新する。
 - bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
 - `resources/normalization/*.json` は surface 置換ではなく cross-layer 名寄せ cluster として扱い、action / result の bridge はここで管理する。
 - `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。

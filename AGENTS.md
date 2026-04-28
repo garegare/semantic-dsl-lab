@@ -56,6 +56,8 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - profile rule は人間承認なしで自動適用しない
 - bootstrap candidate は候補であり、正本 concept / result / template / profile ではない
 - bootstrap draft compile は temporary resource を作るだけで、approved resource を更新しない
+- `status=candidate` の draft を approved resource に反映しない
+- approved resource への書き込みは dry-run を基本にし、明示 write のときだけ実行する
 - bootstrap / extract を別系統として固定せず、`FullPipeline` の部分実行として整合させる
 - 入力の基本は元文書のみとし、seed を必須入力にしない
 - bootstrap の語彙候補をコードに直書きし続けない
@@ -74,6 +76,7 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - profile rule を自動適用する処理を入れない
 - `profile_improvement_candidates` を正本 profile として扱わない
 - bootstrap draft を approved resource へ自動反映しない
+- warning を削除理由として自動適用しない
 - `include-candidates` は検証専用であり、candidate の自動承認や正本反映を意味しない
 - domain 固有 seed は `resources/bootstrap/seeds/` に追加する
 - 依存を `pyproject.toml` に追加したら lock / audit / policy 更新を省略しない
@@ -106,6 +109,7 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - bootstrap candidate は人間承認前提の draft として扱う
 - generated temporary resource は approved resource と区別し、検証後に明示的な人間判断なしで正本扱いしない
+- candidate の role / score / warning は evidence を残したまま downstream に渡す
 - AST / Rule / Link は source を追跡可能にする
 - AST 内 provenance と外部 `Link` は役割を分ける
 - Rule 間 link は人間確認前に `confirmed` にしない

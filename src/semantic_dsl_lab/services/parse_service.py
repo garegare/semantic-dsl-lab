@@ -21,6 +21,7 @@ class ParseService:
     """形態素解析器の置き換え点になる解析 service。"""
 
     PARTICLES = (
+        "として",
         "から",
         "まで",
         "より",
@@ -106,6 +107,9 @@ class ParseService:
         "させる",
     )
     EXACT_PREDICATE_REWRITES = (
+        ("読み込んで", "読み込む"),
+        ("読み込んだ", "読み込む"),
+        ("読み込む", "読み込む"),
         ("使用して", "使用する"),
         ("使用した", "使用する"),
         ("使用する", "使用する"),
@@ -835,16 +839,40 @@ class ParseService:
                     confidence=0.68 + span.chunk.score * 0.2,
                     evidence=["pattern:XでYする", f"predicate:{next_predicate.chunk.lemma}"],
                 )
-            elif particle in {"に", "へ"} and next_predicate is not None:
+            elif particle == "に" and next_predicate is not None:
                 register(
                     "context",
                     span.chunk,
                     confidence=0.62 + span.chunk.score * 0.2,
                     evidence=["pattern:XにYする", f"predicate:{next_predicate.chunk.lemma}"],
                 )
+            elif particle == "へ" and next_predicate is not None:
+                register(
+                    "destination",
+                    span.chunk,
+                    confidence=0.58 + span.chunk.score * 0.2,
+                    evidence=["pattern:XへYする", f"predicate:{next_predicate.chunk.lemma}"],
+                )
+            elif particle == "から" and next_predicate is not None:
+                register(
+                    "source",
+                    span.chunk,
+                    confidence=0.6 + span.chunk.score * 0.2,
+                    evidence=["pattern:XからYする", f"predicate:{next_predicate.chunk.lemma}"],
+                )
+            elif particle == "として" and next_predicate is not None:
+                register(
+                    "role_context",
+                    span.chunk,
+                    confidence=0.5 + span.chunk.score * 0.18,
+                    evidence=["pattern:XとしてYする", f"predicate:{next_predicate.chunk.lemma}"],
+                )
             elif particle in {"が", "は"}:
                 confidence = 0.58 + span.chunk.score * 0.2
                 evidence = [f"particle:{particle}"]
+                result_chunk = self._first_chunk_after_particle(chunks, particle_index)
+                if result_chunk is not None and result_chunk.chunk.surface in self.RESULT_CUES:
+                    evidence.append("pattern:Xは対象外")
                 if next_predicate is not None and "conditional" in next_predicate.chunk.features:
                     evidence.append("conditional_subject")
                 register("subject", span.chunk, confidence=confidence, evidence=evidence)
@@ -855,7 +883,6 @@ class ParseService:
                         confidence=0.72 + next_predicate.chunk.score * 0.2,
                         evidence=["pattern:XがYした場合", f"subject:{span.chunk.surface}"],
                     )
-                result_chunk = self._first_chunk_after_particle(chunks, particle_index)
                 if result_chunk is not None and result_chunk.chunk.surface in self.RESULT_CUES:
                     register(
                         "result",

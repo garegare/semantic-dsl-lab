@@ -19,7 +19,7 @@
 → ☆ 試験用リソース化
 → ☆ Rule抽出
 → ☆ 評価
-→ △ 正本リソースへ反映
+→ ★ 正本リソースへ反映
 ```
 
 このリポジトリでは、bootstrap / extract / draft evaluation を別系統ではなく `FullPipeline` の部分実行として扱う。
@@ -80,9 +80,10 @@ MVP としては次まで入った状態を完了に近い基盤とみなす。
 - 人間確認後にだけ正本へ反映する
 - domain 追加時は Python コードへ固定語彙を足すのではなく、必要に応じて `resources/bootstrap/seeds/` に seed JSON を追加する
 
-現状評価は ★。`ResourceBootstrapPipeline` と `BootstrapDraftCompiler` はあるが、語彙候補の seed 依存、人間確認結果の反映、approved resource 反映導線が未完成。
+現状評価は ★。`ResourceBootstrapPipeline` と `BootstrapDraftCompiler` に加え、`review_priority`、heading evidence、warning、`apply-approved` による approved candidate の反映導線が入った。
 heuristic ParseService の述語正規化・複合名詞 chunk・助詞パターン shallow role により、Sudachi なしでも「語彙・表現の洗い出し」を ☆ 寄りへ進める。
-次の seed なし bootstrap 改善では、stopword / 文機能語 feature、chunk boundary 制御、一般述語の正規化、code / file token handling、score 補正を base heuristic に追加し、技術文書固有の意味づけは normalization / profile 側へ寄せる。
+seed なし bootstrap では、`Xに Yする` / `Xは対象外` / `Xから Yする` / `Xへ Yする` / `Xとして Yする` の shallow role、heading 活用、不自然な組み合わせ warning を追加済み。
+一方で、人間確認結果の編集反映や候補統合の運用は継続する。
 
 ## profile_improvement_candidates
 
@@ -103,7 +104,8 @@ profile rule は自動適用しない。
 
 候補提案と正本 profile の境界を保ったまま、検証済みのものだけを次段へ進める。
 
-現状評価は ★。方針は固定されているが、承認後の導線が十分ではない。
+現状評価は ★。方針は固定されており、承認後は `status=approved` の candidate だけを dry-run 既定で機械反映できる。
+自動承認はしない。
 
 ## 次に埋めるべき箇所
 
@@ -112,6 +114,6 @@ profile rule は自動適用しない。
 1. `★ 語彙・表現の洗い出し` を「元文書のみ」で動くようにする
 2. `△ AIによる候補整理` として bootstrap 語彙候補向けの LLM 候補整理 payload / service を追加する
 3. `★ 人間確認` の後段として `BootstrapReviewItem` の承認 / 修正 / 却下結果を draft candidate に反映する
-4. `△ 正本リソースへ反映` として承認済み候補を approved resource へ反映する導線を作る
+4. approved apply の conflict 解消や編集フローを整え、review から正本反映までを滑らかにする
 
 これらを埋めると、`FullPipeline` は「元文書のみを基本入力にしつつ、候補生成から評価までを閉じた形で回せる」状態に近づく。

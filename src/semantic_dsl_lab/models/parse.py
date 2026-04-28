@@ -47,7 +47,18 @@ class ShallowRole(BaseModel):
     """助詞パターンから得た浅い役割。"""
 
     role_id: str
-    role: Literal["subject", "object", "tool", "context", "action", "event", "result"]
+    role: Literal[
+        "subject",
+        "object",
+        "tool",
+        "context",
+        "source",
+        "destination",
+        "role_context",
+        "action",
+        "event",
+        "result",
+    ]
     surface: str
     lemma: str
     source_chunk_id: str | None = None

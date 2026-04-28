@@ -40,6 +40,8 @@ class BootstrapReviewService:
                         f" ({candidate.suggested_type})"
                     ),
                     evidence=candidate.evidence,
+                    review_priority=candidate.review_priority,
+                    warnings=list(candidate.warnings),
                 )
             )
         for result_candidate in result_candidates:
@@ -54,6 +56,8 @@ class BootstrapReviewService:
                         f"{result_candidate.suggested_result_id}"
                     ),
                     evidence=result_candidate.evidence,
+                    review_priority=result_candidate.review_priority,
+                    warnings=list(result_candidate.warnings),
                 )
             )
         for template_candidate in template_candidates:
@@ -69,6 +73,8 @@ class BootstrapReviewService:
                         f" ({template_candidate.suggested_output_op})"
                     ),
                     evidence=template_candidate.evidence,
+                    review_priority=template_candidate.review_priority,
+                    warnings=list(template_candidate.warnings),
                 )
             )
         for profile_candidate in profile_rule_candidates:
@@ -83,8 +89,20 @@ class BootstrapReviewService:
                         f" ({profile_candidate.target_layer})"
                     ),
                     evidence=profile_candidate.evidence,
+                    review_priority=profile_candidate.review_priority,
+                    warnings=list(profile_candidate.warnings),
                 )
             )
+        items.sort(
+            key=lambda item: (
+                item.review_priority,
+                len(item.warnings),
+                len(item.evidence),
+            ),
+            reverse=True,
+        )
+        for index, item in enumerate(items, start=1):
+            item.review_id = f"BR-{index:03d}"
         return items
 
     def build_result(

@@ -3,16 +3,19 @@ import json
 from pathlib import Path
 
 from semantic_dsl_lab.config import RESOURCES_DIR
-from semantic_dsl_lab.models.bootstrap import DraftEvaluationResult
+from semantic_dsl_lab.models.bootstrap import ApplyResult, DraftEvaluationResult
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
+from semantic_dsl_lab.services.approved_resource_apply_service import (
+    ApprovedResourceApplyService,
+)
 from semantic_dsl_lab.services.bootstrap_draft_compiler import BootstrapDraftCompiler
 from semantic_dsl_lab.services.draft_evaluation_service import DraftEvaluationService
 
 
 def _load_source_text(value: str) -> tuple[str, str]:
     path = Path(value)
-    if path.exists():
+    if value and path.exists() and path.is_file():
         return str(path), path.read_text(encoding="utf-8")
     return "CLI", value
 
@@ -37,12 +40,44 @@ def _print_evaluation_result(result: DraftEvaluationResult) -> None:
             print(f"- {note}")
 
 
+def _print_apply_result(result: ApplyResult) -> None:
+    print("Apply approved result:")
+    print(f"- dry_run: {result.dry_run}")
+    print(f"- applied_concepts: {len(result.applied_concepts)}")
+    print(f"- applied_results: {len(result.applied_results)}")
+    print(f"- applied_templates: {len(result.applied_templates)}")
+    print(f"- applied_profile_rules: {len(result.applied_profile_rules)}")
+    print(f"- skipped: {len(result.skipped)}")
+    print(f"- conflicts: {len(result.conflicts)}")
+    print(f"- warnings: {len(result.warnings)}")
+    for label, values in (
+        ("applied concept ids", result.applied_concepts),
+        ("applied result ids", result.applied_results),
+        ("applied template ids", result.applied_templates),
+        ("applied profile rule ids", result.applied_profile_rules),
+        ("skipped details", result.skipped),
+        ("conflicts", result.conflicts),
+        ("warnings", result.warnings),
+    ):
+        if not values:
+            continue
+        print(f"- {label}:")
+        for value in values:
+            print(f"  - {value}")
+
+
 def main() -> None:
     """最小の手動確認用 CLI。"""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "command",
-        choices=["extract", "bootstrap", "compile-draft", "evaluate-draft"],
+        choices=[
+            "extract",
+            "bootstrap",
+            "compile-draft",
+            "evaluate-draft",
+            "apply-approved",
+        ],
     )
     parser.add_argument("text", nargs="?", default="")
     parser.add_argument(
@@ -73,6 +108,7 @@ def main() -> None:
     parser.add_argument("--output-dir")
     parser.add_argument("--tmp-resource-dir")
     parser.add_argument("--include-candidates", action="store_true")
+    parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     source_ref, source_text = _load_source_text(args.text)
 
@@ -146,7 +182,7 @@ def main() -> None:
             raise SystemExit(
                 "--bootstrap-dir and --tmp-resource-dir are required for evaluate-draft"
             )
-        result = DraftEvaluationService().evaluate(
+        evaluation_result = DraftEvaluationService().evaluate(
             source_ref=source_ref,
             source_text=source_text,
             bootstrap_dir=Path(args.bootstrap_dir),
@@ -158,7 +194,21 @@ def main() -> None:
             templates_path=Path(args.templates),
             include_candidate_statuses=_include_statuses(args.include_candidates),
         )
-        _print_evaluation_result(result)
+        _print_evaluation_result(evaluation_result)
+        return
+
+    if args.command == "apply-approved":
+        if args.bootstrap_dir is None:
+            raise SystemExit("--bootstrap-dir is required for apply-approved")
+        apply_result = ApprovedResourceApplyService().apply(
+            bootstrap_dir=Path(args.bootstrap_dir),
+            concepts_path=Path(args.concepts),
+            results_path=Path(args.results),
+            templates_path=Path(args.templates),
+            document_profile_path=Path(args.document_profile),
+            write=args.write,
+        )
+        _print_apply_result(apply_result)
 
 
 if __name__ == "__main__":

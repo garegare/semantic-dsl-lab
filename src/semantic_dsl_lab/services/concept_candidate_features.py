@@ -9,6 +9,21 @@ class ConceptCandidateFeatures:
     """concept candidate 向けの role / heading / score 補助。"""
 
     TOOL_PREDICATES = {"使う", "使用する", "利用する", "用いる"}
+    SUSPICIOUS_GENERIC_SURFACES = {"使用", "利用", "詳細"}
+    HEADING_ACTION_NOUNS = {
+        "保護",
+        "管理",
+        "共有",
+        "保存",
+        "記録",
+        "設定",
+        "更新",
+        "監査",
+        "認証",
+        "暗号化",
+        "作成",
+        "検査",
+    }
 
     @staticmethod
     def normalize_surface(text: str) -> str:
@@ -43,7 +58,15 @@ class ConceptCandidateFeatures:
             if next_predicate in cls.TOOL_PREDICATES:
                 return ("tool", "context")
             return ("object",)
-        if particle_after in {"に", "へ", "と"}:
+        if particle_after == "に":
+            return ("target", "context")
+        if particle_after == "へ":
+            return ("destination", "target", "context")
+        if particle_after == "から":
+            return ("source", "context")
+        if particle_after == "として":
+            return ("role_context", "context")
+        if particle_after == "と":
             return ("target",)
         if particle_after == "で" and cls.has_following_predicate(next_tokens):
             return ("tool", "context")
@@ -63,6 +86,32 @@ class ConceptCandidateFeatures:
         ):
             return ("event_source",)
         return ()
+
+    @classmethod
+    def heading_surface_candidates(cls, heading_path: list[str]) -> list[str]:
+        candidates: list[str] = []
+
+        def register(surface: str) -> None:
+            normalized = cls.normalize_surface(surface)
+            if not normalized:
+                return
+            if normalized not in {cls.normalize_surface(item) for item in candidates}:
+                candidates.append(surface.strip())
+
+        for heading in heading_path:
+            trimmed = heading.strip()
+            if not trimmed:
+                continue
+            register(trimmed)
+            if "の" in trimmed:
+                register(trimmed.split("の", 1)[0].strip())
+            action_match = re.match(
+                r"^(?P<prefix>.+?)\s+(?P<action>" + "|".join(cls.HEADING_ACTION_NOUNS) + r")$",
+                trimmed,
+            )
+            if action_match is not None:
+                register(action_match.group("prefix").strip())
+        return candidates
 
     @classmethod
     def heading_paths_for_match(
@@ -86,8 +135,9 @@ class ConceptCandidateFeatures:
                 return [list(fragment.heading_path)]
         return []
 
-    @staticmethod
+    @classmethod
     def score_record(
+        cls,
         *,
         suggested_type: str,
         surface: str,
@@ -95,6 +145,8 @@ class ConceptCandidateFeatures:
         evidence_count: int,
         occurrence_count: int,
         heading_path_count: int,
+        heading_hit_count: int,
+        body_hit_count: int,
         roles: list[ConceptRole],
         feature_tags: list[str],
         first_fragment_index: int | None,
@@ -103,6 +155,10 @@ class ConceptCandidateFeatures:
         score += min(0.08 * occurrence_count, 0.24)
         if heading_path_count:
             score += 0.08
+        if heading_hit_count and body_hit_count:
+            score += 0.08
+        elif heading_hit_count and not body_hit_count:
+            score -= 0.08
         if first_fragment_index == 0:
             score += 0.04
         if roles:
@@ -122,7 +178,7 @@ class ConceptCandidateFeatures:
             score += 0.08
         if suggested_type in {"action", "event"} and any(alias != surface for alias in aliases):
             score += 0.06
-        if surface in {"使用", "利用"} and suggested_type == "entity":
+        if surface in cls.SUSPICIOUS_GENERIC_SURFACES and suggested_type == "entity":
             score -= 0.12
         if evidence_count >= 2:
             score += 0.04
@@ -150,3 +206,61 @@ class ConceptCandidateFeatures:
         ):
             score -= 0.08
         return max(0.0, min(score, 0.88))
+
+    @classmethod
+    def review_priority(
+        cls,
+        *,
+        surface: str,
+        confidence: float,
+        occurrence_count: int,
+        heading_hit_count: int,
+        body_hit_count: int,
+        roles: list[ConceptRole],
+        feature_tags: list[str],
+        warning_count: int,
+    ) -> int:
+        priority = int(confidence * 45)
+        if roles:
+            priority += 14
+        if "source:shallow_role" in feature_tags:
+            priority += 10
+        if "feature:noun_chunk" in feature_tags:
+            priority += 8
+        if any(
+            tag in feature_tags
+            for tag in (
+                "chunk_type:code",
+                "feature:code_span",
+                "feature:file_token",
+                "feature:constant_token",
+            )
+        ):
+            priority += 8
+        if occurrence_count > 1:
+            priority += 8
+        if heading_hit_count and body_hit_count:
+            priority += 12
+        elif heading_hit_count:
+            priority += 2
+        if warning_count:
+            priority += min(12, warning_count * 6)
+        if confidence < 0.35:
+            priority -= 8
+        if surface in cls.SUSPICIOUS_GENERIC_SURFACES:
+            priority -= 10
+        if occurrence_count == 1 and len(surface) <= 3 and not re.search(r"[A-Za-z]", surface):
+            priority -= 8
+        if any(
+            tag in feature_tags
+            for tag in (
+                "feature:discourse_neighbor",
+                "feature:discourse_marker",
+                "feature:reference_pronoun",
+                "feature:reference_neighbor",
+                "feature:reference_marker",
+                "feature:url_derived",
+            )
+        ):
+            priority -= 16
+        return max(0, min(priority, 100))

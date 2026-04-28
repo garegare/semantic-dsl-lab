@@ -6,10 +6,14 @@ ConceptRole = Literal[
     "actor",
     "object",
     "target",
+    "source",
+    "destination",
+    "role_context",
     "event_source",
     "topic",
     "tool",
     "context",
+    "result",
 ]
 
 
@@ -29,6 +33,8 @@ class ConceptCandidate(BaseModel):
     heading_paths: list[list[str]] = Field(default_factory=list)
     occurrence_count: int = 0
     confidence: float = 0.0
+    review_priority: int = 0
+    warnings: list["CandidateWarning"] = Field(default_factory=list)
     status: Literal["candidate", "approved", "rejected"] = "candidate"
 
 
@@ -53,6 +59,8 @@ class ResultCandidate(BaseModel):
     source_block_ids: list[str] = Field(default_factory=list)
     evidence: list[str] = Field(default_factory=list)
     confidence: float = 0.0
+    review_priority: int = 0
+    warnings: list["CandidateWarning"] = Field(default_factory=list)
     status: Literal["candidate", "approved", "rejected"] = "candidate"
 
 
@@ -67,6 +75,8 @@ class TemplateCandidate(BaseModel):
     source_fragment_ids: list[str] = Field(default_factory=list)
     evidence: list[str] = Field(default_factory=list)
     confidence: float = 0.0
+    review_priority: int = 0
+    warnings: list["CandidateWarning"] = Field(default_factory=list)
     status: Literal["candidate", "approved", "rejected"] = "candidate"
 
 
@@ -80,7 +90,21 @@ class ProfileRuleCandidate(BaseModel):
     source_fragment_ids: list[str] = Field(default_factory=list)
     evidence: list[str] = Field(default_factory=list)
     confidence: float = 0.0
+    review_priority: int = 0
+    warnings: list["CandidateWarning"] = Field(default_factory=list)
     status: Literal["candidate", "approved", "rejected"] = "candidate"
+
+
+class CandidateWarning(BaseModel):
+    """候補の削除ではなく review 補助として扱う warning。"""
+
+    warning_id: str
+    candidate_id: str | None = None
+    fragment_id: str
+    warning_label: str
+    message: str
+    evidence: list[str] = Field(default_factory=list)
+    severity: Literal["info", "warning", "needs_review"] = "warning"
 
 
 class BootstrapReviewItem(BaseModel):
@@ -92,6 +116,8 @@ class BootstrapReviewItem(BaseModel):
     source_text: str
     suggestion: str
     evidence: list[str] = Field(default_factory=list)
+    review_priority: int = 0
+    warnings: list[CandidateWarning] = Field(default_factory=list)
     review_status: Literal["pending", "approved", "edited", "rejected"] = "pending"
     reviewer_note: str = ""
 
@@ -104,6 +130,19 @@ class ResourceBootstrapResult(BaseModel):
     template_candidates: list[TemplateCandidate] = Field(default_factory=list)
     profile_rule_candidates: list[ProfileRuleCandidate] = Field(default_factory=list)
     review_items: list[BootstrapReviewItem] = Field(default_factory=list)
+
+
+class ApplyResult(BaseModel):
+    """approved candidate の正本反映結果。"""
+
+    applied_concepts: list[str] = Field(default_factory=list)
+    applied_results: list[str] = Field(default_factory=list)
+    applied_templates: list[str] = Field(default_factory=list)
+    applied_profile_rules: list[str] = Field(default_factory=list)
+    skipped: list[str] = Field(default_factory=list)
+    conflicts: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    dry_run: bool = True
 
 
 class CompiledDraftResources(BaseModel):

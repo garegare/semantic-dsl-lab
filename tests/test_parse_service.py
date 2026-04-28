@@ -128,6 +128,46 @@ def test_parse_service_heuristic_detects_tool_object_and_action() -> None:
 
 
 @pytest.mark.parametrize(
+    ("text", "expected_role", "expected_surface", "expected_lemma"),
+    [
+        ("リポジトリにプッシュしないでください。", "context", "リポジトリ", "リポジトリ"),
+        ("環境変数から読み込む。", "source", "環境変数", "環境変数"),
+        ("ログへ記録する。", "destination", "ログ", "ログ"),
+        ("管理者として実行する。", "role_context", "管理者", "管理者"),
+    ],
+)
+def test_parse_service_heuristic_adds_extended_particle_roles(
+    text: str,
+    expected_role: str,
+    expected_surface: str,
+    expected_lemma: str,
+) -> None:
+    result = ParseService(backend="heuristic").parse(_fragment(text))
+
+    assert any(
+        role.role == expected_role
+        and role.surface == expected_surface
+        and role.lemma == expected_lemma
+        for role in result.shallow_roles
+    )
+
+
+def test_parse_service_heuristic_marks_target_out_result() -> None:
+    result = ParseService(backend="heuristic").parse(
+        _fragment("管理者アカウントは対象外とする。")
+    )
+
+    assert any(
+        role.role == "subject" and role.surface == "管理者アカウント"
+        for role in result.shallow_roles
+    )
+    assert any(
+        role.role == "result" and role.surface == "対象外"
+        for role in result.shallow_roles
+    )
+
+
+@pytest.mark.parametrize(
     ("text", "tool_surface", "tool_predicate"),
     [
         ("メールシステムを使って認証資格情報を共有しないでください。", "メールシステム", "使う"),
