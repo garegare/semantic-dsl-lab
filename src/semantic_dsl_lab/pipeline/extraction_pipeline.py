@@ -16,7 +16,7 @@ from semantic_dsl_lab.models.fragment import (
 )
 from semantic_dsl_lab.models.link import Link, LinkReviewItem
 from semantic_dsl_lab.models.profile import ProfileImprovementCandidate
-from semantic_dsl_lab.models.queue_handling import QueueHandlingPlan
+from semantic_dsl_lab.models.queue_handling import LlmAssistPayload, QueueHandlingPlan
 from semantic_dsl_lab.models.review import QueueItem, ReviewItem
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.models.template import TemplateMatchResult
@@ -65,6 +65,7 @@ class ExtractionResult(BaseModel):
     fallback_queue: list[QueueItem] = Field(default_factory=list)
     review_queue: list[QueueItem] = Field(default_factory=list)
     queue_handling_plans: list[QueueHandlingPlan] = Field(default_factory=list)
+    llm_assist_payloads: list[LlmAssistPayload] = Field(default_factory=list)
     rules: list[Rule] = Field(default_factory=list)
     review_items: list[ReviewItem] = Field(default_factory=list)
     parse_traces: list[ParseTrace] = Field(default_factory=list)
@@ -405,7 +406,7 @@ class ExtractionPipeline:
             fallback_queue=fallback_queue,
             review_queue=review_queue,
         )
-        self.llm_assist_payload_service.build_payloads(
+        llm_assist_payloads = self.llm_assist_payload_service.build_payloads(
             plans=queue_handling_plans,
             analysis_fragments=analysis_fragments,
             candidate_slots_by_fragment_id=candidate_slots_by_fragment_id,
@@ -423,6 +424,7 @@ class ExtractionPipeline:
             fallback_queue=fallback_queue,
             review_queue=review_queue,
             queue_handling_plans=queue_handling_plans,
+            llm_assist_payloads=llm_assist_payloads,
             rules=rules,
             review_items=review_items,
             parse_traces=parse_traces,

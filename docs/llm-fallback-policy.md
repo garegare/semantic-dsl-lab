@@ -4,6 +4,8 @@
 
 `fallback_queue` / `review_queue` の各 item は、そのまま処理せず必ず `QueueHandlingPlan` を経由する。
 
+`ExtractionResult.llm_assist_payloads` は、LLM 補助に渡してよい最小 payload だけを保持する。
+
 `QueueHandlingPlan` は `error_label` / `reason` ごとに次の処理先を決める。
 
 - `machine`
@@ -70,6 +72,8 @@ LLM は補助に限定する。
 同じ item に複数 policy が当たる場合は、最も重い handling を採用する。
 
 `llm_allowed=false` の item は LLM に投げない。
+queue item を直接 LLM に渡さない。
+LLM 補助は `queue_handling_plans` と `llm_assist_payloads` を経由する。
 
 ## fallback_queue 全件処理禁止
 

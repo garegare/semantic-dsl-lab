@@ -158,3 +158,43 @@ def test_pipeline_returns_queue_handling_plans() -> None:
         for plan in result.queue_handling_plans
         if "ast_build_failed" in plan.reasons
     )
+
+
+def test_pipeline_returns_llm_assist_payloads_only_for_llm_allowed_plans() -> None:
+    pipeline = ExtractionPipeline()
+    source_text = (
+        "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
+        "ただし管理者アカウントはロック対象外とする。"
+        "不明な文です。"
+    )
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text=source_text,
+    )
+
+    assert hasattr(result, "llm_assist_payloads")
+    assert result.llm_assist_payloads
+
+    payload_queue_ids = {payload.queue_id for payload in result.llm_assist_payloads}
+    llm_allowed_queue_ids = {
+        plan.queue_id for plan in result.queue_handling_plans if plan.llm_allowed
+    }
+    blocked_queue_ids = {
+        plan.queue_id for plan in result.queue_handling_plans if not plan.llm_allowed
+    }
+
+    assert payload_queue_ids <= llm_allowed_queue_ids
+    assert payload_queue_ids.isdisjoint(blocked_queue_ids)
+    assert any(payload.queue_id.startswith("FQ-") for payload in result.llm_assist_payloads)
+
+    payload = result.llm_assist_payloads[0]
+    serialized = payload.model_dump_json()
+    assert source_text not in serialized
+    assert "queue_handling_plans" not in serialized
+
+    assert payload.previous_fragment_text is None or isinstance(
+        payload.previous_fragment_text, str
+    )
+    assert payload.next_fragment_text is None or isinstance(payload.next_fragment_text, str)
+    assert len(payload.candidate_slots) <= 8
+    assert payload.candidate_slots
