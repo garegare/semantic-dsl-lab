@@ -127,17 +127,34 @@ def test_parse_service_heuristic_detects_tool_object_and_action() -> None:
     assert ("object", "メールシステム", "メールシステム") not in role_pairs
 
 
-def test_parse_service_heuristic_treats_using_patterns_as_tool_context() -> None:
-    result = ParseService(backend="heuristic").parse(
-        _fragment("GitHub Actions を使用して認証してください。")
-    )
+@pytest.mark.parametrize(
+    ("text", "tool_surface", "tool_predicate"),
+    [
+        ("メールシステムを使って認証資格情報を共有しないでください。", "メールシステム", "使う"),
+        ("GitHub Actions を使用して認証してください。", "GitHub Actions", "使用する"),
+        ("Vault を利用して認証資格情報を保存してください。", "Vault", "利用する"),
+        (
+            "シークレットスキャンを用いて資格情報を検査してください。",
+            "シークレットスキャン",
+            "用いる",
+        ),
+    ],
+)
+def test_parse_service_heuristic_treats_tool_predicates_as_tool_context(
+    text: str,
+    tool_surface: str,
+    tool_predicate: str,
+) -> None:
+    result = ParseService(backend="heuristic").parse(_fragment(text))
 
     role_pairs = {(role.role, role.surface, role.lemma) for role in result.shallow_roles}
 
-    assert ("tool", "GitHub Actions", "GitHub Actions") in role_pairs
-    assert ("object", "GitHub Actions", "GitHub Actions") not in role_pairs
-    assert ("action", "使用して", "使用する") in role_pairs
-    assert ("action", "認証してください", "認証する") in role_pairs
+    assert ("tool", tool_surface, tool_surface) in role_pairs
+    assert ("object", tool_surface, tool_surface) not in role_pairs
+    assert any(
+        role.role == "action" and role.lemma == tool_predicate
+        for role in result.shallow_roles
+    )
 
 
 def test_parse_service_heuristic_supports_github_app_and_required_action() -> None:
@@ -236,6 +253,53 @@ def test_parse_service_heuristic_detects_code_and_file_tokens() -> None:
     assert "GitHub App" in chunk_map
     assert "GitHub Actions" in chunk_map
     assert "secret scanning" in chunk_map
+
+
+def test_parse_service_heuristic_keeps_dot_prefix_in_env_file_chunks() -> None:
+    result = ParseService(backend="heuristic").parse(
+        _fragment("認証資格情報を .env ファイルに保管してください。")
+    )
+
+    token_map = {token.surface: token for token in result.tokens}
+    chunk_map = {chunk.surface: chunk for chunk in result.chunks}
+
+    assert ".env" in token_map
+    assert token_map[".env"].lemma == ".env"
+    assert ".env ファイル" in chunk_map
+    assert chunk_map[".env ファイル"].lemma == ".env ファイル"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_surface", "expected_lemma"),
+    [
+        ("認証資格情報を .env ファイルに保管してください。", "保管してください", "保管する"),
+        (
+            "認証資格情報を .env ファイルに保管する必要があります。",
+            "保管する必要があります",
+            "保管する",
+        ),
+    ],
+)
+def test_parse_service_heuristic_normalizes_hokan_only_when_suffix_attaches(
+    text: str,
+    expected_surface: str,
+    expected_lemma: str,
+) -> None:
+    result = ParseService(backend="heuristic").parse(_fragment(text))
+
+    assert any(
+        token.surface == expected_surface and token.pos == "verb" and token.lemma == expected_lemma
+        for token in result.tokens
+    )
+
+
+def test_parse_service_heuristic_keeps_hokan_standalone_as_noun() -> None:
+    result = ParseService(backend="heuristic").parse(_fragment("保管 の手順を参照してください。"))
+
+    assert any(
+        token.surface == "保管" and token.pos == "noun" and token.lemma == "保管"
+        for token in result.tokens
+    )
 
 
 def test_parse_service_heuristic_excludes_url_path_chunks() -> None:

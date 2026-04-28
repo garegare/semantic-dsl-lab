@@ -314,6 +314,24 @@ def test_concept_candidate_extractor_handles_chunk_boundaries_and_code_tokens() 
     assert "secret scanning" in candidate_by_surface
 
 
+def test_concept_candidate_extractor_preserves_dot_prefixed_env_surfaces() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "認証資格情報を .env ファイルに保管してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert ".env" in candidate_by_surface
+    assert ".env ファイル" in candidate_by_surface
+    assert "env" not in candidate_by_surface
+
+
 def test_concept_candidate_extractor_skips_url_derived_tokens() -> None:
     _, analysis_fragments = _build_analysis_fragments(
         "詳細は /actions/security-guides/encrypted-secrets を参照してください。"
