@@ -3,8 +3,11 @@ import json
 from pathlib import Path
 
 from semantic_dsl_lab.config import RESOURCES_DIR
+from semantic_dsl_lab.models.bootstrap import DraftEvaluationResult
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
+from semantic_dsl_lab.services.bootstrap_draft_compiler import BootstrapDraftCompiler
+from semantic_dsl_lab.services.draft_evaluation_service import DraftEvaluationService
 
 
 def _load_source_text(value: str) -> tuple[str, str]:
@@ -14,11 +17,34 @@ def _load_source_text(value: str) -> tuple[str, str]:
     return "CLI", value
 
 
+def _include_statuses(include_candidates: bool) -> list[str]:
+    return ["approved", "candidate"] if include_candidates else ["approved"]
+
+
+def _print_evaluation_result(result: DraftEvaluationResult) -> None:
+    print("Evaluation result:")
+    print("before:")
+    print(f"- rules: {result.before_rules}")
+    print(f"- fallback_queue: {result.before_fallback_queue}")
+    print(f"- review_queue: {result.before_review_queue}")
+    print("after:")
+    print(f"- rules: {result.after_rules}")
+    print(f"- fallback_queue: {result.after_fallback_queue}")
+    print(f"- review_queue: {result.after_review_queue}")
+    if result.notes:
+        print("notes:")
+        for note in result.notes:
+            print(f"- {note}")
+
+
 def main() -> None:
     """最小の手動確認用 CLI。"""
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["extract", "bootstrap"])
-    parser.add_argument("text")
+    parser.add_argument(
+        "command",
+        choices=["extract", "bootstrap", "compile-draft", "evaluate-draft"],
+    )
+    parser.add_argument("text", nargs="?", default="")
     parser.add_argument(
         "--base-profile",
         default=str(RESOURCES_DIR / "profiles" / "base_profile.json"),
@@ -45,7 +71,10 @@ def main() -> None:
             RESOURCES_DIR / "bootstrap" / "seeds" / "api_security_concept_seed.json"
         ),
     )
+    parser.add_argument("--bootstrap-dir")
     parser.add_argument("--output-dir")
+    parser.add_argument("--tmp-resource-dir")
+    parser.add_argument("--include-candidates", action="store_true")
     args = parser.parse_args()
     source_ref, source_text = _load_source_text(args.text)
 
@@ -71,23 +100,67 @@ def main() -> None:
         return
 
     bootstrap_pipeline = ResourceBootstrapPipeline()
-    bootstrap_result = bootstrap_pipeline.bootstrap(
-        source_ref=source_ref,
-        source_text=source_text,
-        base_profile_path=Path(args.base_profile),
-        document_profile_path=Path(args.document_profile),
-        concepts_path=Path(args.concepts),
-        results_path=Path(args.results),
-        templates_path=Path(args.templates),
-        concept_seed_path=Path(args.concept_seed),
-        output_dir=Path(args.output_dir) if args.output_dir else None,
-    )
-    print("Bootstrap result:")
-    print(f"- concept_candidates: {len(bootstrap_result.concept_candidates)}")
-    print(f"- result_candidates: {len(bootstrap_result.result_candidates)}")
-    print(f"- template_candidates: {len(bootstrap_result.template_candidates)}")
-    print(f"- profile_rule_candidates: {len(bootstrap_result.profile_rule_candidates)}")
-    print(f"- review_items: {len(bootstrap_result.review_items)}")
+    if args.command == "bootstrap":
+        bootstrap_result = bootstrap_pipeline.bootstrap(
+            source_ref=source_ref,
+            source_text=source_text,
+            base_profile_path=Path(args.base_profile),
+            document_profile_path=Path(args.document_profile),
+            concepts_path=Path(args.concepts),
+            results_path=Path(args.results),
+            templates_path=Path(args.templates),
+            concept_seed_path=Path(args.concept_seed),
+            output_dir=Path(args.output_dir) if args.output_dir else None,
+        )
+        print("Bootstrap result:")
+        print(f"- concept_candidates: {len(bootstrap_result.concept_candidates)}")
+        print(f"- result_candidates: {len(bootstrap_result.result_candidates)}")
+        print(f"- template_candidates: {len(bootstrap_result.template_candidates)}")
+        print(f"- profile_rule_candidates: {len(bootstrap_result.profile_rule_candidates)}")
+        print(f"- review_items: {len(bootstrap_result.review_items)}")
+        return
+
+    if args.command == "compile-draft":
+        if args.bootstrap_dir is None or args.output_dir is None:
+            raise SystemExit("--bootstrap-dir and --output-dir are required for compile-draft")
+        compiled = BootstrapDraftCompiler().compile(
+            bootstrap_dir=Path(args.bootstrap_dir),
+            output_dir=Path(args.output_dir),
+            concepts_path=Path(args.concepts),
+            results_path=Path(args.results),
+            templates_path=Path(args.templates),
+            document_profile_path=Path(args.document_profile),
+            include_candidate_statuses=_include_statuses(args.include_candidates),
+        )
+        print("Compiled draft resources:")
+        print(f"- concepts: {compiled.concepts_path}")
+        print(f"- results: {compiled.results_path}")
+        print(f"- templates: {compiled.templates_path}")
+        print(f"- document_profile: {compiled.document_profile_path}")
+        if compiled.notes:
+            print("- notes:")
+            for note in compiled.notes:
+                print(f"  - {note}")
+        return
+
+    if args.command == "evaluate-draft":
+        if args.bootstrap_dir is None or args.tmp_resource_dir is None:
+            raise SystemExit(
+                "--bootstrap-dir and --tmp-resource-dir are required for evaluate-draft"
+            )
+        result = DraftEvaluationService().evaluate(
+            source_ref=source_ref,
+            source_text=source_text,
+            bootstrap_dir=Path(args.bootstrap_dir),
+            tmp_resource_dir=Path(args.tmp_resource_dir),
+            base_profile_path=Path(args.base_profile),
+            document_profile_path=Path(args.document_profile),
+            concepts_path=Path(args.concepts),
+            results_path=Path(args.results),
+            templates_path=Path(args.templates),
+            include_candidate_statuses=_include_statuses(args.include_candidates),
+        )
+        _print_evaluation_result(result)
 
 
 if __name__ == "__main__":

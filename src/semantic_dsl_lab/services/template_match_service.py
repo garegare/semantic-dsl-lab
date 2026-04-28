@@ -1,3 +1,5 @@
+import re
+
 from semantic_dsl_lab.models.candidate_graph import CandidateGraph
 from semantic_dsl_lab.models.template import (
     TemplateBinding,
@@ -101,6 +103,9 @@ class TemplateMatchService:
             slot_name, _, expected_value = constraint.value.partition("=")
             matched = self._has_slot(candidate_graph, slot_name, expected_value)
             return matched, constraint.value, self._describe_reason(constraint.value)
+        if constraint.key == "text_regex":
+            matched = re.search(constraint.value, candidate_graph.text) is not None
+            return matched, constraint.value, f"text_regex:{constraint.value}"
         return False, constraint.value, f"unsupported constraint: {constraint.key}"
 
     def _build_result(

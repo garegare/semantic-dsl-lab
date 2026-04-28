@@ -29,9 +29,18 @@ class CandidateGraphService:
         ("has_set_action", ("設定", "有効化", "付与")),
         ("has_clear_action", ("解除", "無効化", "クリア")),
         ("has_locked_state", ("ロックされた",)),
-        ("has_prohibition", ("してはならない", "禁止", "できない")),
+        ("has_prohibition", ("してはならない", "禁止", "できない", "しないでください")),
         ("has_recommendation", ("望ましい", "べき", "推奨")),
-        ("has_obligation", ("しなければならない", "必要がある", "ものとする")),
+        (
+            "has_obligation",
+            (
+                "しなければならない",
+                "必要がある",
+                "ものとする",
+                "してください",
+                "する必要があります",
+            ),
+        ),
     )
 
     @staticmethod
@@ -71,6 +80,104 @@ class CandidateGraphService:
         if block_id is None:
             return None
         return blocks_by_id.get(block_id)
+
+    def _infer_generic_slots(
+        self,
+        text: str,
+        concepts: list[Concept],
+        resolved_slots: list[ResolvedSlot],
+    ) -> None:
+        concept_type_by_id = {concept.concept_id: concept.type for concept in concepts}
+        concept_values = [
+            slot.value
+            for slot in resolved_slots
+            if slot.source == "dictionary" and slot.value.startswith("C_")
+        ]
+        action_candidates = [
+            value for value in concept_values if concept_type_by_id.get(value) == "action"
+        ]
+        role_candidates = [
+            value for value in concept_values if concept_type_by_id.get(value) == "role"
+        ]
+        entity_candidates = [
+            value
+            for value in concept_values
+            if concept_type_by_id.get(value) in {"entity", "value", "state", "result"}
+        ]
+        attribute_candidates = [
+            value for value in concept_values if concept_type_by_id.get(value) == "attribute"
+        ]
+
+        if action_candidates and not any(slot.name == "action" for slot in resolved_slots):
+            self._append_resolved_slot(
+                resolved_slots,
+                "action",
+                action_candidates[-1],
+                "heuristic",
+                score=0.55,
+                evidence_refs=[f"heuristic:action={action_candidates[-1]}"],
+            )
+        if entity_candidates and not any(slot.name == "object" for slot in resolved_slots):
+            self._append_resolved_slot(
+                resolved_slots,
+                "object",
+                entity_candidates[0],
+                "heuristic",
+                score=0.5,
+                evidence_refs=[f"heuristic:object={entity_candidates[0]}"],
+            )
+        if entity_candidates and not any(slot.name == "target" for slot in resolved_slots):
+            self._append_resolved_slot(
+                resolved_slots,
+                "target",
+                entity_candidates[0],
+                "heuristic",
+                score=0.45,
+                evidence_refs=[f"heuristic:target={entity_candidates[0]}"],
+            )
+        if attribute_candidates and not any(slot.name == "attribute" for slot in resolved_slots):
+            self._append_resolved_slot(
+                resolved_slots,
+                "attribute",
+                attribute_candidates[0],
+                "heuristic",
+                score=0.5,
+                evidence_refs=[f"heuristic:attribute={attribute_candidates[0]}"],
+            )
+        if role_candidates and not any(slot.name == "actor" for slot in resolved_slots):
+            self._append_resolved_slot(
+                resolved_slots,
+                "actor",
+                role_candidates[0],
+                "heuristic",
+                score=0.55,
+                evidence_refs=[f"heuristic:actor={role_candidates[0]}"],
+            )
+        if (
+            ("してください" in text or "しないでください" in text or "する必要があります" in text)
+            and not any(slot.name == "actor" for slot in resolved_slots)
+        ):
+            self._append_resolved_slot(
+                resolved_slots,
+                "actor",
+                "C_IMPLICIT_ACTOR",
+                "heuristic",
+                score=0.35,
+                evidence_refs=["heuristic:implicit_actor"],
+            )
+        if (
+            ("場合" in text or "とき" in text or "時" in text or "際" in text)
+            and action_candidates
+            and not any(slot.name == "event_action" for slot in resolved_slots)
+        ):
+            self._append_resolved_slot(
+                resolved_slots,
+                "event_action",
+                action_candidates[0],
+                "heuristic",
+                score=0.4,
+                evidence_refs=[f"heuristic:event_action={action_candidates[0]}"],
+            )
 
     def build(
         self,
@@ -340,6 +447,8 @@ class CandidateGraphService:
                 "surface_rule",
                 evidence_refs=["surface_rule:update_action->UPDATE"],
             )
+
+        self._infer_generic_slots(text, concepts, resolved_slots)
 
         source_block = (
             self._find_block(blocks_by_id, fragment.source_block_ids[0])

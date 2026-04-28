@@ -20,6 +20,7 @@ source_text
 ```
 
 bootstrap 時は別フローで `DocumentBlock / Fragment` から draft candidate を作るが、正本 resource は自動更新しない。
+draft candidate を extract 評価に使うときも、まず temporary resource へ compile し、approved resource とは分離する。
 
 ## 主要ディレクトリ
 
@@ -46,6 +47,7 @@ bootstrap 時は別フローで `DocumentBlock / Fragment` から draft candidat
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - profile rule は人間承認なしで自動適用しない
 - bootstrap candidate は候補であり、正本 concept / result / template / profile ではない
+- bootstrap draft compile は temporary resource を作るだけで、approved resource を更新しない
 - bootstrap の語彙候補をコードに直書きし続けない
 - 重い NLP 依存は default runtime に入れず、optional dependency として扱う
 
@@ -57,6 +59,7 @@ bootstrap 時は別フローで `DocumentBlock / Fragment` から draft candidat
 - profile rule を自動適用する処理を入れない
 - `profile_improvement_candidates` を正本 profile として扱わない
 - bootstrap draft を approved resource へ自動反映しない
+- `include-candidates` は検証専用であり、candidate の自動承認や正本反映を意味しない
 - domain 固有 seed は `resources/bootstrap/seeds/` に追加する
 - 依存を `pyproject.toml` に追加したら lock / audit / policy 更新を省略しない
 - docs と実装の責務説明を乖離させない
@@ -86,6 +89,7 @@ bootstrap 時は別フローで `DocumentBlock / Fragment` から draft candidat
 - profile rule は人間承認なしで自動適用しない
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - bootstrap candidate は人間承認前提の draft として扱う
+- generated temporary resource は approved resource と区別し、検証後に明示的な人間判断なしで正本扱いしない
 - AST / Rule / Link は source を追跡可能にする
 - AST 内 provenance と外部 `Link` は役割を分ける
 - Rule 間 link は人間確認前に `confirmed` にしない

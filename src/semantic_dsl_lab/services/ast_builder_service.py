@@ -299,4 +299,58 @@ class AstBuilderService:
                 [],
             )
 
+        if match_result.template_id is not None and match_result.template_id.startswith(
+            "T_DRAFT_"
+        ):
+            if "_WHEN_" in match_result.template_id:
+                bindings, missing = self._binding_or_unresolved(
+                    match_result,
+                    ["event_action", "event_result", "actor", "action", "object"],
+                )
+                unresolved.extend(missing)
+                if unresolved:
+                    return None, list(dict.fromkeys(unresolved))
+                condition = self._build_event_condition(fragment, raw_fragments, bindings)
+                rule_op_binding = self._get_binding(match_result, "rule_op")
+                rule_op = (
+                    "MUST_NOT"
+                    if rule_op_binding is not None and rule_op_binding.value == "MUST_NOT"
+                    else "SHALL"
+                )
+                return (
+                    WhenNode(
+                        op="WHEN",
+                        provenance=self._build_provenance(
+                            fragment,
+                            raw_fragments,
+                            list(bindings.values()),
+                        ),
+                        condition=condition,
+                        rule=self._build_rule_node(rule_op, fragment, raw_fragments, bindings),
+                    ),
+                    [],
+                )
+            if any(
+                marker in match_result.template_id
+                for marker in ("_SHALL_", "_MUST_NOT_", "_SHOULD_", "_MAY_")
+            ):
+                bindings, missing = self._binding_or_unresolved(
+                    match_result,
+                    ["actor", "action", "object"],
+                )
+                unresolved.extend(missing)
+                if unresolved:
+                    return None, list(dict.fromkeys(unresolved))
+                for marker, rule_op in (
+                    ("_SHALL_", "SHALL"),
+                    ("_MUST_NOT_", "MUST_NOT"),
+                    ("_SHOULD_", "SHOULD"),
+                    ("_MAY_", "MAY"),
+                ):
+                    if marker in match_result.template_id:
+                        return (
+                            self._build_rule_node(rule_op, fragment, raw_fragments, bindings),
+                            [],
+                        )
+
         return None, ["unsupported_template"]

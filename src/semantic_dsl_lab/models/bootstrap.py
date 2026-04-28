@@ -89,3 +89,25 @@ class ResourceBootstrapResult(BaseModel):
     template_candidates: list[TemplateCandidate] = Field(default_factory=list)
     profile_rule_candidates: list[ProfileRuleCandidate] = Field(default_factory=list)
     review_items: list[BootstrapReviewItem] = Field(default_factory=list)
+
+
+class CompiledDraftResources(BaseModel):
+    """temporary resource として出力した merged JSON への参照。"""
+
+    concepts_path: str
+    results_path: str
+    templates_path: str
+    document_profile_path: str
+    notes: list[str] = Field(default_factory=list)
+
+
+class DraftEvaluationResult(BaseModel):
+    """draft resource 適用前後の抽出結果比較。"""
+
+    before_rules: int
+    after_rules: int
+    before_fallback_queue: int
+    after_fallback_queue: int
+    before_review_queue: int
+    after_review_queue: int
+    notes: list[str] = Field(default_factory=list)

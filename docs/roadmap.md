@@ -50,6 +50,8 @@ MVP としては次まで入った状態を完了に近い基盤とみなす。
 - `DocumentBlock` / `Fragment` の機械構造化を再利用する
 - concept / result / template / profile は candidate として出す
 - approved resource は自動更新しない
+- bootstrap draft は `BootstrapDraftCompiler` で temporary resource に compile してから extract 改善効果を比較する
+- `include-candidates` は検証専用で、candidate を temporary resource に混ぜても正本反映とはみなさない
 - 人間確認後にだけ正本へ反映する
 - domain 追加時は Python コードへ固定語彙を足すのではなく、`resources/bootstrap/seeds/` に seed JSON を追加する
 

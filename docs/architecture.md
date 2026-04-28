@@ -38,6 +38,19 @@ source_text
 
 bootstrap 側は `ResourceBootstrapPipeline.bootstrap()` が担当し、既存 resource を参照しながら draft candidate と review item だけを返す。approved resource は更新しない。
 
+bootstrap 後の評価は次の段階に分ける。
+
+```text
+source_text
+→ ResourceBootstrapPipeline
+→ bootstrap draft JSON
+→ BootstrapDraftCompiler
+→ temporary merged resources
+→ ExtractionPipeline
+→ before / after comparison
+→ 人間確認後に approved resource 反映
+```
+
 ## 主要コンポーネント責務
 
 - `DocumentParserService`: 文章を `DocumentBlock` 群へ分解する
@@ -50,7 +63,9 @@ bootstrap 側は `ResourceBootstrapPipeline.bootstrap()` が担当し、既存 r
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
 - `ResourceDraftWriter`: draft candidate を `resources/bootstrap/...` 配下へ JSON 出力する
+- `BootstrapDraftCompiler`: bootstrap candidate JSON と approved resource を merge し、approved resource を変更せず temporary resource を生成する
 - `BootstrapSeedRepository`: bootstrap 用 seed JSON を読み込む
+- `DraftEvaluationService`: approved resource と temporary resource で `ExtractionPipeline` を再実行し、Rule / fallback / review 件数を比較する
 - `FragmentValidationService`: AST 前段として十分か、どの文脈が足りないかを判定する
 - `ParseService`: 形態素解析・係り受け解析の結果を扱う
 - `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する
@@ -77,6 +92,8 @@ bootstrap 側は `ResourceBootstrapPipeline.bootstrap()` が担当し、既存 r
 - `ExtractionPipeline`: 既存 resource を前提に `AST / Rule / Link / Review / QueueHandlingPlan` を作る
 - `ResourceBootstrapPipeline`: 実文を前提に `concept / result / template / profile` の draft candidate と `BootstrapReviewItem` を作る
   concept 候補は `concept_seed_path` で渡した seed JSON から起こす
+- `BootstrapDraftCompiler`: `concept_candidates.json` / `result_candidates.json` / `template_candidates.json` / `profile_rule_candidates.json` を temporary resource へ compile する
+- `DraftEvaluationService`: `compile-draft` 後の temporary resource を使って extract の before / after を比較する
 
 ## 補足
 
@@ -84,6 +101,8 @@ bootstrap 側は `ResourceBootstrapPipeline.bootstrap()` が担当し、既存 r
 - `QueueHandlingPlan` を通さずに queue item を直接 LLM に投げない。
 - `LlmAssistPayloadService` は対象 fragment と前後 1 件ずつの局所文脈だけを扱う。
 - bootstrap candidate は人間承認前提で扱い、approved concept / template / profile を直接更新しない。
+- `include-candidates` は検証用途に限る。candidate status を temporary resource に混ぜても approved resource へ反映した扱いにしない。
+- generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
 - bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理し、domain 追加時はまず seed を追加する。
 - `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。
 - `SET / CLEAR` は予約ノードとして維持する。default template はまだこれらを emit しないが、DSL / 再生成 / Link では将来利用に備えた下流対応を入れている。
