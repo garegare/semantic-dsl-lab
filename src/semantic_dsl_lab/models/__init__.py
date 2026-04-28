@@ -2,6 +2,7 @@ from semantic_dsl_lab.models.ast import AstNode
 from semantic_dsl_lab.models.bootstrap import (
     BootstrapReviewItem,
     ConceptCandidate,
+    ConceptSeedEntry,
     ProfileRuleCandidate,
     ResourceBootstrapResult,
     ResultCandidate,
@@ -24,6 +25,7 @@ __all__ = [
     "AstNode",
     "BootstrapReviewItem",
     "ConceptCandidate",
+    "ConceptSeedEntry",
     "Concept",
     "DocumentBlock",
     "DocumentParseResult",

@@ -1,0 +1,86 @@
+[
+  {
+    "canonical": "personal access token",
+    "variants": ["personal access token", "パーソナルアクセストークン"],
+    "concept_id": "C_PERSONAL_ACCESS_TOKEN",
+    "concept_type": "entity"
+  },
+  {
+    "canonical": "API credential",
+    "variants": ["api credential", "api credentials", "API credential", "API credentials"],
+    "concept_id": "C_API_CREDENTIAL",
+    "concept_type": "entity"
+  },
+  {
+    "canonical": "public repository",
+    "variants": ["public repository", "public repositories", "公開リポジトリ"],
+    "concept_id": "C_PUBLIC_REPOSITORY",
+    "concept_type": "entity"
+  },
+  {
+    "canonical": "credential",
+    "variants": ["credential", "credentials", "資格情報", "認証情報"],
+    "concept_id": "C_CREDENTIAL",
+    "concept_type": "entity"
+  },
+  {
+    "canonical": "token",
+    "variants": ["token", "tokens", "トークン"],
+    "concept_id": "C_TOKEN",
+    "concept_type": "entity"
+  },
+  {
+    "canonical": "secret",
+    "variants": ["secret", "secrets", "シークレット"],
+    "concept_id": "C_SECRET",
+    "concept_type": "entity"
+  },
+  {
+    "canonical": "repository",
+    "variants": ["repository", "repositories", "リポジトリ"],
+    "concept_id": "C_REPOSITORY",
+    "concept_type": "entity"
+  },
+  {
+    "canonical": "commit",
+    "variants": ["commit", "commits", "コミット", "コミットする"],
+    "concept_id": "C_COMMIT",
+    "concept_type": "action"
+  },
+  {
+    "canonical": "revoke",
+    "variants": ["revoke", "revoked", "取り消す", "取り消し", "失効させる"],
+    "concept_id": "C_REVOKE",
+    "concept_type": "action"
+  },
+  {
+    "canonical": "rotate",
+    "variants": ["rotate", "rotation", "rotate credentials", "ローテーションする"],
+    "concept_id": "C_ROTATE",
+    "concept_type": "action"
+  },
+  {
+    "canonical": "share",
+    "variants": ["share", "shared", "共有する", "共有し"],
+    "concept_id": "C_SHARE",
+    "concept_type": "action"
+  },
+  {
+    "canonical": "expose",
+    "variants": ["expose", "exposed", "公開する", "公開し", "露出させる"],
+    "concept_id": "C_EXPOSE",
+    "concept_type": "action"
+  },
+  {
+    "canonical": "protect",
+    "variants": ["protect", "protected", "保護する", "保護して"],
+    "concept_id": "C_PROTECT",
+    "concept_type": "action"
+  },
+  {
+    "canonical": "store",
+    "variants": ["store", "stored", "保存する", "格納する"],
+    "concept_id": "C_STORE",
+    "concept_type": "action"
+  }
+]

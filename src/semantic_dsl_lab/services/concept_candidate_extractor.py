@@ -2,17 +2,9 @@ import re
 from collections import OrderedDict
 from dataclasses import dataclass
 
-from semantic_dsl_lab.models.bootstrap import ConceptCandidate
+from semantic_dsl_lab.models.bootstrap import ConceptCandidate, ConceptSeedEntry
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment
-
-
-@dataclass(frozen=True)
-class ConceptPhraseSpec:
-    canonical: str
-    variants: tuple[str, ...]
-    concept_id: str
-    concept_type: str
 
 
 @dataclass
@@ -29,92 +21,8 @@ class ConceptCandidateRecord:
 class ConceptCandidateExtractor:
     """実文から concept 候補を集約する。"""
 
-    PHRASE_SPECS: tuple[ConceptPhraseSpec, ...] = (
-        ConceptPhraseSpec(
-            canonical="personal access token",
-            variants=("personal access token", "パーソナルアクセストークン"),
-            concept_id="C_PERSONAL_ACCESS_TOKEN",
-            concept_type="entity",
-        ),
-        ConceptPhraseSpec(
-            canonical="API credential",
-            variants=("api credential", "api credentials", "API credential", "API credentials"),
-            concept_id="C_API_CREDENTIAL",
-            concept_type="entity",
-        ),
-        ConceptPhraseSpec(
-            canonical="public repository",
-            variants=("public repository", "public repositories", "公開リポジトリ"),
-            concept_id="C_PUBLIC_REPOSITORY",
-            concept_type="entity",
-        ),
-        ConceptPhraseSpec(
-            canonical="credential",
-            variants=("credential", "credentials", "資格情報", "認証情報"),
-            concept_id="C_CREDENTIAL",
-            concept_type="entity",
-        ),
-        ConceptPhraseSpec(
-            canonical="token",
-            variants=("token", "tokens", "トークン"),
-            concept_id="C_TOKEN",
-            concept_type="entity",
-        ),
-        ConceptPhraseSpec(
-            canonical="secret",
-            variants=("secret", "secrets", "シークレット"),
-            concept_id="C_SECRET",
-            concept_type="entity",
-        ),
-        ConceptPhraseSpec(
-            canonical="repository",
-            variants=("repository", "repositories", "リポジトリ"),
-            concept_id="C_REPOSITORY",
-            concept_type="entity",
-        ),
-        ConceptPhraseSpec(
-            canonical="commit",
-            variants=("commit", "commits", "コミット", "コミットする"),
-            concept_id="C_COMMIT",
-            concept_type="action",
-        ),
-        ConceptPhraseSpec(
-            canonical="revoke",
-            variants=("revoke", "revoked", "取り消す", "取り消し", "失効させる"),
-            concept_id="C_REVOKE",
-            concept_type="action",
-        ),
-        ConceptPhraseSpec(
-            canonical="rotate",
-            variants=("rotate", "rotation", "rotate credentials", "ローテーションする"),
-            concept_id="C_ROTATE",
-            concept_type="action",
-        ),
-        ConceptPhraseSpec(
-            canonical="share",
-            variants=("share", "shared", "共有する", "共有し"),
-            concept_id="C_SHARE",
-            concept_type="action",
-        ),
-        ConceptPhraseSpec(
-            canonical="expose",
-            variants=("expose", "exposed", "公開する", "公開し", "露出させる"),
-            concept_id="C_EXPOSE",
-            concept_type="action",
-        ),
-        ConceptPhraseSpec(
-            canonical="protect",
-            variants=("protect", "protected", "保護する", "保護して"),
-            concept_id="C_PROTECT",
-            concept_type="action",
-        ),
-        ConceptPhraseSpec(
-            canonical="store",
-            variants=("store", "stored", "保存する", "格納する"),
-            concept_id="C_STORE",
-            concept_type="action",
-        ),
-    )
+    def __init__(self, concept_seed_entries: list[ConceptSeedEntry]) -> None:
+        self.concept_seed_entries = concept_seed_entries
 
     @staticmethod
     def _normalize_surface(text: str) -> str:
@@ -132,6 +40,7 @@ class ConceptCandidateExtractor:
         existing_concepts: list[Concept],
     ) -> list[ConceptCandidate]:
         """辞書未収載の surface を候補化する。"""
+        known_concept_ids = {concept.concept_id for concept in existing_concepts}
         known_surfaces = {
             self._normalize_surface(surface)
             for concept in existing_concepts
@@ -140,8 +49,10 @@ class ConceptCandidateExtractor:
         aggregated: OrderedDict[str, ConceptCandidateRecord] = OrderedDict()
 
         for fragment in analysis_fragments:
-            for spec in self.PHRASE_SPECS:
+            for spec in self.concept_seed_entries:
                 canonical = spec.canonical
+                if spec.concept_id in known_concept_ids:
+                    continue
                 if self._normalize_surface(canonical) in known_surfaces:
                     continue
                 matched_variants = [

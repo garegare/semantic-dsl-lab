@@ -2,6 +2,7 @@ from pathlib import Path
 
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.bootstrap import ResourceBootstrapResult
+from semantic_dsl_lab.repositories.bootstrap_seed_repository import BootstrapSeedRepository
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
@@ -20,6 +21,7 @@ class ResourceBootstrapPipeline:
     """実文から resource 候補の draft を作る pipeline。"""
 
     def __init__(self) -> None:
+        self.bootstrap_seed_repository = BootstrapSeedRepository()
         self.concept_repository = ConceptRepository()
         self.result_repository = ResultRepository()
         self.template_repository = TemplateRepository()
@@ -27,7 +29,6 @@ class ResourceBootstrapPipeline:
 
         self.document_parser_service = DocumentParserService()
         self.fragment_service = FragmentService()
-        self.concept_candidate_extractor = ConceptCandidateExtractor()
         self.result_candidate_extractor = ResultCandidateExtractor()
         self.template_candidate_extractor = TemplateCandidateExtractor()
         self.profile_candidate_extractor = ProfileCandidateExtractor()
@@ -43,6 +44,7 @@ class ResourceBootstrapPipeline:
         concepts_path: Path | None = None,
         results_path: Path | None = None,
         templates_path: Path | None = None,
+        concept_seed_path: Path | None = None,
         output_dir: Path | None = None,
     ) -> ResourceBootstrapResult:
         """source_text から draft resource 候補を作る。"""
@@ -59,6 +61,12 @@ class ResourceBootstrapPipeline:
         base_profile = self.profile_repository.load_base(
             base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json"
         )
+        concept_seed_entries = self.bootstrap_seed_repository.load_concept_seeds(
+            concept_seed_path
+        )
+        concept_candidate_extractor = ConceptCandidateExtractor(
+            concept_seed_entries=concept_seed_entries
+        )
         document_profile = self.profile_repository.load_document(
             document_profile_path
             or RESOURCES_DIR / "profiles" / "login_document_profile.json"
@@ -73,7 +81,7 @@ class ResourceBootstrapPipeline:
             base_profile=base_profile,
             document_profile=document_profile,
         )
-        concept_candidates = self.concept_candidate_extractor.extract(
+        concept_candidates = concept_candidate_extractor.extract(
             analysis_fragments=analysis_fragments,
             existing_concepts=concepts,
         )

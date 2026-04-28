@@ -18,6 +18,15 @@ class ConceptCandidate(BaseModel):
     status: Literal["candidate", "approved", "rejected"] = "candidate"
 
 
+class ConceptSeedEntry(BaseModel):
+    """bootstrap 用 concept 候補 seed。"""
+
+    canonical: str
+    variants: list[str] = Field(default_factory=list)
+    concept_id: str
+    concept_type: str
+
+
 class ResultCandidate(BaseModel):
     """既存 result 辞書へ追加検討する候補。"""
 

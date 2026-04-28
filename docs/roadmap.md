@@ -51,6 +51,7 @@ MVP としては次まで入った状態を完了に近い基盤とみなす。
 - concept / result / template / profile は candidate として出す
 - approved resource は自動更新しない
 - 人間確認後にだけ正本へ反映する
+- domain 追加時は Python コードへ固定語彙を足すのではなく、`resources/bootstrap/seeds/` に seed JSON を追加する
 
 ## profile_improvement_candidates
 

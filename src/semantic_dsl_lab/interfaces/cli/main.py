@@ -39,6 +39,12 @@ def main() -> None:
         "--templates",
         default=str(RESOURCES_DIR / "templates" / "default_templates.json"),
     )
+    parser.add_argument(
+        "--concept-seed",
+        default=str(
+            RESOURCES_DIR / "bootstrap" / "seeds" / "api_security_concept_seed.json"
+        ),
+    )
     parser.add_argument("--output-dir")
     args = parser.parse_args()
     source_ref, source_text = _load_source_text(args.text)
@@ -73,6 +79,7 @@ def main() -> None:
         concepts_path=Path(args.concepts),
         results_path=Path(args.results),
         templates_path=Path(args.templates),
+        concept_seed_path=Path(args.concept_seed),
         output_dir=Path(args.output_dir) if args.output_dir else None,
     )
     print("Bootstrap result:")

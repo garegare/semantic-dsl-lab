@@ -6,11 +6,13 @@ import pytest
 
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.interfaces.cli.main import main
-from semantic_dsl_lab.models.bootstrap import ResourceBootstrapResult
+from semantic_dsl_lab.models.bootstrap import ConceptSeedEntry, ResourceBootstrapResult
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.document_block import DocumentBlock
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
+from semantic_dsl_lab.repositories.bootstrap_seed_repository import BootstrapSeedRepository
+from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.concept_candidate_extractor import ConceptCandidateExtractor
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
@@ -24,15 +26,28 @@ def _build_analysis_fragments(
     parse_result = DocumentParserService().parse(source_ref="S1", source_text=markdown)
     base_profile_path = RESOURCES_DIR / "profiles" / "base_profile.json"
     document_profile_path = RESOURCES_DIR / "profiles" / "login_document_profile.json"
-    from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
-
     repository = ProfileRepository()
-    raw_fragments, analysis_fragments = FragmentService().create_fragments(
+    _raw_fragments, analysis_fragments = FragmentService().create_fragments(
         parse_result=parse_result,
         base_profile=repository.load_base(base_profile_path),
         document_profile=repository.load_document(document_profile_path),
     )
     return parse_result.blocks, analysis_fragments
+
+
+def _api_security_seed_path() -> Path:
+    return RESOURCES_DIR / "bootstrap" / "seeds" / "api_security_concept_seed.json"
+
+
+def _load_api_security_concept_seeds() -> list[ConceptSeedEntry]:
+    return BootstrapSeedRepository().load_concept_seeds(_api_security_seed_path())
+
+
+def test_bootstrap_seed_repository_loads_concept_seed_json() -> None:
+    seeds = _load_api_security_concept_seeds()
+
+    assert any(seed.canonical == "token" and seed.concept_id == "C_TOKEN" for seed in seeds)
+    assert any(seed.canonical == "revoke" and "取り消す" in seed.variants for seed in seeds)
 
 
 def test_concept_candidate_extractor_finds_api_security_terms() -> None:
@@ -43,7 +58,9 @@ def test_concept_candidate_extractor_finds_api_security_terms() -> None:
         "- 漏えいした場合は token を取り消してください。\n"
     )
 
-    candidates = ConceptCandidateExtractor().extract(
+    candidates = ConceptCandidateExtractor(
+        concept_seed_entries=_load_api_security_concept_seeds()
+    ).extract(
         analysis_fragments=analysis_fragments,
         existing_concepts=[],
     )
@@ -51,6 +68,26 @@ def test_concept_candidate_extractor_finds_api_security_terms() -> None:
 
     assert blocks
     assert {"C_TOKEN", "C_CREDENTIAL", "C_SECRET", "C_REVOKE", "C_SHARE"} <= concept_ids
+
+
+def test_concept_candidate_extractor_uses_seed_entries() -> None:
+    _, analysis_fragments = _build_analysis_fragments("vault を保護してください。")
+
+    candidates = ConceptCandidateExtractor(
+        concept_seed_entries=[
+            ConceptSeedEntry(
+                canonical="vault",
+                variants=["vault", "金庫"],
+                concept_id="C_VAULT",
+                concept_type="entity",
+            )
+        ]
+    ).extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+    )
+
+    assert [candidate.suggested_concept_id for candidate in candidates] == ["C_VAULT"]
 
 
 def test_template_candidate_extractor_builds_must_not_candidate() -> None:
@@ -107,7 +144,9 @@ def test_profile_candidate_extractor_builds_instruction_and_prohibition_rules() 
 def test_concept_candidate_extractor_excludes_existing_concepts() -> None:
     _, analysis_fragments = _build_analysis_fragments("token と secret を保護してください。")
 
-    candidates = ConceptCandidateExtractor().extract(
+    candidates = ConceptCandidateExtractor(
+        concept_seed_entries=_load_api_security_concept_seeds()
+    ).extract(
         analysis_fragments=analysis_fragments,
         existing_concepts=[
             Concept(
@@ -142,6 +181,75 @@ def test_resource_bootstrap_pipeline_returns_result() -> None:
     assert result.review_items
 
 
+def test_resource_bootstrap_pipeline_accepts_concept_seed_path(tmp_path: Path) -> None:
+    seed_path = tmp_path / "custom_concept_seed.json"
+    seed_path.write_text(
+        json.dumps(
+            [
+                {
+                    "canonical": "vault",
+                    "variants": ["vault"],
+                    "concept_id": "C_VAULT",
+                    "concept_type": "entity",
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    pipeline = ResourceBootstrapPipeline()
+    result = pipeline.bootstrap(
+        source_ref="S1",
+        source_text="vault を保護してください。",
+        concept_seed_path=seed_path,
+    )
+
+    assert [candidate.suggested_concept_id for candidate in result.concept_candidates] == [
+        "C_VAULT"
+    ]
+
+
+def test_seed_swap_changes_candidate_vocabulary(tmp_path: Path) -> None:
+    seed_path = tmp_path / "custom_concept_seed.json"
+    seed_path.write_text(
+        json.dumps(
+            [
+                {
+                    "canonical": "vault",
+                    "variants": ["vault"],
+                    "concept_id": "C_VAULT",
+                    "concept_type": "entity",
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    pipeline = ResourceBootstrapPipeline()
+    default_result = pipeline.bootstrap(
+        source_ref="S1",
+        source_text="token を共有しないでください。",
+    )
+    custom_result = pipeline.bootstrap(
+        source_ref="S1",
+        source_text="token を共有しないでください。",
+        concept_seed_path=seed_path,
+    )
+
+    assert any(
+        candidate.suggested_concept_id == "C_TOKEN"
+        for candidate in default_result.concept_candidates
+    )
+    assert all(
+        candidate.suggested_concept_id != "C_TOKEN"
+        for candidate in custom_result.concept_candidates
+    )
+
+
 def test_resource_bootstrap_pipeline_writes_draft_json_without_touching_approved_resources(
     tmp_path: Path,
 ) -> None:
@@ -153,6 +261,7 @@ def test_resource_bootstrap_pipeline_writes_draft_json_without_touching_approved
     result = pipeline.bootstrap(
         source_ref="S1",
         source_text="token を共有しないでください。",
+        concept_seed_path=_api_security_seed_path(),
         output_dir=output_dir,
     )
 
@@ -185,6 +294,8 @@ def test_cli_bootstrap_prints_summary_and_writes_output(
             "semantic-dsl-lab",
             "bootstrap",
             str(source_path),
+            "--concept-seed",
+            str(_api_security_seed_path()),
             "--output-dir",
             str(output_dir),
         ],

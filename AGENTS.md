@@ -46,6 +46,7 @@ bootstrap 時は別フローで `DocumentBlock / Fragment` から draft candidat
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - profile rule は人間承認なしで自動適用しない
 - bootstrap candidate は候補であり、正本 concept / result / template / profile ではない
+- bootstrap の語彙候補をコードに直書きし続けない
 - 重い NLP 依存は default runtime に入れず、optional dependency として扱う
 
 ## 実装時の禁止事項
@@ -56,6 +57,7 @@ bootstrap 時は別フローで `DocumentBlock / Fragment` から draft candidat
 - profile rule を自動適用する処理を入れない
 - `profile_improvement_candidates` を正本 profile として扱わない
 - bootstrap draft を approved resource へ自動反映しない
+- domain 固有 seed は `resources/bootstrap/seeds/` に追加する
 - 依存を `pyproject.toml` に追加したら lock / audit / policy 更新を省略しない
 - docs と実装の責務説明を乖離させない
 - README.md に詳細仕様を増やし続けない
