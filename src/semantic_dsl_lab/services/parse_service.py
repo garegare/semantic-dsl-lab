@@ -42,7 +42,7 @@ class ParseService:
     SYMBOLS = set("、。,.()[]{}「」『』【】!?:;|/-")
     BASE_STOPWORDS = {"こと", "ため", "とき", "もの", "場合", "必要", "機能", "状態"}
     DISCOURSE_MARKERS = {"これら", "従って", "また", "など", "ください", "きます", "プラクティス"}
-    REFERENCE_MARKERS = {"詳細", "参照", "ご覧ください"}
+    REFERENCE_MARKERS = {"詳細", "参照", "ご覧ください", "詳しく"}
     OBLIGATION_SIGNALS = {"必ず"}
     REFERENCE_PRONOUNS = {"これら"}
     SENTENCE_END_FUNCTION_WORDS = {"ください", "きます", "ご覧ください"}
@@ -89,6 +89,8 @@ class ParseService:
         "しなければならない",
         "する必要があります",
         "する必要がある",
+        "できます",
+        "できる",
         "しました",
         "します",
         "した場合",
@@ -137,7 +139,14 @@ class ParseService:
     )
     URL_TOKEN_RE = re.compile(r"(?:https?://\S+|/[A-Za-z0-9._~/%+-]+)")
     ASCII_TOKEN_RE = re.compile(r"[A-Za-z0-9._-]+")
-    REFERENCE_LIKE_SURFACES = {"詳しくは", "参照してください", "参照", "詳細", "ご覧ください"}
+    REFERENCE_LIKE_SURFACES = {
+        "詳しくは",
+        "参照してください",
+        "参照",
+        "詳細",
+        "詳細については",
+        "ご覧ください",
+    }
     TOOL_PREDICATES = {"使う", "使用する", "利用する", "用いる"}
     RESULT_CUES = {"対象外", "不要", "無効"}
 
@@ -586,6 +595,8 @@ class ParseService:
             score -= 0.08
         if "reference_neighbor" in chunk_features:
             score -= 0.12
+        if "url_neighbor" in chunk_features:
+            score -= 0.18
         if "sentence_end_neighbor" in chunk_features:
             score -= 0.08
         if any(reference in surface for reference in self.REFERENCE_LIKE_SURFACES):
@@ -681,6 +692,8 @@ class ParseService:
                 chunk_features.append("discourse_neighbor")
             if "reference_marker" in adjacent_features or "reference_pronoun" in adjacent_features:
                 chunk_features.append("reference_neighbor")
+            if "url_derived" in adjacent_features:
+                chunk_features.append("url_neighbor")
             if "sentence_end_function" in adjacent_features:
                 chunk_features.append("sentence_end_neighbor")
             chunk_features = self._dedupe(chunk_features)

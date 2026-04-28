@@ -34,6 +34,9 @@ class ConceptCandidate(BaseModel):
     occurrence_count: int = 0
     confidence: float = 0.0
     review_priority: int = 0
+    parent_candidate_id: str | None = None
+    suppressed_by_candidate_id: str | None = None
+    candidate_relation: Literal["part_of", "alias_of", "subspan_of"] | None = None
     warnings: list["CandidateWarning"] = Field(default_factory=list)
     status: Literal["candidate", "approved", "rejected"] = "candidate"
 

@@ -10,6 +10,13 @@ class ConceptCandidateFeatures:
 
     TOOL_PREDICATES = {"使う", "使用する", "利用する", "用いる"}
     SUSPICIOUS_GENERIC_SURFACES = {"使用", "利用", "詳細"}
+    PRIORITY_DOWN_WARNING_LABELS = {
+        "reference_derived_candidate": 20,
+        "generic_function_word": 18,
+        "subspan_candidate": 12,
+        "heading_sentence_candidate": 18,
+        "long_phrase_candidate": 10,
+    }
     HEADING_ACTION_NOUNS = {
         "保護",
         "管理",
@@ -219,6 +226,7 @@ class ConceptCandidateFeatures:
         roles: list[ConceptRole],
         feature_tags: list[str],
         warning_count: int,
+        warning_labels: list[str],
     ) -> int:
         priority = int(confidence * 45)
         if roles:
@@ -243,8 +251,6 @@ class ConceptCandidateFeatures:
             priority += 12
         elif heading_hit_count:
             priority += 2
-        if warning_count:
-            priority += min(12, warning_count * 6)
         if confidence < 0.35:
             priority -= 8
         if surface in cls.SUSPICIOUS_GENERIC_SURFACES:
@@ -263,4 +269,8 @@ class ConceptCandidateFeatures:
             )
         ):
             priority -= 16
+        if warning_count:
+            priority -= min(10, warning_count * 3)
+        for label in warning_labels:
+            priority -= cls.PRIORITY_DOWN_WARNING_LABELS.get(label, 0)
         return max(0, min(priority, 100))

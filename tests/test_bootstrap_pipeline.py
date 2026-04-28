@@ -349,6 +349,63 @@ def test_concept_candidate_extractor_skips_url_derived_tokens() -> None:
     assert "/actions/security-guides/encrypted-secrets" not in candidate_surfaces
 
 
+def test_concept_candidate_extractor_suppresses_reference_intro_and_slug_noise() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "詳しくは latest/authenticating-with-the-api をご覧ください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_surfaces = {candidate.surface for candidate in candidates}
+
+    assert "詳しく" not in candidate_surfaces
+    assert "latest" not in candidate_surfaces
+    assert "authenticating-with-the-api" not in candidate_surfaces
+
+
+def test_concept_candidate_extractor_suppresses_markdown_url_reference_noise() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "[Authenticating with the API]"
+        "(https://docs.github.com/en/rest/authentication/authenticating-with-the-api) "
+        "を参照してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_surfaces = {candidate.surface for candidate in candidates}
+
+    assert "authenticating-with-the-api" not in candidate_surfaces
+
+
+@pytest.mark.parametrize("surface", ["あります", "こ", "代わり", "ついて"])
+def test_concept_candidate_extractor_suppresses_generic_function_words(surface: str) -> None:
+    text_by_surface = {
+        "あります": "ベスト プラクティスがあります。",
+        "こ": "こ の手順を参照してください。",
+        "代わり": "GitHub App の代わりに personal access token を使用する。",
+        "ついて": "詳細についてはガイドをご覧ください。",
+    }
+    _, analysis_fragments = _build_analysis_fragments(text_by_surface[surface])
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_surfaces = {candidate.surface for candidate in candidates}
+
+    assert surface not in candidate_surfaces
+
+
 def test_concept_candidate_extractor_scores_roles_above_unscoped_candidates() -> None:
     _, analysis_fragments = _build_analysis_fragments(
         "利用者が token を更新してください。ガイドを参照。"
@@ -401,6 +458,45 @@ def test_concept_candidate_extractor_scores_heading_and_reappearance() -> None:
     assert token_candidate.heading_paths == [["Token 管理"]]
     assert token_candidate.confidence >= 0.48
     assert "object" in token_candidate.roles
+
+
+def test_concept_candidate_extractor_links_subspan_candidates_to_parent() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "GitHub App と GitHub Actions ワークフロー の代わりに personal access token を使用する。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert (
+        candidate_by_surface["App"].parent_candidate_id
+        == candidate_by_surface["GitHub App"].candidate_id
+    )
+    assert (
+        candidate_by_surface["ワークフロー"].parent_candidate_id
+        == candidate_by_surface["GitHub Actions ワークフロー"].candidate_id
+    )
+    assert (
+        candidate_by_surface["access token"].parent_candidate_id
+        == candidate_by_surface["personal access token"].candidate_id
+    )
+    assert (
+        candidate_by_surface["App"].review_priority
+        < candidate_by_surface["GitHub App"].review_priority
+    )
+    assert (
+        candidate_by_surface["ワークフロー"].review_priority
+        < candidate_by_surface["GitHub Actions ワークフロー"].review_priority
+    )
+    assert (
+        candidate_by_surface["access token"].review_priority
+        < candidate_by_surface["personal access token"].review_priority
+    )
 
 
 @pytest.mark.parametrize(
@@ -490,6 +586,56 @@ def test_concept_candidate_extractor_keeps_heading_context_evidence_and_low_head
         < candidate_by_surface["認証資格情報"].confidence
     )
     assert candidate_by_surface["認証資格情報"].review_priority > 0
+
+
+def test_concept_candidate_extractor_deprioritizes_heading_sentence_candidates() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "# 適切な認証方法を選択する\n\n"
+        "# 認証資格情報を安全に保管する\n\n"
+        "認証資格情報を .env ファイルに保管できます。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert "適切な認証方法を選択する" not in candidate_by_surface
+    assert any(
+        warning.warning_label in {"heading_sentence_candidate", "long_phrase_candidate"}
+        for warning in candidate_by_surface["認証資格情報を安全に保管する"].warnings
+    )
+    assert (
+        candidate_by_surface["認証資格情報を安全に保管する"].review_priority
+        < candidate_by_surface["認証資格情報"].review_priority
+    )
+    assert candidate_by_surface["認証資格情報"].review_priority > 0
+    assert candidate_by_surface[".env ファイル"].review_priority > 0
+
+
+def test_concept_candidate_extractor_keeps_env_file_compound_and_normalized_hokan_action() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "認証資格情報を .env ファイルに保管できます。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert ".env" in candidate_by_surface
+    assert ".env ファイル" in candidate_by_surface
+    assert (
+        candidate_by_surface[".env"].parent_candidate_id
+        == candidate_by_surface[".env ファイル"].candidate_id
+    )
+    assert candidate_by_surface["保管する"].suggested_type == "action"
 
 
 def test_concept_candidate_extractor_boosts_heading_reappeared_candidates() -> None:

@@ -74,6 +74,19 @@ class ConceptCandidateExtractor:
         "to",
         "when",
     }
+    GENERIC_FUNCTION_SURFACES = {
+        "latest",
+        "ベスト",
+        "あります",
+        "こ",
+        "別",
+        "代わり",
+        "ついて",
+        "詳しく",
+        "ため",
+        "よう",
+        "もの",
+    }
     JAPANESE_STOPWORDS = {
         "こと",
         "ため",
@@ -123,6 +136,14 @@ class ConceptCandidateExtractor:
         r"[一-龯ァ-ヶー][一-龯ァ-ヶーA-Za-z0-9_-]{1,30}"
         r")\s*(?=(?:を|が|は|に|へ|で|から|まで|と|や|の))"
     )
+    REFERENCE_FRAGMENT_PATTERNS = (
+        re.compile(r"詳しくは"),
+        re.compile(r"詳細については"),
+        re.compile(r"をご覧ください"),
+        re.compile(r"を参照してください"),
+    )
+    URL_SLUG_SURFACE_RE = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+$")
+    LONG_PHRASE_PARTICLES = ("を", "が", "は", "に", "へ", "で", "と", "から", "まで", "の")
 
     def __init__(self, concept_seed_entries: list[ConceptSeedEntry] | None = None) -> None:
         self.concept_seed_entries = concept_seed_entries or []
@@ -411,6 +432,150 @@ class ConceptCandidateExtractor:
         return cls._normalize_surface(cls._sanitize_surface(surface))
 
     @classmethod
+    def _feature_tags_from_evidence(cls, evidence: list[str]) -> list[str]:
+        tags: list[str] = []
+        for item in evidence:
+            tags.extend(re.findall(r"(?:feature|source|chunk_type|role):[^:]+", item))
+        return tags
+
+    @classmethod
+    def _fragment_is_reference_like(cls, text: str) -> bool:
+        return any(pattern.search(text) is not None for pattern in cls.REFERENCE_FRAGMENT_PATTERNS)
+
+    @classmethod
+    def _candidate_is_generic_function_word(cls, candidate: ConceptCandidate) -> bool:
+        return cls._candidate_key_for_surface(candidate.surface) in {
+            cls._candidate_key_for_surface(surface) for surface in cls.GENERIC_FUNCTION_SURFACES
+        }
+
+    @classmethod
+    def _candidate_is_url_slug(cls, candidate: ConceptCandidate) -> bool:
+        normalized = cls._sanitize_surface(candidate.surface)
+        return cls.URL_SLUG_SURFACE_RE.fullmatch(normalized) is not None
+
+    @classmethod
+    def _candidate_is_heading_sentence_like(cls, candidate: ConceptCandidate) -> bool:
+        if not candidate.surface:
+            return False
+        feature_tags = set(cls._feature_tags_from_evidence(candidate.evidence))
+        heading_only = (
+            any(":heading:" in evidence for evidence in candidate.evidence)
+            and "source:chunk" not in feature_tags
+            and "source:shallow_role" not in feature_tags
+            and "source:token" not in feature_tags
+            and all(
+                ":heading:" in evidence or ":heading_context:" in evidence
+                for evidence in candidate.evidence
+            )
+        )
+        if not heading_only:
+            return False
+        return cls._surface_looks_like_sentence(candidate.surface)
+
+    @classmethod
+    def _candidate_is_long_phrase(cls, candidate: ConceptCandidate) -> bool:
+        return len(candidate.surface) >= 14 or len(candidate.surface.split()) >= 4
+
+    @classmethod
+    def _surface_looks_like_sentence(cls, surface: str) -> bool:
+        return (
+            any(particle in surface for particle in cls.LONG_PHRASE_PARTICLES)
+            or surface.endswith("する")
+            or surface.endswith("できる")
+            or surface.endswith("できます")
+        )
+
+    @classmethod
+    def _candidate_is_reference_derived(
+        cls,
+        candidate: ConceptCandidate,
+        fragment_by_id: dict[str, AnalysisFragment],
+    ) -> bool:
+        feature_tags = set(cls._feature_tags_from_evidence(candidate.evidence))
+        if "feature:url_derived" in feature_tags:
+            return True
+        if cls._candidate_is_url_slug(candidate):
+            return True
+        if "feature:reference_marker" in feature_tags:
+            return True
+        if not candidate.source_fragment_ids:
+            return False
+        source_texts = [
+            fragment_by_id[fragment_id].text
+            for fragment_id in candidate.source_fragment_ids
+            if fragment_id in fragment_by_id
+        ]
+        if not source_texts:
+            return False
+        return all(cls._fragment_is_reference_like(text) for text in source_texts)
+
+    @classmethod
+    def _should_exclude_candidate(
+        cls,
+        candidate: ConceptCandidate,
+        fragment_by_id: dict[str, AnalysisFragment],
+    ) -> bool:
+        feature_tags = set(cls._feature_tags_from_evidence(candidate.evidence))
+        if cls._candidate_is_url_slug(candidate):
+            return True
+        if cls._candidate_is_generic_function_word(candidate):
+            return True
+        if (
+            cls._candidate_is_reference_derived(candidate, fragment_by_id)
+            and not candidate.roles
+            and not {
+                "chunk_type:code",
+                "feature:code_span",
+                "feature:file_token",
+                "feature:constant_token",
+            }
+            & feature_tags
+        ):
+            return True
+        return False
+
+    @classmethod
+    def _surface_is_subspan_of(cls, child_surface: str, parent_surface: str) -> bool:
+        child = cls._candidate_key_for_surface(child_surface)
+        parent = cls._candidate_key_for_surface(parent_surface)
+        if not child or child == parent or len(child) >= len(parent):
+            return False
+        child_parts = child.split()
+        parent_parts = parent.split()
+        if len(parent_parts) > len(child_parts) >= 1:
+            for index in range(len(parent_parts) - len(child_parts) + 1):
+                if parent_parts[index : index + len(child_parts)] == child_parts:
+                    return True
+        return child in parent
+
+    @classmethod
+    def _assign_subspan_relations(cls, candidates: list[ConceptCandidate]) -> None:
+        for candidate in candidates:
+            best_parent: ConceptCandidate | None = None
+            for other in candidates:
+                if candidate.candidate_id == other.candidate_id:
+                    continue
+                if not set(candidate.source_fragment_ids) & set(other.source_fragment_ids):
+                    continue
+                if not cls._surface_is_subspan_of(candidate.surface, other.surface):
+                    continue
+                if best_parent is None or (
+                    len(other.surface),
+                    other.occurrence_count,
+                    other.confidence,
+                ) > (
+                    len(best_parent.surface),
+                    best_parent.occurrence_count,
+                    best_parent.confidence,
+                ):
+                    best_parent = other
+            if best_parent is None:
+                continue
+            candidate.parent_candidate_id = best_parent.candidate_id
+            candidate.suppressed_by_candidate_id = best_parent.candidate_id
+            candidate.candidate_relation = "subspan_of"
+
+    @classmethod
     def _build_candidate_warnings(
         cls,
         candidates: list[ConceptCandidate],
@@ -465,13 +630,68 @@ class ConceptCandidateExtractor:
 
         for candidate in candidates:
             normalized_surface = cls._candidate_key_for_surface(candidate.surface)
+            fragment_id = candidate.source_fragment_ids[0] if candidate.source_fragment_ids else ""
+            if cls._candidate_is_generic_function_word(candidate):
+                register(
+                    candidate,
+                    fragment_id,
+                    "generic_function_word",
+                    (
+                        f"{candidate.surface} は文機能語・一般語寄りのため "
+                        "concept 候補の優先度を下げます。"
+                    ),
+                    [*candidate.evidence, "warning:generic_function_word"],
+                    severity="info",
+                )
+            if cls._candidate_is_reference_derived(candidate, fragment_by_id):
+                register(
+                    candidate,
+                    fragment_id,
+                    "reference_derived_candidate",
+                    f"{candidate.surface} は参照文または URL 由来の候補として検出されました。",
+                    [*candidate.evidence, "warning:reference_derived_candidate"],
+                    severity="info",
+                )
+            if cls._candidate_is_heading_sentence_like(candidate):
+                register(
+                    candidate,
+                    fragment_id,
+                    "heading_sentence_candidate",
+                    (
+                        f"{candidate.surface} は見出し/文型寄りのため concept より "
+                        "template/profile/heading 側の確認が適しています。"
+                    ),
+                    [*candidate.evidence, "warning:heading_sentence_candidate"],
+                    severity="info",
+                )
+            if cls._candidate_is_long_phrase(candidate) and cls._surface_looks_like_sentence(
+                candidate.surface
+            ):
+                register(
+                    candidate,
+                    fragment_id,
+                    "long_phrase_candidate",
+                    f"{candidate.surface} は長い句のため concept 候補の優先度を下げます。",
+                    [*candidate.evidence, "warning:long_phrase_candidate"],
+                    severity="info",
+                )
+            if candidate.parent_candidate_id is not None:
+                register(
+                    candidate,
+                    fragment_id,
+                    "subspan_candidate",
+                    f"{candidate.surface} はより長い親候補に含まれる部分候補です。",
+                    [
+                        *candidate.evidence,
+                        f"parent_candidate_id:{candidate.parent_candidate_id}",
+                        "warning:subspan_candidate",
+                    ],
+                    severity="info",
+                )
             if candidate.surface in {"使用", "利用", "詳細"} and (
                 set(candidate.roles) & {"object", "context", "result"}
                 or candidate.suggested_type in {"entity", "action"}
             ):
-                fragment_id = (
-                    candidate.source_fragment_ids[0] if candidate.source_fragment_ids else ""
-                )
                 register(
                     candidate,
                     fragment_id,
@@ -480,21 +700,15 @@ class ConceptCandidateExtractor:
                     [*candidate.evidence, "warning:generic_surface_role"],
                     severity="needs_review",
                 )
-            if "feature:url_derived" in {
-                part
-                for evidence in candidate.evidence
-                for part in evidence.split(":")
-                if part.startswith("feature:")
-            } and set(candidate.roles) & {
+            if "feature:url_derived" in set(
+                cls._feature_tags_from_evidence(candidate.evidence)
+            ) and set(candidate.roles) & {
                 "object",
                 "tool",
                 "target",
                 "source",
                 "destination",
             }:
-                fragment_id = (
-                    candidate.source_fragment_ids[0] if candidate.source_fragment_ids else ""
-                )
                 register(
                     candidate,
                     fragment_id,
@@ -715,6 +929,7 @@ class ConceptCandidateExtractor:
                 "concept",
             )
         }
+        fragment_by_id = {fragment.fragment_id: fragment for fragment in analysis_fragments}
         aggregated: OrderedDict[str, ConceptCandidateRecord] = OrderedDict()
 
         for fragment_index, fragment in enumerate(analysis_fragments):
@@ -925,8 +1140,29 @@ class ConceptCandidateExtractor:
                 record.heading_hit_count += 1
                 record.confidence_signal = max(record.confidence_signal, heading_match.confidence)
 
+        candidate_records: list[ConceptCandidateRecord] = []
+        for record in aggregated.values():
+            probe_candidate = ConceptCandidate(
+                candidate_id="",
+                surface=record.surface,
+                normalization_cluster_id=record.normalization_cluster_id,
+                suggested_concept_id=record.suggested_concept_id,
+                suggested_type=record.suggested_type,
+                aliases=list(record.aliases),
+                source_fragment_ids=list(record.source_fragment_ids),
+                source_block_ids=list(record.source_block_ids),
+                evidence=list(record.evidence),
+                roles=list(record.roles),
+                heading_paths=[list(path) for path in record.heading_paths],
+                occurrence_count=len(record.source_fragment_ids),
+                confidence=record.confidence_signal,
+            )
+            if self._should_exclude_candidate(probe_candidate, fragment_by_id):
+                continue
+            candidate_records.append(record)
+
         candidates: list[ConceptCandidate] = []
-        for index, record in enumerate(aggregated.values(), start=1):
+        for index, record in enumerate(candidate_records, start=1):
             occurrence_count = len(record.source_fragment_ids)
             confidence = min(
                 ConceptCandidateFeatures.score_record(
@@ -962,6 +1198,7 @@ class ConceptCandidateExtractor:
                     confidence=confidence,
                 )
             )
+        self._assign_subspan_relations(candidates)
         warnings_by_candidate_id = self._build_candidate_warnings(
             candidates,
             analysis_fragments,
@@ -969,16 +1206,7 @@ class ConceptCandidateExtractor:
         )
         for candidate in candidates:
             candidate.warnings = list(warnings_by_candidate_id.get(candidate.candidate_id, []))
-            feature_tags = [
-                part
-                for evidence in candidate.evidence
-                for part in evidence.split(":")
-                if (
-                    part.startswith("feature:")
-                    or part.startswith("source:")
-                    or part.startswith("chunk_type:")
-                )
-            ]
+            feature_tags = self._feature_tags_from_evidence(candidate.evidence)
             candidate.review_priority = ConceptCandidateFeatures.review_priority(
                 surface=candidate.surface,
                 confidence=candidate.confidence,
@@ -994,5 +1222,6 @@ class ConceptCandidateExtractor:
                 roles=candidate.roles,
                 feature_tags=feature_tags,
                 warning_count=len(candidate.warnings),
+                warning_labels=[warning.warning_label for warning in candidate.warnings],
             )
         return candidates
