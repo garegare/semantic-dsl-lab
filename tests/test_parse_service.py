@@ -140,6 +140,102 @@ def test_parse_service_heuristic_supports_github_app_and_required_action() -> No
     assert any(role.role == "action" and role.lemma == "作成する" for role in result.shallow_roles)
 
 
+@pytest.mark.parametrize(
+    ("text", "expected_surface"),
+    [
+        ("GitHub Actions シークレットまたを保護してください。", "GitHub Actions シークレット"),
+        ("シークレットまたを保護してください。", "シークレット"),
+    ],
+)
+def test_parse_service_heuristic_stops_chunks_at_discourse_markers(
+    text: str,
+    expected_surface: str,
+) -> None:
+    result = ParseService(backend="heuristic").parse(_fragment(text))
+
+    chunk_surfaces = {chunk.surface for chunk in result.chunks}
+
+    assert expected_surface in chunk_surfaces
+    assert all("また" not in chunk_surface for chunk_surface in chunk_surfaces)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_lemma"),
+    [
+        ("作成する必要があります。", "作成する"),
+        ("使用することを検討してください。", "使用する"),
+        ("認証する必要があります。", "認証する"),
+        ("暗号化してください。", "暗号化する"),
+        ("プッシュしないでください。", "プッシュする"),
+        ("ハードコーディングしないでください。", "ハードコーディングする"),
+    ],
+)
+def test_parse_service_heuristic_normalizes_general_and_technical_predicates(
+    text: str,
+    expected_lemma: str,
+) -> None:
+    result = ParseService(backend="heuristic").parse(_fragment(text))
+
+    predicate_tokens = [token for token in result.tokens if token.pos == "verb"]
+
+    assert predicate_tokens
+    assert predicate_tokens[0].lemma == expected_lemma
+
+
+def test_parse_service_heuristic_marks_stopword_reference_and_obligation_features() -> None:
+    result = ParseService(backend="heuristic").parse(
+        _fragment("これらの詳細をご覧ください。必ず暗号化してください。")
+    )
+
+    token_map = {token.surface: token for token in result.tokens if token.surface != "。"}
+
+    assert token_map["これら"].is_stopword
+    assert "discourse_marker" in token_map["これら"].features
+    assert "reference_pronoun" in token_map["これら"].features
+    assert token_map["詳細"].is_stopword
+    assert "reference_marker" in token_map["詳細"].features
+    assert token_map["ご覧ください"].is_stopword
+    assert "sentence_end_function" in token_map["ご覧ください"].features
+    obligation_predicates = [
+        token
+        for token in result.tokens
+        if token.pos == "verb" and "obligation_signal" in token.features
+    ]
+    assert obligation_predicates
+    assert obligation_predicates[0].lemma == "暗号化する"
+
+
+def test_parse_service_heuristic_detects_code_and_file_tokens() -> None:
+    result = ParseService(backend="heuristic").parse(
+        _fragment(
+            ".env ファイルに GITHUB_TOKEN を保存し、"
+            "GitHub App と GitHub Actions で secret scanning を実行する。"
+        )
+    )
+
+    token_map = {token.surface: token for token in result.tokens}
+    chunk_map = {chunk.surface: chunk for chunk in result.chunks}
+
+    assert "file_token" in token_map[".env"].features
+    assert "constant_token" in token_map["GITHUB_TOKEN"].features
+    assert ".env ファイル" in chunk_map
+    assert chunk_map[".env ファイル"].chunk_type == "noun_chunk"
+    assert "GitHub App" in chunk_map
+    assert "GitHub Actions" in chunk_map
+    assert "secret scanning" in chunk_map
+
+
+def test_parse_service_heuristic_excludes_url_path_chunks() -> None:
+    result = ParseService(backend="heuristic").parse(
+        _fragment("詳細は /actions/security-guides/encrypted-secrets を参照してください。")
+    )
+
+    assert any("url_derived" in token.features for token in result.tokens)
+    assert all(
+        "/actions/security-guides/encrypted-secrets" != chunk.surface for chunk in result.chunks
+    )
+
+
 def test_parse_service_auto_falls_back_to_heuristic_with_shape(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

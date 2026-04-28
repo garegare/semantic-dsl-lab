@@ -246,6 +246,99 @@ def test_concept_candidate_extractor_handles_github_app_required_action() -> Non
     assert candidate_by_surface["作成する"].suggested_type == "action"
 
 
+def test_concept_candidate_extractor_filters_discourse_and_reference_noise() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "これらを参照してください。従ってまた詳細などをご覧ください。必ず暗号化してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_surfaces = {candidate.surface for candidate in candidates}
+
+    for surface in ("これら", "従って", "また", "など", "詳細", "きます", "必ず"):
+        assert surface not in candidate_surfaces
+    assert "暗号化する" in candidate_surfaces
+
+
+def test_concept_candidate_extractor_handles_chunk_boundaries_and_code_tokens() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "GitHub Actions シークレットまたを保護してください。"
+        "シークレットまたを更新してください。"
+        ".env ファイルに GITHUB_TOKEN を保存してください。"
+        "GitHub App と GitHub Actions で secret scanning を実行してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert "GitHub Actions シークレット" in candidate_by_surface
+    assert "シークレットまた" not in candidate_by_surface
+    assert ".env ファイル" in candidate_by_surface
+    assert ".env" in candidate_by_surface
+    assert candidate_by_surface[".env"].confidence >= 0.45
+    assert "GITHUB_TOKEN" in candidate_by_surface
+    assert "GitHub App" in candidate_by_surface
+    assert "GitHub Actions" in candidate_by_surface
+    assert "secret scanning" in candidate_by_surface
+
+
+def test_concept_candidate_extractor_skips_url_derived_tokens() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "詳細は /actions/security-guides/encrypted-secrets を参照してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_surfaces = {candidate.surface for candidate in candidates}
+
+    assert "/actions/security-guides/encrypted-secrets" not in candidate_surfaces
+
+
+def test_concept_candidate_extractor_scores_roles_above_unscoped_candidates() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "利用者が token を更新してください。ガイドを参照。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert candidate_by_surface["token"].confidence > candidate_by_surface["ガイド"].confidence
+
+
+def test_concept_candidate_extractor_penalizes_reference_adjacent_candidates() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "token を更新してください。手順 参照。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert candidate_by_surface["手順"].confidence < candidate_by_surface["token"].confidence
+
+
 def test_concept_candidate_extractor_scores_heading_and_reappearance() -> None:
     _, analysis_fragments = _build_analysis_fragments(
         "# Token 管理\n\n"

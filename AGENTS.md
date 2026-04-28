@@ -59,6 +59,8 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - bootstrap / extract を別系統として固定せず、`FullPipeline` の部分実行として整合させる
 - 入力の基本は元文書のみとし、seed を必須入力にしない
 - bootstrap の語彙候補をコードに直書きし続けない
+- 技術文書固有語を base heuristic に過剰に直書きしない
+- domain 固有の意味づけは normalization / profile / resource に寄せる
 - 重い NLP 依存は default runtime に入れず、optional dependency として扱う
 - Sudachi なしでも動く heuristic backend を標準系として育てる
 - NLP 依存を bootstrap / extract の必須条件にしない

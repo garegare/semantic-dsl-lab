@@ -23,6 +23,7 @@ class ConceptCandidateRecord:
     evidence: list[str]
     roles: list[ConceptRole]
     heading_paths: list[list[str]]
+    feature_tags: list[str]
     first_fragment_index: int | None
     confidence_signal: float = 0.0
 
@@ -74,6 +75,18 @@ class ConceptCandidateExtractor:
         "必要",
         "機能",
         "状態",
+        "これら",
+        "従って",
+        "また",
+        "など",
+        "ください",
+        "きます",
+        "詳細",
+        "参照",
+        "参照する",
+        "ご覧ください",
+        "プラクティス",
+        "必ず",
     }
     CONDITIONAL_CUES = {"場合", "とき", "時", "際"}
     ACTION_SUFFIXES = (
@@ -113,7 +126,7 @@ class ConceptCandidateExtractor:
 
     @staticmethod
     def _sanitize_surface(text: str) -> str:
-        return re.sub(r"\s+", " ", text.strip(" \t\r\n-:;,.()[]{}"))
+        return re.sub(r"\s+", " ", text.strip(" \t\r\n-:;,()[]{}"))
 
     @classmethod
     def _matches_variant(cls, text: str, variant: str) -> bool:
@@ -215,7 +228,11 @@ class ConceptCandidateExtractor:
 
     @staticmethod
     def _is_content_token(token: ParsedToken) -> bool:
-        return token.pos in {"noun", "proper_noun", "verb"} and not token.is_stopword
+        return (
+            token.pos in {"noun", "proper_noun", "verb", "code"}
+            and not token.is_stopword
+            and "url_derived" not in token.features
+        )
 
     @staticmethod
     def _gap_is_only_spacing(
@@ -311,7 +328,10 @@ class ConceptCandidateExtractor:
             evidence_surface=parse_result.text[token.char_start : token.char_end],
             roles=ConceptCandidateFeatures.infer_roles(token, particle_after, next_tokens),
             confidence=0.32 + (0.1 if concept_type in {"action", "event"} else 0.0),
-            evidence_tags=("source:token",),
+            evidence_tags=(
+                "source:token",
+                *tuple(f"feature:{feature}" for feature in token.features),
+            ),
         )
 
     @staticmethod
@@ -366,7 +386,12 @@ class ConceptCandidateExtractor:
                     concept_type="entity",
                     evidence_surface=chunk.surface,
                     confidence=max(0.35, chunk.score),
-                    evidence_tags=("source:chunk", f"chunk_type:{chunk.chunk_type}"),
+                    evidence_tags=(
+                        "source:chunk",
+                        f"chunk_type:{chunk.chunk_type}",
+                        "feature:noun_chunk",
+                        *tuple(f"feature:{feature}" for feature in chunk.features),
+                    ),
                 ),
             )
 
@@ -420,7 +445,10 @@ class ConceptCandidateExtractor:
                             concept_type="entity",
                             evidence_surface=evidence_surface,
                             confidence=0.45,
-                            evidence_tags=("source:compound_token",),
+                            evidence_tags=(
+                                "source:compound_token",
+                                "feature:noun_chunk",
+                            ),
                         ),
                     )
                     covered_indices.update(range(index, compound_last_index + 1))
@@ -486,6 +514,7 @@ class ConceptCandidateExtractor:
                         evidence=[],
                         roles=[],
                         heading_paths=[],
+                        feature_tags=[],
                         first_fragment_index=fragment_index,
                         confidence_signal=0.0,
                     ),
@@ -541,6 +570,7 @@ class ConceptCandidateExtractor:
                         evidence=[],
                         roles=[],
                         heading_paths=[],
+                        feature_tags=[],
                         first_fragment_index=fragment_index,
                         confidence_signal=0.0,
                     )
@@ -582,6 +612,9 @@ class ConceptCandidateExtractor:
                 for role in heuristic_match.roles:
                     if role not in record.roles:
                         record.roles.append(role)
+                for feature_tag in heuristic_match.evidence_tags:
+                    if feature_tag not in record.feature_tags:
+                        record.feature_tags.append(feature_tag)
                 if "tool" in record.roles and "object" in record.roles:
                     record.roles = [role for role in record.roles if role != "object"]
                 record.confidence_signal = max(
@@ -622,6 +655,7 @@ class ConceptCandidateExtractor:
                             occurrence_count=occurrence_count,
                             heading_path_count=len(record.heading_paths),
                             roles=record.roles,
+                            feature_tags=record.feature_tags,
                             first_fragment_index=record.first_fragment_index,
                         )
                         + min(record.confidence_signal * 0.12, 0.1),

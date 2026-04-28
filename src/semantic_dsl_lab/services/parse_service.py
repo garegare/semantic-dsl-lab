@@ -39,7 +39,14 @@ class ParseService:
         "も",
     )
     SYMBOLS = set("、。,.()[]{}「」『』【】!?:;|/-")
-    STOPWORDS = {"こと", "ため", "とき", "もの", "場合", "必要", "機能", "状態"}
+    BASE_STOPWORDS = {"こと", "ため", "とき", "もの", "場合", "必要", "機能", "状態"}
+    DISCOURSE_MARKERS = {"これら", "従って", "また", "など", "ください", "きます", "プラクティス"}
+    REFERENCE_MARKERS = {"詳細", "参照", "ご覧ください"}
+    OBLIGATION_SIGNALS = {"必ず"}
+    REFERENCE_PRONOUNS = {"これら"}
+    SENTENCE_END_FUNCTION_WORDS = {"ください", "きます", "ご覧ください"}
+    CHUNK_BOUNDARY_TERMS = DISCOURSE_MARKERS | REFERENCE_MARKERS
+    STOPWORDS = BASE_STOPWORDS | DISCOURSE_MARKERS | REFERENCE_MARKERS | OBLIGATION_SIGNALS
     CONDITIONAL_CUES = {"場合", "とき", "時", "際"}
     SAHEN_NOUN_HINTS = {
         "共有",
@@ -112,6 +119,12 @@ class ParseService:
         ("用いた", "用いる"),
         ("用いる", "用いる"),
     )
+    PREDICATE_PHRASE_PATTERNS = (
+        re.compile(
+            r"^(?P<surface>(?P<stem>[一-龯ぁ-んァ-ヶーA-Za-z0-9_.-]+)"
+            r"することを検討してください)"
+        ),
+    )
     JAPANESE_WORD_RE = re.compile(r"[一-龯ぁ-んァ-ヶーA-Za-z0-9_.-]+")
     ENGLISH_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
     NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
@@ -120,7 +133,7 @@ class ParseService:
     )
     URL_TOKEN_RE = re.compile(r"(?:https?://\S+|/[A-Za-z0-9._~/%+-]+)")
     ASCII_TOKEN_RE = re.compile(r"[A-Za-z0-9._-]+")
-    REFERENCE_LIKE_SURFACES = {"詳しくは", "参照してください", "参照", "詳細"}
+    REFERENCE_LIKE_SURFACES = {"詳しくは", "参照してください", "参照", "詳細", "ご覧ください"}
     TOOL_PREDICATES = {"使う", "使用する", "利用する", "用いる"}
     RESULT_CUES = {"対象外", "不要", "無効"}
 
@@ -197,6 +210,35 @@ class ParseService:
             or self._match_particle(text, index) is not None
         )
 
+    @classmethod
+    def _special_surface_features(cls, surface: str) -> list[str]:
+        features: list[str] = []
+        if surface in cls.DISCOURSE_MARKERS:
+            features.append("discourse_marker")
+        if surface in cls.REFERENCE_MARKERS:
+            features.append("reference_marker")
+        if surface in cls.REFERENCE_PRONOUNS:
+            features.append("reference_pronoun")
+        if surface in cls.OBLIGATION_SIGNALS:
+            features.append("obligation_signal")
+        if surface in cls.SENTENCE_END_FUNCTION_WORDS:
+            features.append("sentence_end_function")
+        if surface in cls.CHUNK_BOUNDARY_TERMS:
+            features.append("chunk_boundary")
+        return cls._dedupe(features)
+
+    def _match_special_term(self, text: str, index: int) -> str | None:
+        for surface in sorted(self.STOPWORDS, key=len, reverse=True):
+            end_index = index + len(surface)
+            if not text.startswith(surface, index):
+                continue
+            if (
+                self._is_boundary(text, end_index)
+                or self._match_special_term(text, end_index) is not None
+            ):
+                return surface
+        return None
+
     def _match_particle(self, text: str, index: int) -> str | None:
         for particle in self.PARTICLES:
             if text.startswith(particle, index):
@@ -208,6 +250,8 @@ class ParseService:
             return None
         end = index
         while end < len(text):
+            if end > index and self._match_special_term(text, end) is not None:
+                break
             char = text[end]
             if char.isspace() or char in self.SYMBOLS:
                 break
@@ -250,6 +294,30 @@ class ParseService:
 
     def _match_predicate(self, text: str, index: int) -> tuple[str, str, list[str]] | None:
         remaining = text[index:]
+        for signal in self.OBLIGATION_SIGNALS:
+            if remaining.startswith(signal):
+                nested = self._match_predicate(text, index + len(signal))
+                if nested is not None:
+                    surface, lemma, features = nested
+                    return (
+                        f"{signal}{surface}",
+                        lemma,
+                        self._dedupe([*features, "obligation_signal"]),
+                    )
+
+        for pattern in self.PREDICATE_PHRASE_PATTERNS:
+            match = pattern.match(remaining)
+            if match is None:
+                continue
+            surface = match.group("surface")
+            if not self._is_boundary(text, index + len(surface)):
+                continue
+            lemma, features = self._normalize_predicate_lemma(
+                match.group("stem"),
+                "することを検討してください",
+            )
+            return surface, lemma, features
+
         for surface, lemma in self.EXACT_PREDICATE_REWRITES:
             allow_continuation = (
                 lemma in self.TOOL_PREDICATES
@@ -293,13 +361,6 @@ class ParseService:
             if char.isspace():
                 index += 1
                 continue
-            if char in self.SYMBOLS:
-                tokens.append(
-                    self._build_token(token_index, char, char, "symbol", index, index + 1)
-                )
-                token_index += 1
-                index += 1
-                continue
 
             url_match = self.URL_TOKEN_RE.match(text, index)
             if url_match is not None:
@@ -319,6 +380,39 @@ class ParseService:
                 index = url_match.end()
                 continue
 
+            code_match = self.CODE_TOKEN_RE.match(text, index)
+            if code_match is not None:
+                surface = code_match.group(0)
+                features = ["code_span"]
+                if surface.isupper():
+                    features.append("uppercase")
+                if surface.startswith("."):
+                    features.append("file_token")
+                if "_" in surface and surface.upper() == surface:
+                    features.append("constant_token")
+                tokens.append(
+                    self._build_token(
+                        token_index,
+                        surface,
+                        surface,
+                        "code",
+                        code_match.start(),
+                        code_match.end(),
+                        features=features,
+                    )
+                )
+                token_index += 1
+                index = code_match.end()
+                continue
+
+            if char in self.SYMBOLS:
+                tokens.append(
+                    self._build_token(token_index, char, char, "symbol", index, index + 1)
+                )
+                token_index += 1
+                index += 1
+                continue
+
             particle = self._match_particle(text, index)
             if particle is not None:
                 tokens.append(
@@ -333,6 +427,24 @@ class ParseService:
                 )
                 token_index += 1
                 index += len(particle)
+                continue
+
+            special_term = self._match_special_term(text, index)
+            if special_term is not None:
+                tokens.append(
+                    self._build_token(
+                        token_index,
+                        special_term,
+                        special_term,
+                        "other",
+                        index,
+                        index + len(special_term),
+                        features=self._special_surface_features(special_term),
+                        is_stopword=True,
+                    )
+                )
+                token_index += 1
+                index += len(special_term)
                 continue
 
             predicate = self._match_predicate(text, index)
@@ -353,27 +465,6 @@ class ParseService:
                 index += len(surface)
                 continue
 
-            code_match = self.CODE_TOKEN_RE.match(text, index)
-            if code_match is not None:
-                surface = code_match.group(0)
-                features = ["code_span"]
-                if surface.isupper():
-                    features.append("uppercase")
-                tokens.append(
-                    self._build_token(
-                        token_index,
-                        surface,
-                        surface,
-                        "code",
-                        code_match.start(),
-                        code_match.end(),
-                        features=features,
-                    )
-                )
-                token_index += 1
-                index = code_match.end()
-                continue
-
             english_match = self.ENGLISH_WORD_RE.match(text, index)
             if english_match is not None:
                 surface = english_match.group(0)
@@ -385,6 +476,7 @@ class ParseService:
                         "noun",
                         english_match.start(),
                         english_match.end(),
+                        features=(["mixed_english_token"] if re.search(r"[A-Z]", surface) else []),
                     )
                 )
                 token_index += 1
@@ -418,6 +510,7 @@ class ParseService:
                         "noun",
                         index,
                         index + len(term_surface),
+                        features=self._special_surface_features(term_surface),
                         is_stopword=term_surface in self.STOPWORDS,
                     )
                 )
@@ -436,9 +529,9 @@ class ParseService:
     def _chunk_joiner(self, left: ParsedToken, right: ParsedToken, gap: str) -> str:
         if not gap:
             return ""
-        if self._is_ascii_like(left.surface) and self._is_ascii_like(right.surface):
+        if gap.strip() == "":
             return " "
-        return ""
+        return gap
 
     def _build_chunk_surface(self, text: str, chunk_tokens: list[ParsedToken]) -> str:
         parts = [chunk_tokens[0].surface]
@@ -462,6 +555,7 @@ class ParseService:
         chunk_type: str,
         surface: str,
         lemma: str,
+        chunk_features: list[str],
     ) -> float:
         score = 0.35
         if len(chunk_tokens) > 1:
@@ -474,12 +568,22 @@ class ParseService:
             score += 0.2
         if any("uppercase" in token.features for token in chunk_tokens):
             score += 0.2
+        if "file_token" in chunk_features or "constant_token" in chunk_features:
+            score += 0.18
+        if "mixed_english_phrase" in chunk_features:
+            score += 0.08
         if len(chunk_tokens) == 1 and len(surface) <= 2 and not self._is_ascii_like(surface):
             score -= 0.1
         if any(token.is_stopword for token in chunk_tokens):
             score -= 0.3
         if any("url_derived" in token.features for token in chunk_tokens):
             score -= 0.5
+        if "discourse_neighbor" in chunk_features:
+            score -= 0.08
+        if "reference_neighbor" in chunk_features:
+            score -= 0.12
+        if "sentence_end_neighbor" in chunk_features:
+            score -= 0.08
         if any(reference in surface for reference in self.REFERENCE_LIKE_SURFACES):
             score -= 0.5
         if fragment.heading_path:
@@ -499,7 +603,14 @@ class ParseService:
         for token_index, token in enumerate(tokens):
             if token.pos != "verb":
                 continue
-            score = self._score_chunk(fragment, [token], "predicate", token.surface, token.lemma)
+            score = self._score_chunk(
+                fragment,
+                [token],
+                "predicate",
+                token.surface,
+                token.lemma,
+                list(token.features),
+            )
             spans.append(
                 _ChunkSpan(
                     chunk=ParsedChunk(
@@ -541,6 +652,34 @@ class ParseService:
             chunk_type: Literal["noun_chunk", "code"] = (
                 "code" if all(token.pos == "code" for token in chunk_tokens) else "noun_chunk"
             )
+            chunk_features = self._dedupe(
+                [feature for candidate in chunk_tokens for feature in candidate.features]
+            )
+            if (
+                len(chunk_tokens) > 1
+                and all(
+                    token.pos == "noun" and self._is_ascii_like(token.surface)
+                    for token in chunk_tokens
+                )
+            ):
+                chunk_features.append("mixed_english_phrase")
+            previous_neighbor: ParsedToken | None = tokens[index - 1] if index > 0 else None
+            next_neighbor: ParsedToken | None = (
+                tokens[end_index + 1] if end_index + 1 < len(tokens) else None
+            )
+            adjacent_features = {
+                feature
+                for candidate in (previous_neighbor, next_neighbor)
+                if candidate is not None
+                for feature in candidate.features
+            }
+            if "discourse_marker" in adjacent_features:
+                chunk_features.append("discourse_neighbor")
+            if "reference_marker" in adjacent_features or "reference_pronoun" in adjacent_features:
+                chunk_features.append("reference_neighbor")
+            if "sentence_end_function" in adjacent_features:
+                chunk_features.append("sentence_end_neighbor")
+            chunk_features = self._dedupe(chunk_features)
 
             spans.append(
                 _ChunkSpan(
@@ -559,14 +698,9 @@ class ParseService:
                             chunk_type,
                             chunk_surface,
                             chunk_surface,
+                            chunk_features,
                         ),
-                        features=self._dedupe(
-                            [
-                                feature
-                                for candidate in chunk_tokens
-                                for feature in candidate.features
-                            ]
-                        ),
+                        features=chunk_features,
                     ),
                     start_index=index,
                     end_index=end_index,
@@ -798,8 +932,13 @@ class ParseService:
                 features.append("uppercase")
             if re.fullmatch(self.CODE_TOKEN_RE, morpheme.surface()) is not None:
                 features.append("code_span")
+                if morpheme.surface().startswith("."):
+                    features.append("file_token")
+                if "_" in morpheme.surface() and morpheme.surface().upper() == morpheme.surface():
+                    features.append("constant_token")
                 if mapped_pos == "noun":
                     mapped_pos = "code"
+            features.extend(self._special_surface_features(morpheme.surface()))
             tokens.append(
                 self._build_token(
                     token_index,
@@ -809,7 +948,7 @@ class ParseService:
                     morpheme.begin(),
                     morpheme.end(),
                     pos_detail=pos_detail,
-                    features=features,
+                    features=self._dedupe(features),
                     is_stopword=morpheme.surface() in self.STOPWORDS,
                 )
             )

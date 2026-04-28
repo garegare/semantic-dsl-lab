@@ -78,20 +78,53 @@ class ConceptCandidateFeatures:
         occurrence_count: int,
         heading_path_count: int,
         roles: list[ConceptRole],
+        feature_tags: list[str],
         first_fragment_index: int | None,
     ) -> float:
-        score = 0.28
+        score = 0.24
         score += min(0.08 * occurrence_count, 0.24)
         if heading_path_count:
             score += 0.08
         if first_fragment_index == 0:
             score += 0.04
         if roles:
-            score += 0.04
+            score += 0.08
             if len(roles) == 1:
                 score += 0.03
+        if "feature:noun_chunk" in feature_tags:
+            score += 0.06
+        if (
+            "chunk_type:code" in feature_tags
+            or "feature:code_span" in feature_tags
+            or "feature:file_token" in feature_tags
+            or "feature:constant_token" in feature_tags
+        ):
+            score += 0.08
         if suggested_type in {"action", "event"} and any(alias != surface for alias in aliases):
             score += 0.06
         if evidence_count >= 2:
             score += 0.04
-        return min(score, 0.88)
+        if occurrence_count == 1 and len(surface) <= 3 and not re.search(r"[A-Za-z]", surface):
+            score -= 0.08
+        if any(
+            tag in feature_tags
+            for tag in (
+                "feature:discourse_neighbor",
+                "feature:discourse_marker",
+                "feature:reference_pronoun",
+            )
+        ):
+            score -= 0.08
+        if any(
+            tag in feature_tags
+            for tag in ("feature:reference_neighbor", "feature:reference_marker")
+        ):
+            score -= 0.12
+        if "feature:url_derived" in feature_tags:
+            score -= 0.25
+        if any(
+            tag in feature_tags
+            for tag in ("feature:sentence_end_neighbor", "feature:sentence_end_function")
+        ):
+            score -= 0.08
+        return max(0.0, min(score, 0.88))

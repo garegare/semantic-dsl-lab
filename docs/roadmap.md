@@ -82,6 +82,7 @@ MVP としては次まで入った状態を完了に近い基盤とみなす。
 
 現状評価は ★。`ResourceBootstrapPipeline` と `BootstrapDraftCompiler` はあるが、語彙候補の seed 依存、人間確認結果の反映、approved resource 反映導線が未完成。
 heuristic ParseService の述語正規化・複合名詞 chunk・助詞パターン shallow role により、Sudachi なしでも「語彙・表現の洗い出し」を ☆ 寄りへ進める。
+次の seed なし bootstrap 改善では、stopword / 文機能語 feature、chunk boundary 制御、一般述語の正規化、code / file token handling、score 補正を base heuristic に追加し、技術文書固有の意味づけは normalization / profile 側へ寄せる。
 
 ## profile_improvement_candidates
 

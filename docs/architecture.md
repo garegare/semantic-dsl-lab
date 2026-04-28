@@ -130,6 +130,7 @@ source_text
 - `DraftEvaluationService`: approved resource と temporary resource で `ExtractionPipeline` を再実行し、Rule / fallback / review 件数を比較する
 - `FragmentValidationService`: AST 前段として十分か、どの文脈が足りないかを判定する
 - `ParseService`: 形態素解析・係り受け解析の結果を扱う。tokenizer 自体は backend ごとに切り替えるが、`chunks` / `shallow_roles` は共通後処理で組み立てる。default は heuristic backend で、`tokens` に加えて `chunks` / `shallow_roles` を返す。Sudachi backend は optional で、Sudachi tokenization 後も同じ後処理で chunk / shallow role を補完する
+  base heuristic には、stopword / discourse marker / reference marker の feature 付与、chunk boundary 制御、述語正規化、code/file token 検出のような汎用仕組みだけを置く。`GitHub Actions` や `secret scanning` のような技術語の意味づけや cross-layer canonicalization は profile / normalization / resource 側へ寄せ、heuristic 本体へ過剰に固定語彙を直書きしない
 - `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する。table では `table_header` に加えて `column_header` / `row_header` / `table_row_context` / `table_cell_context` を将来拡張用の文脈として保持し、正規化 cluster の alias 展開と action-result bridge もここで利用する
 - `TemplateMatchService`: 既知テンプレートとの照合を行う
 - `TemplateMatchService`: 既知テンプレートとの照合を行う。`T009` は表意味解析の暫定 template として扱い、MVP では review 前提で使う
@@ -164,6 +165,7 @@ source_text
 - bootstrap candidate は人間承認前提で扱い、approved concept / template / profile を直接更新しない。
 - bootstrap 語彙候補向けに AI 整理を入れる場合も、文書全体ではなく候補語・短い周辺文・見出し程度の局所 payload だけを扱う。
 - heuristic ParseService は lightweight backend のまま、述語正規化・複合名詞 chunk・助詞パターン shallow role で bootstrap 前段の候補品質を上げる。Sudachi は必須化しない。
+- bootstrap 品質改善では、base heuristic は「汎用な検出機構と feature 抽出」を担当し、domain 固有の語彙意味づけや alias 収束は normalization / profile / resource で吸収する。必要に応じて technical document 向けの最低限の検出パターンは入れてよいが、正規化 canonical や policy 的な意味は base heuristic に埋め込まない。
 - `ParseResult` の shape は backend で変えない。`tokens` は backend 依存でも、`chunks` / `shallow_roles` は常に同じ DTO として返す。
 - `include-candidates` は検証用途に限る。candidate status を temporary resource に混ぜても approved resource へ反映した扱いにしない。
 - generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
