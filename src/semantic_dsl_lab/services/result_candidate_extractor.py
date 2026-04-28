@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from semantic_dsl_lab.models.bootstrap import ResultCandidate
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.result_type import ResultType
+from semantic_dsl_lab.services.normalization_service import NormalizationService
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,9 @@ class ResultCandidateExtractor:
     def _normalize_surface(text: str) -> str:
         return re.sub(r"\s+", " ", text.strip().lower())
 
+    def __init__(self) -> None:
+        self.normalization_service = NormalizationService()
+
     @classmethod
     def _matches_variant(cls, text: str, variant: str) -> bool:
         if re.search(r"[A-Za-z]", variant):
@@ -67,7 +71,7 @@ class ResultCandidateExtractor:
     ) -> list[ResultCandidate]:
         """既知 result にない outcome 表現を draft 候補化する。"""
         known_surfaces = {
-            self._normalize_surface(surface)
+            self._normalize_surface(self.normalization_service.normalize_surface(surface, "result"))
             for result in existing_results
             for surface in [result.canonical_name, *result.aliases]
         }
@@ -75,7 +79,7 @@ class ResultCandidateExtractor:
 
         for fragment in analysis_fragments:
             for spec in self.RESULT_SPECS:
-                canonical = spec.canonical
+                canonical = self.normalization_service.normalize_surface(spec.canonical, "result")
                 if self._normalize_surface(canonical) in known_surfaces:
                     continue
                 matched_variants = [

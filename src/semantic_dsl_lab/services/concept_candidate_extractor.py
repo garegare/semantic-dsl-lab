@@ -8,6 +8,7 @@ from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.parse import ParsedToken, ParseResult
 from semantic_dsl_lab.services.concept_candidate_features import ConceptCandidateFeatures
+from semantic_dsl_lab.services.normalization_service import NormalizationService
 
 
 @dataclass
@@ -100,6 +101,7 @@ class ConceptCandidateExtractor:
 
     def __init__(self, concept_seed_entries: list[ConceptSeedEntry] | None = None) -> None:
         self.concept_seed_entries = concept_seed_entries or []
+        self.normalization_service = NormalizationService()
 
     @staticmethod
     def _normalize_surface(text: str) -> str:
@@ -316,7 +318,9 @@ class ConceptCandidateExtractor:
         """辞書未収載の surface を候補化する。"""
         known_concept_ids = {concept.concept_id for concept in existing_concepts}
         known_surfaces = {
-            self._normalize_surface(surface)
+            self._normalize_surface(
+                self.normalization_service.normalize_surface(surface, "concept")
+            )
             for concept in existing_concepts
             for surface in [concept.canonical_name, *concept.aliases]
         }
@@ -324,7 +328,7 @@ class ConceptCandidateExtractor:
 
         for fragment_index, fragment in enumerate(analysis_fragments):
             for spec in self.concept_seed_entries:
-                canonical = spec.canonical
+                canonical = self.normalization_service.normalize_surface(spec.canonical, "concept")
                 if spec.concept_id in known_concept_ids:
                     continue
                 if self._normalize_surface(canonical) in known_surfaces:
@@ -375,15 +379,19 @@ class ConceptCandidateExtractor:
                 else self._extract_heuristic_matches(fragment)
             )
             for heuristic_match in heuristic_matches:
-                normalized_surface = self._normalize_surface(heuristic_match.surface)
+                canonical_surface = self.normalization_service.normalize_surface(
+                    heuristic_match.surface,
+                    "concept",
+                )
+                normalized_surface = self._normalize_surface(canonical_surface)
                 if normalized_surface in known_surfaces:
                     continue
                 existing_record = aggregated.get(normalized_surface)
                 if existing_record is None:
                     record = ConceptCandidateRecord(
-                        surface=heuristic_match.surface,
+                        surface=canonical_surface,
                         suggested_concept_id=self._build_auto_concept_id(
-                            heuristic_match.surface
+                            canonical_surface
                         ),
                         suggested_type=heuristic_match.concept_type,
                         aliases=[],

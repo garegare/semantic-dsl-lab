@@ -128,6 +128,22 @@ def test_concept_candidate_extractor_finds_terms_without_seed_entries() -> None:
     )
 
 
+def test_concept_candidate_extractor_applies_normalization_dictionary() -> None:
+    _, analysis_fragments = _build_analysis_fragments("トークンを共有しないでください。")
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert "token" in candidate_by_surface
+    assert "トークン" in candidate_by_surface["token"].aliases
+    assert candidate_by_surface["共有する"].suggested_type == "action"
+
+
 def test_concept_candidate_extractor_builds_compound_entities_without_seed_entries() -> None:
     _, analysis_fragments = _build_analysis_fragments(
         "管理者アカウントを監査ログに記録してください。"
@@ -205,7 +221,15 @@ def test_template_candidate_extractor_builds_when_candidate() -> None:
         "漏えいした場合は token を取り消してください。"
     )
 
-    candidates = TemplateCandidateExtractor().extract(analysis_fragments)
+    concept_candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+    candidates = TemplateCandidateExtractor().extract(
+        analysis_fragments,
+        concept_candidates=concept_candidates,
+    )
 
     assert any(
         candidate.suggested_output_op == "WHEN"
@@ -234,6 +258,57 @@ def test_profile_candidate_extractor_builds_instruction_and_prohibition_rules() 
     assert any(
         candidate.pattern == ".+しないでください"
         and candidate.effect == "mark_as_prohibition"
+        for candidate in candidates
+    )
+
+
+def test_template_candidate_extractor_expands_requirement_slots_from_roles() -> None:
+    _, analysis_fragments = _build_analysis_fragments("利用者は管理者に承認を必要とする。")
+
+    concept_candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+    candidates = TemplateCandidateExtractor().extract(
+        analysis_fragments,
+        concept_candidates=concept_candidates,
+    )
+
+    assert any(
+        candidate.pattern_text == "〜を必要とする"
+        and candidate.suggested_output_op == "SHALL"
+        and "target" in candidate.required_slots
+        for candidate in candidates
+    )
+
+
+def test_profile_candidate_extractor_builds_exception_and_requirement_rules() -> None:
+    blocks, analysis_fragments = _build_analysis_fragments(
+        "# 例外\n\n"
+        "ただし管理者アカウントは対象外とする。\n"
+        "初期化時は承認を必要とする。"
+    )
+
+    concept_candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+    candidates = ProfileCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        document_blocks=blocks,
+        concept_candidates=concept_candidates,
+    )
+
+    assert any(
+        candidate.pattern == ".+対象外とする"
+        and candidate.effect == "mark_as_exception_clause"
+        for candidate in candidates
+    )
+    assert any(
+        candidate.pattern == ".+必要とする"
+        and candidate.effect == "mark_as_requirement_clause"
         for candidate in candidates
     )
 

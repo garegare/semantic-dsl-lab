@@ -2,7 +2,7 @@ import re
 from collections import OrderedDict
 from dataclasses import dataclass
 
-from semantic_dsl_lab.models.bootstrap import TemplateCandidate
+from semantic_dsl_lab.models.bootstrap import ConceptCandidate, TemplateCandidate
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 
 
@@ -21,6 +21,8 @@ class TemplateCandidateRecord:
     required_slots: list[str]
     source_fragment_ids: list[str]
     evidence: list[str]
+    concept_signal_count: int
+    heading_signal_count: int
 
 
 class TemplateCandidateExtractor:
@@ -76,6 +78,12 @@ class TemplateCandidateExtractor:
             required_slots=("actor", "action", "object"),
         ),
         TemplateRuleSpec(
+            pattern_text="〜を必要とする",
+            regex=r".+を必要とする",
+            output_op="SHALL",
+            required_slots=("actor", "action", "object"),
+        ),
+        TemplateRuleSpec(
             pattern_text="^You should .+",
             regex=r"(?i)^(you )?should .+",
             output_op="SHOULD",
@@ -89,11 +97,32 @@ class TemplateCandidateExtractor:
         ),
     )
 
-    def extract(self, analysis_fragments: list[AnalysisFragment]) -> list[TemplateCandidate]:
+    @staticmethod
+    def _concepts_by_fragment(
+        concept_candidates: list[ConceptCandidate] | None,
+    ) -> dict[str, list[ConceptCandidate]]:
+        mapping: dict[str, list[ConceptCandidate]] = {}
+        for candidate in concept_candidates or []:
+            for fragment_id in candidate.source_fragment_ids:
+                mapping.setdefault(fragment_id, []).append(candidate)
+        return mapping
+
+    @staticmethod
+    def _append_slot(record: TemplateCandidateRecord, slot: str) -> None:
+        if slot not in record.required_slots:
+            record.required_slots.append(slot)
+
+    def extract(
+        self,
+        analysis_fragments: list[AnalysisFragment],
+        concept_candidates: list[ConceptCandidate] | None = None,
+    ) -> list[TemplateCandidate]:
         """surface pattern から template 候補を作る。"""
         aggregated: OrderedDict[tuple[str, str], TemplateCandidateRecord] = OrderedDict()
+        concepts_by_fragment = self._concepts_by_fragment(concept_candidates)
 
         for fragment in analysis_fragments:
+            fragment_concepts = concepts_by_fragment.get(fragment.fragment_id, [])
             for rule in self.TEMPLATE_RULES:
                 if re.search(rule.regex, fragment.text) is None:
                     continue
@@ -106,6 +135,8 @@ class TemplateCandidateExtractor:
                         required_slots=list(rule.required_slots),
                         source_fragment_ids=[],
                         evidence=[],
+                        concept_signal_count=0,
+                        heading_signal_count=0,
                     ),
                 )
                 if fragment.fragment_id not in record.source_fragment_ids:
@@ -113,6 +144,16 @@ class TemplateCandidateExtractor:
                 evidence = f"{fragment.fragment_id}:{fragment.text}"
                 if evidence not in record.evidence:
                     record.evidence.append(evidence)
+                if any("target" in concept.roles for concept in fragment_concepts):
+                    self._append_slot(record, "target")
+                    record.concept_signal_count += 1
+                if rule.output_op == "WHEN" and any(
+                    "event_source" in concept.roles for concept in fragment_concepts
+                ):
+                    self._append_slot(record, "event_source")
+                    record.concept_signal_count += 1
+                if any(concept.heading_paths for concept in fragment_concepts):
+                    record.heading_signal_count += 1
                 break
 
         candidates: list[TemplateCandidate] = []
@@ -127,7 +168,13 @@ class TemplateCandidateExtractor:
                     required_slots=list(record.required_slots),
                     source_fragment_ids=list(record.source_fragment_ids),
                     evidence=list(record.evidence),
-                    confidence=min(0.25 + 0.1 * len(record.source_fragment_ids), 0.65),
+                    confidence=min(
+                        0.25
+                        + 0.1 * len(record.source_fragment_ids)
+                        + 0.03 * record.concept_signal_count
+                        + 0.02 * record.heading_signal_count,
+                        0.75,
+                    ),
                 )
             )
         return candidates

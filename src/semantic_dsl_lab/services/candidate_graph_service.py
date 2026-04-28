@@ -14,10 +14,14 @@ from semantic_dsl_lab.models.document_block import DocumentBlock
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.parse import ParseResult
 from semantic_dsl_lab.models.result_type import ResultType
+from semantic_dsl_lab.services.normalization_service import NormalizationService
 
 
 class CandidateGraphService:
     """解析結果から CandidateGraph を構築する service。"""
+
+    def __init__(self) -> None:
+        self.normalization_service = NormalizationService()
 
     SIGNAL_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("has_exception_clause", ("ただし",)),
@@ -197,12 +201,18 @@ class CandidateGraphService:
         concept_map = {
             alias: concept.concept_id
             for concept in concepts
-            for alias in [concept.canonical_name, *concept.aliases]
+            for alias in self.normalization_service.expand_aliases(
+                [concept.canonical_name, *concept.aliases],
+                "concept",
+            )
         }
         result_map = {
             alias: result.result_id
             for result in results
-            for alias in [result.canonical_name, *result.aliases]
+            for alias in self.normalization_service.expand_aliases(
+                [result.canonical_name, *result.aliases],
+                "result",
+            )
         }
         node_index = 1
 

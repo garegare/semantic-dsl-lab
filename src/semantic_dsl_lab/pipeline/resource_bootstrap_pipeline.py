@@ -99,11 +99,13 @@ class ResourceBootstrapPipeline:
             existing_results=results,
         )
         template_candidates = self.template_candidate_extractor.extract(
-            analysis_fragments=analysis_fragments
+            analysis_fragments=analysis_fragments,
+            concept_candidates=concept_candidates,
         )
         profile_rule_candidates = self.profile_candidate_extractor.extract(
             analysis_fragments=analysis_fragments,
             document_blocks=document_parse_result.blocks,
+            concept_candidates=concept_candidates,
         )
         result = self.bootstrap_review_service.build_result(
             concept_candidates=concept_candidates,

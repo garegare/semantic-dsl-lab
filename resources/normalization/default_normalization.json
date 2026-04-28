@@ -1,0 +1,32 @@
+[
+  {
+    "canonical": "token",
+    "variants": ["tokens", "トークン"],
+    "targets": ["concept"]
+  },
+  {
+    "canonical": "secret",
+    "variants": ["secrets", "シークレット"],
+    "targets": ["concept"]
+  },
+  {
+    "canonical": "credential",
+    "variants": ["credentials", "認証情報"],
+    "targets": ["concept"]
+  },
+  {
+    "canonical": "共有する",
+    "variants": ["共有"],
+    "targets": ["concept"]
+  },
+  {
+    "canonical": "取り消す",
+    "variants": ["取り消", "取り消し", "取消"],
+    "targets": ["concept"]
+  },
+  {
+    "canonical": "取消",
+    "variants": ["キャンセル", "中止"],
+    "targets": ["result"]
+  }
+]

@@ -1,4 +1,5 @@
 from semantic_dsl_lab.config import RESOURCES_DIR
+from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
@@ -147,3 +148,23 @@ def test_default_templates_do_not_emit_set_or_clear() -> None:
     templates = TemplateRepository().load(RESOURCES_DIR / "templates" / "default_templates.json")
 
     assert all(template.output_op not in {"SET", "CLEAR"} for template in templates)
+
+
+def test_candidate_graph_matches_normalized_concept_aliases() -> None:
+    _, analysis_fragments = create_fragments("トークンを共有しないでください。")
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[
+            Concept(
+                concept_id="C_TOKEN",
+                type="entity",
+                canonical_name="token",
+                aliases=[],
+            )
+        ],
+        results=[],
+    )
+
+    assert any(node.concept_id == "C_TOKEN" and node.surface == "トークン" for node in graph.nodes)

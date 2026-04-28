@@ -2,7 +2,7 @@ import re
 from collections import OrderedDict
 from dataclasses import dataclass
 
-from semantic_dsl_lab.models.bootstrap import ProfileRuleCandidate
+from semantic_dsl_lab.models.bootstrap import ConceptCandidate, ProfileRuleCandidate
 from semantic_dsl_lab.models.document_block import DocumentBlock
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 
@@ -22,6 +22,8 @@ class ProfileCandidateRecord:
     target_layer: str
     source_fragment_ids: list[str]
     evidence: list[str]
+    concept_signal_count: int = 0
+    heading_signal_count: int = 0
 
 
 class ProfileCandidateExtractor:
@@ -64,17 +66,48 @@ class ProfileCandidateExtractor:
             target_layer="analysis_fragment",
             regex=r"(?i)^if .+",
         ),
+        ProfileRuleSpec(
+            pattern=".+対象外とする",
+            effect="mark_as_exception_clause",
+            target_layer="analysis_fragment",
+            regex=r".+対象外とする",
+        ),
+        ProfileRuleSpec(
+            pattern=".+必要とする",
+            effect="mark_as_requirement_clause",
+            target_layer="analysis_fragment",
+            regex=r".+必要とする",
+        ),
+        ProfileRuleSpec(
+            pattern=".+必要があります",
+            effect="mark_as_requirement_clause",
+            target_layer="analysis_fragment",
+            regex=r".+必要があります",
+        ),
     )
+
+    @staticmethod
+    def _concepts_by_fragment(
+        concept_candidates: list[ConceptCandidate] | None,
+    ) -> dict[str, list[ConceptCandidate]]:
+        mapping: dict[str, list[ConceptCandidate]] = {}
+        for candidate in concept_candidates or []:
+            for fragment_id in candidate.source_fragment_ids:
+                mapping.setdefault(fragment_id, []).append(candidate)
+        return mapping
 
     def extract(
         self,
         analysis_fragments: list[AnalysisFragment],
         document_blocks: list[DocumentBlock],
+        concept_candidates: list[ConceptCandidate] | None = None,
     ) -> list[ProfileRuleCandidate]:
         """分割や文脈補助に使えそうな profile rule 候補を返す。"""
         aggregated: OrderedDict[tuple[str, str, str], ProfileCandidateRecord] = OrderedDict()
+        concepts_by_fragment = self._concepts_by_fragment(concept_candidates)
 
         for fragment in analysis_fragments:
+            fragment_concepts = concepts_by_fragment.get(fragment.fragment_id, [])
             for rule in self.FRAGMENT_RULES:
                 if re.search(rule.regex, fragment.text) is None:
                     continue
@@ -87,6 +120,8 @@ class ProfileCandidateExtractor:
                         target_layer=rule.target_layer,
                         source_fragment_ids=[],
                         evidence=[],
+                        concept_signal_count=0,
+                        heading_signal_count=0,
                     ),
                 )
                 if fragment.fragment_id not in record.source_fragment_ids:
@@ -94,6 +129,10 @@ class ProfileCandidateExtractor:
                 evidence = f"{fragment.fragment_id}:{fragment.text}"
                 if evidence not in record.evidence:
                     record.evidence.append(evidence)
+                if any(concept.roles for concept in fragment_concepts):
+                    record.concept_signal_count += 1
+                if any(concept.heading_paths for concept in fragment_concepts):
+                    record.heading_signal_count += 1
                 break
 
         if any(block.block_type == "note" for block in document_blocks):
@@ -140,7 +179,13 @@ class ProfileCandidateExtractor:
                     target_layer=record.target_layer,
                     source_fragment_ids=list(record.source_fragment_ids),
                     evidence=list(record.evidence),
-                    confidence=min(0.25 + 0.1 * len(record.evidence), 0.7),
+                    confidence=min(
+                        0.25
+                        + 0.1 * len(record.evidence)
+                        + 0.03 * record.concept_signal_count
+                        + 0.02 * record.heading_signal_count,
+                        0.8,
+                    ),
                 )
             )
         return candidates
