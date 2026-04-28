@@ -2,7 +2,15 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-ConceptRole = Literal["actor", "object", "target", "event_source", "topic"]
+ConceptRole = Literal[
+    "actor",
+    "object",
+    "target",
+    "event_source",
+    "topic",
+    "tool",
+    "context",
+]
 
 
 class ConceptCandidate(BaseModel):

@@ -24,6 +24,7 @@ class ConceptCandidateRecord:
     roles: list[ConceptRole]
     heading_paths: list[list[str]]
     first_fragment_index: int | None
+    confidence_signal: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,8 @@ class HeuristicConceptMatch:
     concept_type: str
     evidence_surface: str
     roles: tuple[ConceptRole, ...] = ()
+    confidence: float = 0.0
+    evidence_tags: tuple[str, ...] = ()
 
 
 class ConceptCandidateExtractor:
@@ -137,7 +140,39 @@ class ConceptCandidateExtractor:
 
     @classmethod
     def _heuristic_type_priority(cls, concept_type: str) -> int:
-        return {"event": 3, "action": 2, "entity": 1}.get(concept_type, 0)
+        return {"event": 4, "action": 3, "result": 2, "entity": 1}.get(concept_type, 0)
+
+    @staticmethod
+    def _merge_match(
+        existing: HeuristicConceptMatch | None,
+        candidate: HeuristicConceptMatch,
+    ) -> HeuristicConceptMatch:
+        if existing is None:
+            return candidate
+        concept_type = existing.concept_type
+        if candidate.confidence > existing.confidence:
+            evidence_surface = candidate.evidence_surface
+        else:
+            evidence_surface = existing.evidence_surface
+        if candidate.concept_type != existing.concept_type:
+            concept_type = (
+                candidate.concept_type
+                if ConceptCandidateExtractor._heuristic_type_priority(candidate.concept_type)
+                > ConceptCandidateExtractor._heuristic_type_priority(existing.concept_type)
+                else existing.concept_type
+            )
+        return HeuristicConceptMatch(
+            surface=(
+                candidate.surface
+                if candidate.confidence >= existing.confidence
+                else existing.surface
+            ),
+            concept_type=concept_type,
+            evidence_surface=evidence_surface,
+            roles=tuple(dict.fromkeys([*existing.roles, *candidate.roles])),
+            confidence=max(existing.confidence, candidate.confidence),
+            evidence_tags=tuple(dict.fromkeys([*existing.evidence_tags, *candidate.evidence_tags])),
+        )
 
     @classmethod
     def _extract_heuristic_matches(cls, fragment: AnalysisFragment) -> list[HeuristicConceptMatch]:
@@ -154,6 +189,7 @@ class ConceptCandidateExtractor:
                 surface=surface,
                 concept_type=concept_type,
                 evidence_surface=f"{surface}{suffix}",
+                confidence=0.4,
             )
 
         for entity_match in cls.ENTITY_CONTEXT_PATTERN.finditer(fragment.text):
@@ -172,6 +208,7 @@ class ConceptCandidateExtractor:
                 surface=surface,
                 concept_type="entity",
                 evidence_surface=surface,
+                confidence=0.3,
             )
 
         return list(matches.values())
@@ -273,7 +310,36 @@ class ConceptCandidateExtractor:
             concept_type=concept_type,
             evidence_surface=parse_result.text[token.char_start : token.char_end],
             roles=ConceptCandidateFeatures.infer_roles(token, particle_after, next_tokens),
+            confidence=0.32 + (0.1 if concept_type in {"action", "event"} else 0.0),
+            evidence_tags=("source:token",),
         )
+
+    @staticmethod
+    def _concept_roles_from_shallow_role(
+        role: str,
+        evidence: list[str],
+    ) -> tuple[ConceptRole, ...]:
+        if role == "object":
+            return ("object",)
+        if role == "tool":
+            return ("tool", "context")
+        if role == "context":
+            return ("context",)
+        if role == "subject":
+            if any("conditional_subject" == item for item in evidence):
+                return ("event_source", "actor")
+            return ("actor",)
+        return ()
+
+    @staticmethod
+    def _concept_type_from_shallow_role(role: str) -> str:
+        if role == "action":
+            return "action"
+        if role == "event":
+            return "event"
+        if role == "result":
+            return "result"
+        return "entity"
 
     @classmethod
     def _extract_parsed_matches(
@@ -282,6 +348,59 @@ class ConceptCandidateExtractor:
     ) -> list[HeuristicConceptMatch]:
         matches: OrderedDict[str, HeuristicConceptMatch] = OrderedDict()
         covered_indices: set[int] = set()
+
+        for chunk in parse_result.chunks:
+            if chunk.chunk_type not in {"noun_chunk", "code"}:
+                continue
+            normalized_surface = cls._sanitize_surface(
+                cls._normalize_surface(chunk.surface)
+                and chunk.surface
+            )
+            if not normalized_surface or cls._is_stopword(normalized_surface):
+                continue
+            key = cls._normalize_surface(normalized_surface)
+            matches[key] = cls._merge_match(
+                matches.get(key),
+                HeuristicConceptMatch(
+                    surface=normalized_surface,
+                    concept_type="entity",
+                    evidence_surface=chunk.surface,
+                    confidence=max(0.35, chunk.score),
+                    evidence_tags=("source:chunk", f"chunk_type:{chunk.chunk_type}"),
+                ),
+            )
+
+        for shallow_role in parse_result.shallow_roles:
+            surface = cls._sanitize_surface(
+                shallow_role.lemma
+                if shallow_role.role in {"action", "event"}
+                else shallow_role.surface
+            )
+            if not surface or cls._is_stopword(surface):
+                continue
+            key = cls._normalize_surface(surface)
+            matches[key] = cls._merge_match(
+                matches.get(key),
+                HeuristicConceptMatch(
+                    surface=surface,
+                    concept_type=cls._concept_type_from_shallow_role(shallow_role.role),
+                    evidence_surface=shallow_role.surface,
+                    roles=cls._concept_roles_from_shallow_role(
+                        shallow_role.role,
+                        shallow_role.evidence,
+                    ),
+                    confidence=max(0.4, shallow_role.confidence),
+                    evidence_tags=tuple(
+                        dict.fromkeys(
+                            [
+                                "source:shallow_role",
+                                f"role:{shallow_role.role}",
+                                *shallow_role.evidence,
+                            ]
+                        )
+                    ),
+                ),
+            )
 
         for index, token in enumerate(parse_result.tokens):
             compound_surface, compound_last_index = cls._collect_compound_surface(
@@ -293,10 +412,16 @@ class ConceptCandidateExtractor:
                     evidence_surface = parse_result.text[
                         token.char_start : parse_result.tokens[compound_last_index].char_end
                     ]
-                    matches[cls._normalize_surface(normalized_compound)] = HeuristicConceptMatch(
-                        surface=normalized_compound,
-                        concept_type="entity",
-                        evidence_surface=evidence_surface,
+                    key = cls._normalize_surface(normalized_compound)
+                    matches[key] = cls._merge_match(
+                        matches.get(key),
+                        HeuristicConceptMatch(
+                            surface=normalized_compound,
+                            concept_type="entity",
+                            evidence_surface=evidence_surface,
+                            confidence=0.45,
+                            evidence_tags=("source:compound_token",),
+                        ),
                     )
                     covered_indices.update(range(index, compound_last_index + 1))
 
@@ -307,7 +432,8 @@ class ConceptCandidateExtractor:
             match = cls._parsed_token_to_match(token, parse_result, index, next_tokens)
             if match is None:
                 continue
-            matches[cls._normalize_surface(match.surface)] = match
+            key = cls._normalize_surface(match.surface)
+            matches[key] = cls._merge_match(matches.get(key), match)
         return list(matches.values())
 
     def extract(
@@ -361,6 +487,7 @@ class ConceptCandidateExtractor:
                         roles=[],
                         heading_paths=[],
                         first_fragment_index=fragment_index,
+                        confidence_signal=0.0,
                     ),
                 )
                 for variant in matched_variants:
@@ -415,6 +542,7 @@ class ConceptCandidateExtractor:
                         roles=[],
                         heading_paths=[],
                         first_fragment_index=fragment_index,
+                        confidence_signal=0.0,
                     )
                     aggregated[aggregate_key] = record
                 else:
@@ -444,9 +572,22 @@ class ConceptCandidateExtractor:
                 evidence = f"{fragment.fragment_id}:{heuristic_match.evidence_surface}"
                 if evidence not in record.evidence:
                     record.evidence.append(evidence)
+                for evidence_tag in heuristic_match.evidence_tags:
+                    tagged_evidence = (
+                        f"{fragment.fragment_id}:{evidence_tag}:"
+                        f"{heuristic_match.evidence_surface}"
+                    )
+                    if tagged_evidence not in record.evidence:
+                        record.evidence.append(tagged_evidence)
                 for role in heuristic_match.roles:
                     if role not in record.roles:
                         record.roles.append(role)
+                if "tool" in record.roles and "object" in record.roles:
+                    record.roles = [role for role in record.roles if role != "object"]
+                record.confidence_signal = max(
+                    record.confidence_signal,
+                    heuristic_match.confidence,
+                )
                 for heading_path in ConceptCandidateFeatures.heading_paths_for_match(
                     fragment,
                     heuristic_match.surface,
@@ -472,15 +613,19 @@ class ConceptCandidateExtractor:
                     roles=list(record.roles),
                     heading_paths=[list(path) for path in record.heading_paths],
                     occurrence_count=occurrence_count,
-                    confidence=ConceptCandidateFeatures.score_record(
-                        suggested_type=record.suggested_type,
-                        surface=record.surface,
-                        aliases=record.aliases,
-                        evidence_count=len(record.evidence),
-                        occurrence_count=occurrence_count,
-                        heading_path_count=len(record.heading_paths),
-                        roles=record.roles,
-                        first_fragment_index=record.first_fragment_index,
+                    confidence=min(
+                        ConceptCandidateFeatures.score_record(
+                            suggested_type=record.suggested_type,
+                            surface=record.surface,
+                            aliases=record.aliases,
+                            evidence_count=len(record.evidence),
+                            occurrence_count=occurrence_count,
+                            heading_path_count=len(record.heading_paths),
+                            roles=record.roles,
+                            first_fragment_index=record.first_fragment_index,
+                        )
+                        + min(record.confidence_signal * 0.12, 0.1),
+                        0.95,
                     ),
                 )
             )

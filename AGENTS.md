@@ -60,6 +60,8 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - 入力の基本は元文書のみとし、seed を必須入力にしない
 - bootstrap の語彙候補をコードに直書きし続けない
 - 重い NLP 依存は default runtime に入れず、optional dependency として扱う
+- Sudachi なしでも動く heuristic backend を標準系として育てる
+- NLP 依存を bootstrap / extract の必須条件にしない
 
 ## 実装時の禁止事項
 

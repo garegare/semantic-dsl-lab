@@ -1,11 +1,20 @@
 from __future__ import annotations
 
 import re
+from collections import OrderedDict
+from dataclasses import dataclass
 from importlib import import_module
 from typing import Literal
 
 from semantic_dsl_lab.models.fragment import AnalysisFragment
-from semantic_dsl_lab.models.parse import ParsedToken, ParseResult
+from semantic_dsl_lab.models.parse import ParsedChunk, ParsedToken, ParseResult, ShallowRole
+
+
+@dataclass(frozen=True)
+class _ChunkSpan:
+    chunk: ParsedChunk
+    start_index: int
+    end_index: int
 
 
 class ParseService:
@@ -52,6 +61,11 @@ class ParseService:
         "管理",
         "確認",
         "監査",
+        "暗号化",
+        "作成",
+        "検討",
+        "使用",
+        "利用",
     }
     SU_GODAN_STEM_HINTS = {
         "取り消",
@@ -60,11 +74,13 @@ class ParseService:
         "引き渡",
     }
     PREDICATE_SUFFIXES = (
+        "することを検討してください",
         "しないでください",
         "してください",
         "して下さい",
         "しなければならない",
         "する必要があります",
+        "する必要がある",
         "しました",
         "します",
         "した場合",
@@ -82,9 +98,31 @@ class ParseService:
         "された",
         "させる",
     )
-    JAPANESE_WORD_RE = re.compile(r"[一-龯ぁ-んァ-ヶーA-Za-z0-9_-]+")
+    EXACT_PREDICATE_REWRITES = (
+        ("使用して", "使用する"),
+        ("使用した", "使用する"),
+        ("使用する", "使用する"),
+        ("利用して", "利用する"),
+        ("利用した", "利用する"),
+        ("利用する", "利用する"),
+        ("使って", "使う"),
+        ("使った", "使う"),
+        ("使う", "使う"),
+        ("用いて", "用いる"),
+        ("用いた", "用いる"),
+        ("用いる", "用いる"),
+    )
+    JAPANESE_WORD_RE = re.compile(r"[一-龯ぁ-んァ-ヶーA-Za-z0-9_.-]+")
     ENGLISH_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
     NUMBER_RE = re.compile(r"\d+(?:\.\d+)?")
+    CODE_TOKEN_RE = re.compile(
+        r"(?:\.[A-Za-z0-9._-]+|[A-Z][A-Z0-9_]{1,}|[A-Za-z0-9.-]*_[A-Za-z0-9._-]+)"
+    )
+    URL_TOKEN_RE = re.compile(r"(?:https?://\S+|/[A-Za-z0-9._~/%+-]+)")
+    ASCII_TOKEN_RE = re.compile(r"[A-Za-z0-9._-]+")
+    REFERENCE_LIKE_SURFACES = {"詳しくは", "参照してください", "参照", "詳細"}
+    TOOL_PREDICATES = {"使う", "使用する", "利用する", "用いる"}
+    RESULT_CUES = {"対象外", "不要", "無効"}
 
     def __init__(self, backend: Literal["auto", "heuristic", "sudachi"] = "auto") -> None:
         self.backend = backend
@@ -92,6 +130,14 @@ class ParseService:
     @staticmethod
     def _normalize(text: str) -> str:
         return re.sub(r"\s+", " ", text.strip().lower())
+
+    @staticmethod
+    def _dedupe(values: list[str]) -> list[str]:
+        return list(dict.fromkeys(value for value in values if value))
+
+    @classmethod
+    def _is_ascii_like(cls, text: str) -> bool:
+        return bool(text) and cls.ASCII_TOKEN_RE.fullmatch(text) is not None
 
     def _token_backend(self) -> str:
         if self.backend == "heuristic":
@@ -130,6 +176,27 @@ class ParseService:
             is_stopword=is_stopword,
         )
 
+    @staticmethod
+    def _gap_is_only_spacing(text: str, left: ParsedToken, right: ParsedToken) -> bool:
+        gap = text[left.char_end : right.char_start]
+        return gap.strip() == ""
+
+    @staticmethod
+    def _boundary_char(text: str, index: int) -> str:
+        if index >= len(text):
+            return ""
+        return text[index]
+
+    def _is_boundary(self, text: str, index: int) -> bool:
+        if index >= len(text):
+            return True
+        char = text[index]
+        return (
+            char.isspace()
+            or char in self.SYMBOLS
+            or self._match_particle(text, index) is not None
+        )
+
     def _match_particle(self, text: str, index: int) -> str | None:
         for particle in self.PARTICLES:
             if text.startswith(particle, index):
@@ -157,16 +224,12 @@ class ParseService:
     def _looks_like_sahen_noun(cls, stem: str) -> bool:
         if stem in cls.SAHEN_NOUN_HINTS:
             return True
-        if re.fullmatch(r"[A-Za-z0-9_-]+", stem):
+        if re.fullmatch(r"[A-Za-z0-9_.-]+", stem):
             return True
-        return bool(re.fullmatch(r"[一-龯ァ-ヶー]{2,20}", stem))
+        return bool(re.fullmatch(r"[一-龯ァ-ヶー]{2,24}", stem))
 
     @classmethod
-    def _normalize_predicate_lemma(
-        cls,
-        stem: str,
-        suffix: str,
-    ) -> tuple[str, list[str]]:
+    def _normalize_predicate_lemma(cls, stem: str, suffix: str) -> tuple[str, list[str]]:
         features: list[str] = []
         if "ない" in suffix:
             features.append("negative")
@@ -176,21 +239,39 @@ class ParseService:
             features.append("conditional")
 
         if stem in cls.SU_GODAN_STEM_HINTS:
-            return f"{stem}す", features
-        if cls._looks_like_sahen_noun(stem):
+            normalized = f"{stem}す"
+        elif cls._looks_like_sahen_noun(stem):
             normalized = stem if stem.endswith("する") else f"{stem}する"
             features.append("sahen")
-            return normalized, list(dict.fromkeys(features))
-        return stem, list(dict.fromkeys(features))
+        else:
+            normalized = stem
+        features.append(f"normalized_predicate:{normalized}")
+        return normalized, cls._dedupe(features)
 
     def _match_predicate(self, text: str, index: int) -> tuple[str, str, list[str]] | None:
         remaining = text[index:]
+        for surface, lemma in self.EXACT_PREDICATE_REWRITES:
+            allow_continuation = (
+                lemma in self.TOOL_PREDICATES
+                and surface.endswith("て")
+                and index + len(surface) < len(text)
+            )
+            if remaining.startswith(surface) and (
+                self._is_boundary(text, index + len(surface)) or allow_continuation
+            ):
+                features = ["normalized_predicate:" + lemma]
+                if "た" in surface:
+                    features.append("past")
+                return surface, lemma, self._dedupe(features)
+
         for suffix in self.PREDICATE_SUFFIXES:
             suffix_index = remaining.find(suffix)
             if suffix_index <= 0:
                 continue
             surface = remaining[: suffix_index + len(suffix)]
             if not self.JAPANESE_WORD_RE.fullmatch(surface):
+                continue
+            if not self._is_boundary(text, index + len(surface)):
                 continue
             stem = remaining[:suffix_index]
             if not stem:
@@ -201,7 +282,7 @@ class ParseService:
             return surface, lemma, features
         return None
 
-    def _parse_with_heuristic(self, fragment: AnalysisFragment) -> ParseResult:
+    def _tokenize_heuristic(self, fragment: AnalysisFragment) -> list[ParsedToken]:
         text = fragment.text
         tokens: list[ParsedToken] = []
         index = 0
@@ -214,18 +295,30 @@ class ParseService:
                 continue
             if char in self.SYMBOLS:
                 tokens.append(
-                    self._build_token(
-                        token_index,
-                        char,
-                        char,
-                        "symbol",
-                        index,
-                        index + 1,
-                    )
+                    self._build_token(token_index, char, char, "symbol", index, index + 1)
                 )
                 token_index += 1
                 index += 1
                 continue
+
+            url_match = self.URL_TOKEN_RE.match(text, index)
+            if url_match is not None:
+                surface = url_match.group(0)
+                tokens.append(
+                    self._build_token(
+                        token_index,
+                        surface,
+                        surface,
+                        "code",
+                        url_match.start(),
+                        url_match.end(),
+                        features=["url_derived", "code_span"],
+                    )
+                )
+                token_index += 1
+                index = url_match.end()
+                continue
+
             particle = self._match_particle(text, index)
             if particle is not None:
                 tokens.append(
@@ -241,6 +334,7 @@ class ParseService:
                 token_index += 1
                 index += len(particle)
                 continue
+
             predicate = self._match_predicate(text, index)
             if predicate is not None:
                 surface, lemma, features = predicate
@@ -258,6 +352,28 @@ class ParseService:
                 token_index += 1
                 index += len(surface)
                 continue
+
+            code_match = self.CODE_TOKEN_RE.match(text, index)
+            if code_match is not None:
+                surface = code_match.group(0)
+                features = ["code_span"]
+                if surface.isupper():
+                    features.append("uppercase")
+                tokens.append(
+                    self._build_token(
+                        token_index,
+                        surface,
+                        surface,
+                        "code",
+                        code_match.start(),
+                        code_match.end(),
+                        features=features,
+                    )
+                )
+                token_index += 1
+                index = code_match.end()
+                continue
+
             english_match = self.ENGLISH_WORD_RE.match(text, index)
             if english_match is not None:
                 surface = english_match.group(0)
@@ -274,6 +390,7 @@ class ParseService:
                 token_index += 1
                 index = english_match.end()
                 continue
+
             number_match = self.NUMBER_RE.match(text, index)
             if number_match is not None:
                 surface = number_match.group(0)
@@ -290,6 +407,7 @@ class ParseService:
                 token_index += 1
                 index = number_match.end()
                 continue
+
             term_surface = self._match_nonpredicate_term(text, index)
             if term_surface is not None:
                 tokens.append(
@@ -306,25 +424,340 @@ class ParseService:
                 token_index += 1
                 index += len(term_surface)
                 continue
+
             tokens.append(
-                self._build_token(
-                    token_index,
-                    char,
-                    char,
-                    "unknown",
-                    index,
-                    index + 1,
-                )
+                self._build_token(token_index, char, char, "unknown", index, index + 1)
             )
             token_index += 1
             index += 1
 
+        return tokens
+
+    def _chunk_joiner(self, left: ParsedToken, right: ParsedToken, gap: str) -> str:
+        if not gap:
+            return ""
+        if self._is_ascii_like(left.surface) and self._is_ascii_like(right.surface):
+            return " "
+        return ""
+
+    def _build_chunk_surface(self, text: str, chunk_tokens: list[ParsedToken]) -> str:
+        parts = [chunk_tokens[0].surface]
+        for left, right in zip(chunk_tokens, chunk_tokens[1:], strict=False):
+            gap = text[left.char_end : right.char_start]
+            parts.append(self._chunk_joiner(left, right, gap))
+            parts.append(right.surface)
+        return "".join(parts)
+
+    def _is_chunk_candidate_token(self, token: ParsedToken) -> bool:
+        if token.is_stopword:
+            return False
+        if "url_derived" in token.features:
+            return False
+        return token.pos in {"noun", "proper_noun", "number", "code"}
+
+    def _score_chunk(
+        self,
+        fragment: AnalysisFragment,
+        chunk_tokens: list[ParsedToken],
+        chunk_type: str,
+        surface: str,
+        lemma: str,
+    ) -> float:
+        score = 0.35
+        if len(chunk_tokens) > 1:
+            score += 0.2
+        if chunk_type == "predicate":
+            score += 0.2
+            if lemma != surface:
+                score += 0.3
+        if chunk_type == "code" or any("code_span" in token.features for token in chunk_tokens):
+            score += 0.2
+        if any("uppercase" in token.features for token in chunk_tokens):
+            score += 0.2
+        if len(chunk_tokens) == 1 and len(surface) <= 2 and not self._is_ascii_like(surface):
+            score -= 0.1
+        if any(token.is_stopword for token in chunk_tokens):
+            score -= 0.3
+        if any("url_derived" in token.features for token in chunk_tokens):
+            score -= 0.5
+        if any(reference in surface for reference in self.REFERENCE_LIKE_SURFACES):
+            score -= 0.5
+        if fragment.heading_path:
+            heading_text = " ".join(fragment.heading_path)
+            if surface and surface in heading_text:
+                score += 0.2
+        return max(0.0, min(score, 1.0))
+
+    def _build_chunks(
+        self,
+        fragment: AnalysisFragment,
+        tokens: list[ParsedToken],
+    ) -> list[_ChunkSpan]:
+        spans: list[_ChunkSpan] = []
+        chunk_index = 1
+
+        for token_index, token in enumerate(tokens):
+            if token.pos != "verb":
+                continue
+            score = self._score_chunk(fragment, [token], "predicate", token.surface, token.lemma)
+            spans.append(
+                _ChunkSpan(
+                    chunk=ParsedChunk(
+                        chunk_id=f"CH-{chunk_index:03d}",
+                        surface=token.surface,
+                        lemma=token.lemma,
+                        normalized=self._normalize(token.lemma or token.surface),
+                        chunk_type="predicate",
+                        token_ids=[token.token_id],
+                        char_start=token.char_start,
+                        char_end=token.char_end,
+                        score=score,
+                        features=list(token.features),
+                    ),
+                    start_index=token_index,
+                    end_index=token_index,
+                )
+            )
+            chunk_index += 1
+
+        index = 0
+        while index < len(tokens):
+            token = tokens[index]
+            if not self._is_chunk_candidate_token(token):
+                index += 1
+                continue
+
+            chunk_tokens = [token]
+            end_index = index
+            while end_index + 1 < len(tokens):
+                next_token = tokens[end_index + 1]
+                if not self._is_chunk_candidate_token(next_token):
+                    break
+                if not self._gap_is_only_spacing(fragment.text, tokens[end_index], next_token):
+                    break
+                chunk_tokens.append(next_token)
+                end_index += 1
+            chunk_surface = self._build_chunk_surface(fragment.text, chunk_tokens)
+            chunk_type: Literal["noun_chunk", "code"] = (
+                "code" if all(token.pos == "code" for token in chunk_tokens) else "noun_chunk"
+            )
+
+            spans.append(
+                _ChunkSpan(
+                    chunk=ParsedChunk(
+                        chunk_id=f"CH-{chunk_index:03d}",
+                        surface=chunk_surface,
+                        lemma=chunk_surface,
+                        normalized=self._normalize(chunk_surface),
+                        chunk_type=chunk_type,
+                        token_ids=[candidate.token_id for candidate in chunk_tokens],
+                        char_start=chunk_tokens[0].char_start,
+                        char_end=chunk_tokens[-1].char_end,
+                        score=self._score_chunk(
+                            fragment,
+                            chunk_tokens,
+                            chunk_type,
+                            chunk_surface,
+                            chunk_surface,
+                        ),
+                        features=self._dedupe(
+                            [
+                                feature
+                                for candidate in chunk_tokens
+                                for feature in candidate.features
+                            ]
+                        ),
+                    ),
+                    start_index=index,
+                    end_index=end_index,
+                )
+            )
+            chunk_index += 1
+            index += 1
+
+        spans.sort(key=lambda span: (span.chunk.char_start, span.chunk.char_end, span.start_index))
+        return spans
+
+    def _next_predicate(
+        self,
+        chunks: list[_ChunkSpan],
+        start_index: int,
+    ) -> _ChunkSpan | None:
+        for chunk in chunks:
+            if chunk.start_index <= start_index:
+                continue
+            if chunk.chunk.chunk_type == "predicate":
+                return chunk
+            if chunk.start_index > start_index + 6:
+                break
+        return None
+
+    def _first_chunk_after_particle(
+        self,
+        chunks: list[_ChunkSpan],
+        token_index: int,
+    ) -> _ChunkSpan | None:
+        for chunk in chunks:
+            if chunk.start_index <= token_index:
+                continue
+            if chunk.chunk.chunk_type in {"noun_chunk", "code"}:
+                return chunk
+            if chunk.start_index > token_index + 4:
+                break
+        return None
+
+    def _build_role(
+        self,
+        role_index: int,
+        role: str,
+        chunk: ParsedChunk,
+        *,
+        confidence: float,
+        evidence: list[str],
+    ) -> ShallowRole:
+        return ShallowRole(
+            role_id=f"SR-{role_index:03d}",
+            role=role,  # type: ignore[arg-type]
+            surface=chunk.surface,
+            lemma=chunk.lemma,
+            source_chunk_id=chunk.chunk_id,
+            source_token_ids=list(chunk.token_ids),
+            char_start=chunk.char_start,
+            char_end=chunk.char_end,
+            confidence=max(0.0, min(confidence, 1.0)),
+            evidence=self._dedupe(evidence),
+        )
+
+    def _build_shallow_roles(
+        self,
+        tokens: list[ParsedToken],
+        chunks: list[_ChunkSpan],
+    ) -> list[ShallowRole]:
+        role_map: OrderedDict[tuple[str, str, int, int], ShallowRole] = OrderedDict()
+        role_index = 1
+
+        def register(role: str, chunk: ParsedChunk, confidence: float, evidence: list[str]) -> None:
+            nonlocal role_index
+            key = (role, chunk.chunk_id, chunk.char_start, chunk.char_end)
+            existing = role_map.get(key)
+            candidate = self._build_role(
+                role_index,
+                role,
+                chunk,
+                confidence=confidence,
+                evidence=evidence,
+            )
+            if existing is None or candidate.confidence > existing.confidence:
+                role_map[key] = candidate
+            role_index += 1
+
+        for span in chunks:
+            if span.chunk.chunk_type != "predicate":
+                continue
+            register(
+                "event" if "conditional" in span.chunk.features else "action",
+                span.chunk,
+                confidence=0.55 + span.chunk.score * 0.35,
+                evidence=[
+                    "predicate_chunk",
+                    span.chunk.features[-1] if span.chunk.features else "",
+                ],
+            )
+
+        for span in chunks:
+            if span.chunk.chunk_type not in {"noun_chunk", "code"}:
+                continue
+            particle_index = span.end_index + 1
+            if particle_index >= len(tokens) or tokens[particle_index].pos != "particle":
+                continue
+            particle = tokens[particle_index].surface
+            next_predicate = self._next_predicate(chunks, particle_index)
+
+            if particle == "を":
+                if (
+                    next_predicate is not None
+                    and next_predicate.chunk.lemma in self.TOOL_PREDICATES
+                ):
+                    register(
+                        "tool",
+                        span.chunk,
+                        confidence=0.7 + span.chunk.score * 0.2,
+                        evidence=[
+                            "pattern:Xを使ってYする",
+                            f"predicate:{next_predicate.chunk.lemma}",
+                        ],
+                    )
+                elif next_predicate is not None:
+                    register(
+                        "object",
+                        span.chunk,
+                        confidence=0.72 + span.chunk.score * 0.2,
+                        evidence=["pattern:XをYする", f"predicate:{next_predicate.chunk.lemma}"],
+                    )
+            elif particle == "で" and next_predicate is not None:
+                register(
+                    "tool",
+                    span.chunk,
+                    confidence=0.68 + span.chunk.score * 0.2,
+                    evidence=["pattern:XでYする", f"predicate:{next_predicate.chunk.lemma}"],
+                )
+            elif particle in {"に", "へ"} and next_predicate is not None:
+                register(
+                    "context",
+                    span.chunk,
+                    confidence=0.62 + span.chunk.score * 0.2,
+                    evidence=["pattern:XにYする", f"predicate:{next_predicate.chunk.lemma}"],
+                )
+            elif particle in {"が", "は"}:
+                confidence = 0.58 + span.chunk.score * 0.2
+                evidence = [f"particle:{particle}"]
+                if next_predicate is not None and "conditional" in next_predicate.chunk.features:
+                    evidence.append("conditional_subject")
+                register("subject", span.chunk, confidence=confidence, evidence=evidence)
+                if next_predicate is not None and "conditional" in next_predicate.chunk.features:
+                    register(
+                        "event",
+                        next_predicate.chunk,
+                        confidence=0.72 + next_predicate.chunk.score * 0.2,
+                        evidence=["pattern:XがYした場合", f"subject:{span.chunk.surface}"],
+                    )
+                result_chunk = self._first_chunk_after_particle(chunks, particle_index)
+                if result_chunk is not None and result_chunk.chunk.surface in self.RESULT_CUES:
+                    register(
+                        "result",
+                        result_chunk.chunk,
+                        confidence=0.72 + result_chunk.chunk.score * 0.2,
+                        evidence=["pattern:Xは対象外", f"subject:{span.chunk.surface}"],
+                    )
+
+        return list(role_map.values())
+
+    def _assemble_result(
+        self,
+        fragment: AnalysisFragment,
+        backend: str,
+        tokens: list[ParsedToken],
+        notes: list[str],
+    ) -> ParseResult:
+        chunk_spans = self._build_chunks(fragment, tokens)
+        shallow_roles = self._build_shallow_roles(tokens, chunk_spans)
         return ParseResult(
             fragment_id=fragment.fragment_id,
-            text=text,
-            backend="heuristic",
+            text=fragment.text,
+            backend=backend,
             tokens=tokens,
-            notes=["heuristic tokenizer used"],
+            chunks=[span.chunk for span in chunk_spans],
+            shallow_roles=shallow_roles,
+            notes=notes,
+        )
+
+    def _parse_with_heuristic(self, fragment: AnalysisFragment) -> ParseResult:
+        tokens = self._tokenize_heuristic(fragment)
+        return self._assemble_result(
+            fragment,
+            "heuristic",
+            tokens,
+            notes=["heuristic tokenizer used", "heuristic chunk and shallow role extraction used"],
         )
 
     def _parse_with_sudachi(self, fragment: AnalysisFragment) -> ParseResult:
@@ -359,6 +792,14 @@ class ParseService:
                 lemma = morpheme.surface()
             if mapped_pos == "verb" and "連用形" in pos_detail:
                 features.append("continuative")
+            if mapped_pos == "verb":
+                features.append(f"normalized_predicate:{lemma}")
+            if morpheme.surface().isupper():
+                features.append("uppercase")
+            if re.fullmatch(self.CODE_TOKEN_RE, morpheme.surface()) is not None:
+                features.append("code_span")
+                if mapped_pos == "noun":
+                    mapped_pos = "code"
             tokens.append(
                 self._build_token(
                     token_index,
@@ -373,12 +814,14 @@ class ParseService:
                 )
             )
 
-        return ParseResult(
-            fragment_id=fragment.fragment_id,
-            text=fragment.text,
-            backend="sudachi",
-            tokens=tokens,
-            notes=["sudachi tokenizer used"],
+        return self._assemble_result(
+            fragment,
+            "sudachi",
+            tokens,
+            notes=[
+                "sudachi tokenizer used",
+                "heuristic chunk and shallow role extraction layered on sudachi tokens",
+            ],
         )
 
     def parse(self, fragment: AnalysisFragment) -> ParseResult:

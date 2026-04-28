@@ -183,6 +183,69 @@ def test_concept_candidate_extractor_assigns_roles_from_particles() -> None:
     assert "target" in candidate_by_surface["管理者"].roles
 
 
+def test_concept_candidate_extractor_prefers_chunk_and_role_evidence() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "認証資格情報を共有しないでください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert candidate_by_surface["認証資格情報"].suggested_type == "entity"
+    assert "object" in candidate_by_surface["認証資格情報"].roles
+    assert any(
+        "role:object" in evidence
+        for evidence in candidate_by_surface["認証資格情報"].evidence
+    )
+    assert candidate_by_surface["共有する"].suggested_type == "action"
+    assert any(
+        "role:action" in evidence for evidence in candidate_by_surface["共有する"].evidence
+    )
+
+
+def test_concept_candidate_extractor_keeps_tool_out_of_object_role() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "メールシステムを使って認証資格情報を共有しないでください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert "tool" in candidate_by_surface["メールシステム"].roles
+    assert "context" in candidate_by_surface["メールシステム"].roles
+    assert "object" not in candidate_by_surface["メールシステム"].roles
+    assert "object" in candidate_by_surface["認証資格情報"].roles
+    assert candidate_by_surface["共有する"].suggested_type == "action"
+
+
+def test_concept_candidate_extractor_handles_github_app_required_action() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "GitHub App を作成する必要があります。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert candidate_by_surface["GitHub App"].suggested_type == "entity"
+    assert "object" in candidate_by_surface["GitHub App"].roles
+    assert candidate_by_surface["作成する"].suggested_type == "action"
+
+
 def test_concept_candidate_extractor_scores_heading_and_reappearance() -> None:
     _, analysis_fragments = _build_analysis_fragments(
         "# Token 管理\n\n"

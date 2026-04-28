@@ -129,7 +129,7 @@ source_text
 - `BootstrapSeedRepository`: bootstrap 用 seed JSON を読み込む
 - `DraftEvaluationService`: approved resource と temporary resource で `ExtractionPipeline` を再実行し、Rule / fallback / review 件数を比較する
 - `FragmentValidationService`: AST 前段として十分か、どの文脈が足りないかを判定する
-- `ParseService`: 形態素解析・係り受け解析の結果を扱う。default は heuristic backend、optional で Sudachi backend を差し替え可能にする
+- `ParseService`: 形態素解析・係り受け解析の結果を扱う。default は heuristic backend で、`tokens` に加えて `chunks` / `shallow_roles` を返す。Sudachi backend は optional で、tokenize を差し替えても chunk / shallow role は後段 heuristic で補完する
 - `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する。table では `table_header` に加えて `column_header` / `row_header` / `table_row_context` / `table_cell_context` を将来拡張用の文脈として保持し、正規化 cluster の alias 展開と action-result bridge もここで利用する
 - `TemplateMatchService`: 既知テンプレートとの照合を行う
 - `TemplateMatchService`: 既知テンプレートとの照合を行う。`T009` は表意味解析の暫定 template として扱い、MVP では review 前提で使う
@@ -163,6 +163,7 @@ source_text
 - `LlmAssistPayloadService` は対象 fragment と前後 1 件ずつの局所文脈だけを扱う。
 - bootstrap candidate は人間承認前提で扱い、approved concept / template / profile を直接更新しない。
 - bootstrap 語彙候補向けに AI 整理を入れる場合も、文書全体ではなく候補語・短い周辺文・見出し程度の局所 payload だけを扱う。
+- heuristic ParseService は lightweight backend のまま、述語正規化・複合名詞 chunk・助詞パターン shallow role で bootstrap 前段の候補品質を上げる。Sudachi は必須化しない。
 - `include-candidates` は検証用途に限る。candidate status を temporary resource に混ぜても approved resource へ反映した扱いにしない。
 - generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
 - bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。

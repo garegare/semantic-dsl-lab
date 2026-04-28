@@ -81,6 +81,7 @@ MVP としては次まで入った状態を完了に近い基盤とみなす。
 - domain 追加時は Python コードへ固定語彙を足すのではなく、必要に応じて `resources/bootstrap/seeds/` に seed JSON を追加する
 
 現状評価は ★。`ResourceBootstrapPipeline` と `BootstrapDraftCompiler` はあるが、語彙候補の seed 依存、人間確認結果の反映、approved resource 反映導線が未完成。
+heuristic ParseService の述語正規化・複合名詞 chunk・助詞パターン shallow role により、Sudachi なしでも「語彙・表現の洗い出し」を ☆ 寄りへ進める。
 
 ## profile_improvement_candidates
 
