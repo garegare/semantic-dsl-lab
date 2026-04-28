@@ -146,6 +146,47 @@ def test_concept_candidate_extractor_builds_compound_entities_without_seed_entri
     assert candidate_by_surface["記録する"].suggested_type == "action"
 
 
+def test_concept_candidate_extractor_assigns_roles_from_particles() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "利用者が token を更新してください。token が漏えいした場合は管理者に通知してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert "actor" in candidate_by_surface["利用者"].roles
+    assert "object" in candidate_by_surface["token"].roles
+    assert "event_source" in candidate_by_surface["token"].roles
+    assert "target" in candidate_by_surface["管理者"].roles
+
+
+def test_concept_candidate_extractor_scores_heading_and_reappearance() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "# Token 管理\n\n"
+        "- token を共有しないでください。\n"
+        "- token を保護してください。\n"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+    token_candidate = candidate_by_surface["token"]
+
+    assert token_candidate.occurrence_count == 2
+    assert token_candidate.heading_paths == [["Token 管理"]]
+    assert token_candidate.confidence >= 0.48
+    assert "object" in token_candidate.roles
+
+
 def test_template_candidate_extractor_builds_must_not_candidate() -> None:
     _, analysis_fragments = _build_analysis_fragments("token を共有しないでください。")
 

@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+ConceptRole = Literal["actor", "object", "target", "event_source", "topic"]
+
 
 class ConceptCandidate(BaseModel):
     """既存 concept 辞書へ追加検討する候補。"""
@@ -14,6 +16,9 @@ class ConceptCandidate(BaseModel):
     source_fragment_ids: list[str] = Field(default_factory=list)
     source_block_ids: list[str] = Field(default_factory=list)
     evidence: list[str] = Field(default_factory=list)
+    roles: list[ConceptRole] = Field(default_factory=list)
+    heading_paths: list[list[str]] = Field(default_factory=list)
+    occurrence_count: int = 0
     confidence: float = 0.0
     status: Literal["candidate", "approved", "rejected"] = "candidate"
 

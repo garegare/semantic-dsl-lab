@@ -3,10 +3,11 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from hashlib import sha1
 
-from semantic_dsl_lab.models.bootstrap import ConceptCandidate, ConceptSeedEntry
+from semantic_dsl_lab.models.bootstrap import ConceptCandidate, ConceptRole, ConceptSeedEntry
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.parse import ParsedToken, ParseResult
+from semantic_dsl_lab.services.concept_candidate_features import ConceptCandidateFeatures
 
 
 @dataclass
@@ -18,6 +19,9 @@ class ConceptCandidateRecord:
     source_fragment_ids: list[str]
     source_block_ids: list[str]
     evidence: list[str]
+    roles: list[ConceptRole]
+    heading_paths: list[list[str]]
+    first_fragment_index: int | None
 
 
 @dataclass(frozen=True)
@@ -25,6 +29,7 @@ class HeuristicConceptMatch:
     surface: str
     concept_type: str
     evidence_surface: str
+    roles: tuple[ConceptRole, ...] = ()
 
 
 class ConceptCandidateExtractor:
@@ -264,6 +269,7 @@ class ConceptCandidateExtractor:
             surface=normalized_surface,
             concept_type=concept_type,
             evidence_surface=parse_result.text[token.char_start : token.char_end],
+            roles=ConceptCandidateFeatures.infer_roles(token, particle_after, next_tokens),
         )
 
     @classmethod
@@ -294,7 +300,7 @@ class ConceptCandidateExtractor:
         for index, token in enumerate(parse_result.tokens):
             if index in covered_indices and token.pos in {"noun", "proper_noun"}:
                 continue
-            next_tokens = parse_result.tokens[index + 1 : index + 3]
+            next_tokens = parse_result.tokens[index + 1 : index + 5]
             match = cls._parsed_token_to_match(token, parse_result, index, next_tokens)
             if match is None:
                 continue
@@ -316,7 +322,7 @@ class ConceptCandidateExtractor:
         }
         aggregated: OrderedDict[str, ConceptCandidateRecord] = OrderedDict()
 
-        for fragment in analysis_fragments:
+        for fragment_index, fragment in enumerate(analysis_fragments):
             for spec in self.concept_seed_entries:
                 canonical = spec.canonical
                 if spec.concept_id in known_concept_ids:
@@ -340,6 +346,9 @@ class ConceptCandidateExtractor:
                         source_fragment_ids=[],
                         source_block_ids=[],
                         evidence=[],
+                        roles=[],
+                        heading_paths=[],
+                        first_fragment_index=fragment_index,
                     ),
                 )
                 for variant in matched_variants:
@@ -353,6 +362,8 @@ class ConceptCandidateExtractor:
                     evidence = f"{fragment.fragment_id}:{variant}"
                     if evidence not in record.evidence:
                         record.evidence.append(evidence)
+                    if fragment.heading_path and fragment.heading_path not in record.heading_paths:
+                        record.heading_paths.append(list(fragment.heading_path))
             parse_result = (
                 None
                 if parsed_fragments is None
@@ -379,10 +390,15 @@ class ConceptCandidateExtractor:
                         source_fragment_ids=[],
                         source_block_ids=[],
                         evidence=[],
+                        roles=[],
+                        heading_paths=[],
+                        first_fragment_index=fragment_index,
                     )
                     aggregated[normalized_surface] = record
                 else:
                     record = existing_record
+                    if record.first_fragment_index is None:
+                        record.first_fragment_index = fragment_index
                 alias = self._sanitize_surface(heuristic_match.evidence_surface)
                 if (
                     alias
@@ -404,6 +420,16 @@ class ConceptCandidateExtractor:
                 evidence = f"{fragment.fragment_id}:{heuristic_match.evidence_surface}"
                 if evidence not in record.evidence:
                     record.evidence.append(evidence)
+                for role in heuristic_match.roles:
+                    if role not in record.roles:
+                        record.roles.append(role)
+                for heading_path in ConceptCandidateFeatures.heading_paths_for_match(
+                    fragment,
+                    heuristic_match.surface,
+                    heuristic_match.evidence_surface,
+                ):
+                    if heading_path not in record.heading_paths:
+                        record.heading_paths.append(heading_path)
 
         candidates: list[ConceptCandidate] = []
         for index, record in enumerate(aggregated.values(), start=1):
@@ -418,7 +444,19 @@ class ConceptCandidateExtractor:
                     source_fragment_ids=list(record.source_fragment_ids),
                     source_block_ids=list(record.source_block_ids),
                     evidence=list(record.evidence),
-                    confidence=min(0.35 + 0.1 * occurrence_count, 0.75),
+                    roles=list(record.roles),
+                    heading_paths=[list(path) for path in record.heading_paths],
+                    occurrence_count=occurrence_count,
+                    confidence=ConceptCandidateFeatures.score_record(
+                        suggested_type=record.suggested_type,
+                        surface=record.surface,
+                        aliases=record.aliases,
+                        evidence_count=len(record.evidence),
+                        occurrence_count=occurrence_count,
+                        heading_path_count=len(record.heading_paths),
+                        roles=record.roles,
+                        first_fragment_index=record.first_fragment_index,
+                    ),
                 )
             )
         return candidates
