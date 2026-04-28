@@ -127,6 +127,19 @@ def test_parse_service_heuristic_detects_tool_object_and_action() -> None:
     assert ("object", "メールシステム", "メールシステム") not in role_pairs
 
 
+def test_parse_service_heuristic_treats_using_patterns_as_tool_context() -> None:
+    result = ParseService(backend="heuristic").parse(
+        _fragment("GitHub Actions を使用して認証してください。")
+    )
+
+    role_pairs = {(role.role, role.surface, role.lemma) for role in result.shallow_roles}
+
+    assert ("tool", "GitHub Actions", "GitHub Actions") in role_pairs
+    assert ("object", "GitHub Actions", "GitHub Actions") not in role_pairs
+    assert ("action", "使用して", "使用する") in role_pairs
+    assert ("action", "認証してください", "認証する") in role_pairs
+
+
 def test_parse_service_heuristic_supports_github_app_and_required_action() -> None:
     result = ParseService(backend="heuristic").parse(
         _fragment("GitHub App を作成する必要があります。")

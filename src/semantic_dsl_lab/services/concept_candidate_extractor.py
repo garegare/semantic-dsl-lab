@@ -361,6 +361,29 @@ class ConceptCandidateExtractor:
             return "result"
         return "entity"
 
+    @staticmethod
+    def _token_index_by_id(parse_result: ParseResult) -> dict[str, int]:
+        return {token.token_id: index for index, token in enumerate(parse_result.tokens)}
+
+    @classmethod
+    def _chunk_is_nominalized_predicate(
+        cls,
+        parse_result: ParseResult,
+        chunk_token_indices: list[int],
+    ) -> bool:
+        if len(chunk_token_indices) != 1:
+            return False
+        token = parse_result.tokens[chunk_token_indices[0]]
+        if token.pos not in {"noun", "proper_noun"}:
+            return False
+        if "sahen" not in token.features:
+            return False
+        next_token_index = chunk_token_indices[0] + 1
+        if next_token_index >= len(parse_result.tokens):
+            return False
+        next_token = parse_result.tokens[next_token_index]
+        return next_token.pos in {"verb", "auxiliary"}
+
     @classmethod
     def _extract_parsed_matches(
         cls,
@@ -368,9 +391,17 @@ class ConceptCandidateExtractor:
     ) -> list[HeuristicConceptMatch]:
         matches: OrderedDict[str, HeuristicConceptMatch] = OrderedDict()
         covered_indices: set[int] = set()
+        token_index_by_id = cls._token_index_by_id(parse_result)
 
         for chunk in parse_result.chunks:
             if chunk.chunk_type not in {"noun_chunk", "code"}:
+                continue
+            chunk_token_indices = [
+                token_index_by_id[token_id]
+                for token_id in chunk.token_ids
+                if token_id in token_index_by_id
+            ]
+            if cls._chunk_is_nominalized_predicate(parse_result, chunk_token_indices):
                 continue
             normalized_surface = cls._sanitize_surface(
                 cls._normalize_surface(chunk.surface)

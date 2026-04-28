@@ -8,6 +8,8 @@ from semantic_dsl_lab.models.parse import ParsedToken
 class ConceptCandidateFeatures:
     """concept candidate 向けの role / heading / score 補助。"""
 
+    TOOL_PREDICATES = {"使う", "使用する", "利用する", "用いる"}
+
     @staticmethod
     def normalize_surface(text: str) -> str:
         return re.sub(r"\s+", " ", text.strip().lower())
@@ -15,6 +17,17 @@ class ConceptCandidateFeatures:
     @staticmethod
     def has_following_predicate(next_tokens: list[ParsedToken]) -> bool:
         return any(token.pos in {"verb", "auxiliary"} for token in next_tokens)
+
+    @classmethod
+    def next_predicate_lemma(cls, next_tokens: list[ParsedToken]) -> str | None:
+        for token in next_tokens:
+            if token.pos not in {"verb", "auxiliary"}:
+                continue
+            if token.lemma:
+                return token.lemma
+            if token.surface:
+                return token.surface
+        return None
 
     @classmethod
     def infer_roles(
@@ -25,10 +38,15 @@ class ConceptCandidateFeatures:
     ) -> tuple[ConceptRole, ...]:
         if token.pos not in {"noun", "proper_noun"}:
             return ()
+        next_predicate = cls.next_predicate_lemma(next_tokens)
         if particle_after == "を":
+            if next_predicate in cls.TOOL_PREDICATES:
+                return ("tool", "context")
             return ("object",)
         if particle_after in {"に", "へ", "と"}:
             return ("target",)
+        if particle_after == "で" and cls.has_following_predicate(next_tokens):
+            return ("tool", "context")
         if particle_after == "が":
             if any("conditional" in next_token.features for next_token in next_tokens):
                 return ("event_source",)
@@ -91,6 +109,8 @@ class ConceptCandidateFeatures:
             score += 0.08
             if len(roles) == 1:
                 score += 0.03
+        if "tool" in roles or "context" in roles:
+            score += 0.04
         if "feature:noun_chunk" in feature_tags:
             score += 0.06
         if (
@@ -102,6 +122,8 @@ class ConceptCandidateFeatures:
             score += 0.08
         if suggested_type in {"action", "event"} and any(alias != surface for alias in aliases):
             score += 0.06
+        if surface in {"使用", "利用"} and suggested_type == "entity":
+            score -= 0.12
         if evidence_count >= 2:
             score += 0.04
         if occurrence_count == 1 and len(surface) <= 3 and not re.search(r"[A-Za-z]", surface):

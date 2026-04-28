@@ -228,6 +228,29 @@ def test_concept_candidate_extractor_keeps_tool_out_of_object_role() -> None:
     assert candidate_by_surface["共有する"].suggested_type == "action"
 
 
+def test_concept_candidate_extractor_keeps_using_pattern_tools_as_context() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "GitHub Actions を使用して認証してください。"
+        "Vault を使用して認証資格情報を保存してください。"
+        "シークレットスキャンを使用して資格情報を検査してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    for surface in ("GitHub Actions", "Vault", "シークレットスキャン"):
+        assert "tool" in candidate_by_surface[surface].roles
+        assert "context" in candidate_by_surface[surface].roles
+        assert "object" not in candidate_by_surface[surface].roles
+    assert "使用" not in candidate_by_surface
+    assert candidate_by_surface["使用する"].suggested_type == "action"
+
+
 def test_concept_candidate_extractor_handles_github_app_required_action() -> None:
     _, analysis_fragments = _build_analysis_fragments(
         "GitHub App を作成する必要があります。"
