@@ -7,6 +7,7 @@ from semantic_dsl_lab.repositories.template_repository import TemplateRepository
 from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphService
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.template_match_service import TemplateMatchService
 
 
@@ -38,7 +39,7 @@ def test_candidate_graph_exposes_signals_and_resolved_slots() -> None:
     results = ResultRepository().load(RESOURCES_DIR / "results" / "default_results.json")
     graph = CandidateGraphService().build(
         fragment=analysis_fragments[0],
-        parsed={"text": analysis_fragments[0].text},
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
         concepts=concepts,
         results=results,
     )
@@ -66,7 +67,7 @@ def test_template_match_result_exposes_reasons_and_bindings() -> None:
     templates = TemplateRepository().load(RESOURCES_DIR / "templates" / "default_templates.json")
     graph = CandidateGraphService().build(
         fragment=analysis_fragments[0],
-        parsed={"text": analysis_fragments[0].text},
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
         concepts=concepts,
         results=results,
     )
@@ -114,7 +115,7 @@ def test_candidate_graph_exposes_table_header_context_slots() -> None:
     value_fragment = next(fragment for fragment in analysis_fragments if fragment.text == "5")
     graph = CandidateGraphService().build(
         fragment=value_fragment,
-        parsed={"text": value_fragment.text},
+        parsed=ParseService(backend="heuristic").parse(value_fragment),
         concepts=concepts,
         results=results,
         document_blocks=parse_result.blocks,

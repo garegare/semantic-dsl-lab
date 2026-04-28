@@ -59,3 +59,10 @@
 - 追加する場合は `[project.optional-dependencies].nlp` に限定する
 - lock file への影響を review で確認してから入れる
 - 辞書や model download が必要な依存は CI とローカル手順を明示してから入れる
+
+現状の optional NLP backend は次の通り。
+
+- `SudachiPy`
+- `sudachidict_core`
+
+`ParseService` は default では heuristic backend を使い、`SudachiPy` が利用可能な環境では optional backend として切り替えられる。

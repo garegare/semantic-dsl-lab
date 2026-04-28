@@ -127,7 +127,7 @@ source_text
 - `BootstrapSeedRepository`: bootstrap 用 seed JSON を読み込む
 - `DraftEvaluationService`: approved resource と temporary resource で `ExtractionPipeline` を再実行し、Rule / fallback / review 件数を比較する
 - `FragmentValidationService`: AST 前段として十分か、どの文脈が足りないかを判定する
-- `ParseService`: 形態素解析・係り受け解析の結果を扱う
+- `ParseService`: 形態素解析・係り受け解析の結果を扱う。default は heuristic backend、optional で Sudachi backend を差し替え可能にする
 - `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する
 - `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する。table では `table_header` に加えて `column_header` / `row_header` / `table_row_context` / `table_cell_context` を将来拡張用の文脈として保持する
 - `TemplateMatchService`: 既知テンプレートとの照合を行う

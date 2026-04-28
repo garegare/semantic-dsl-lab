@@ -12,6 +12,7 @@ from semantic_dsl_lab.models.candidate_graph import (
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.document_block import DocumentBlock
 from semantic_dsl_lab.models.fragment import AnalysisFragment
+from semantic_dsl_lab.models.parse import ParseResult
 from semantic_dsl_lab.models.result_type import ResultType
 
 
@@ -182,7 +183,7 @@ class CandidateGraphService:
     def build(
         self,
         fragment: AnalysisFragment,
-        parsed: dict[str, object],
+        parsed: ParseResult,
         concepts: list[Concept],
         results: list[ResultType],
         document_blocks: list[DocumentBlock] | None = None,
@@ -591,7 +592,7 @@ class CandidateGraphService:
         return CandidateGraph(
             graph_id=f"CG-{fragment.fragment_id}",
             fragment_id=fragment.fragment_id,
-            text=str(parsed["text"]),
+            text=parsed.text,
             nodes=nodes,
             edges=[
                 CandidateEdge(

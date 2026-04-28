@@ -11,6 +11,7 @@ from semantic_dsl_lab.services.bootstrap_review_service import BootstrapReviewSe
 from semantic_dsl_lab.services.concept_candidate_extractor import ConceptCandidateExtractor
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.profile_candidate_extractor import ProfileCandidateExtractor
 from semantic_dsl_lab.services.resource_draft_writer import ResourceDraftWriter
 from semantic_dsl_lab.services.result_candidate_extractor import ResultCandidateExtractor
@@ -29,6 +30,7 @@ class ResourceBootstrapPipeline:
 
         self.document_parser_service = DocumentParserService()
         self.fragment_service = FragmentService()
+        self.parse_service = ParseService()
         self.result_candidate_extractor = ResultCandidateExtractor()
         self.template_candidate_extractor = TemplateCandidateExtractor()
         self.profile_candidate_extractor = ProfileCandidateExtractor()
@@ -83,9 +85,14 @@ class ResourceBootstrapPipeline:
             base_profile=base_profile,
             document_profile=document_profile,
         )
+        parsed_fragments = {
+            fragment.fragment_id: self.parse_service.parse(fragment)
+            for fragment in analysis_fragments
+        }
         concept_candidates = concept_candidate_extractor.extract(
             analysis_fragments=analysis_fragments,
             existing_concepts=concepts,
+            parsed_fragments=parsed_fragments,
         )
         result_candidates = self.result_candidate_extractor.extract(
             analysis_fragments=analysis_fragments,

@@ -18,7 +18,10 @@ dev = [
   "pytest>=8.2",
   "ruff>=0.4",
 ]
-nlp = []
+nlp = [
+  "SudachiPy>=0.6.11,<0.7",
+  "sudachidict_core>=20250129",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/semantic_dsl_lab"]

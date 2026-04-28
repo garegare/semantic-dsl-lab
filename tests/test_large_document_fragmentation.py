@@ -6,6 +6,7 @@ from semantic_dsl_lab.repositories.result_repository import ResultRepository
 from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphService
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.parse_service import ParseService
 
 
 def build_large_source_text() -> str:
@@ -101,7 +102,7 @@ def test_large_document_can_build_candidate_graph_with_table_header_context() ->
     graphs_with_table_header = [
         candidate_graph_service.build(
             fragment=fragment,
-            parsed={"text": fragment.text},
+            parsed=ParseService(backend="heuristic").parse(fragment),
             concepts=concepts,
             results=results,
             document_blocks=parse_result.blocks,

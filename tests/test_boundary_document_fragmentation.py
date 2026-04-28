@@ -6,6 +6,7 @@ from semantic_dsl_lab.repositories.result_repository import ResultRepository
 from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphService
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.parse_service import ParseService
 
 
 def build_boundary_source_text() -> str:
@@ -166,7 +167,7 @@ def test_boundary_document_builds_table_and_heading_context_graphs() -> None:
             fragment,
             candidate_graph_service.build(
                 fragment=fragment,
-                parsed={"text": fragment.text},
+                parsed=ParseService(backend="heuristic").parse(fragment),
                 concepts=concepts,
                 results=results,
                 document_blocks=parse_result.blocks,

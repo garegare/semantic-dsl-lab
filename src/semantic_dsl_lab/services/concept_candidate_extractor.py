@@ -6,6 +6,7 @@ from hashlib import sha1
 from semantic_dsl_lab.models.bootstrap import ConceptCandidate, ConceptSeedEntry
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment
+from semantic_dsl_lab.models.parse import ParsedToken, ParseResult
 
 
 @dataclass
@@ -64,6 +65,7 @@ class ConceptCandidateExtractor:
         "機能",
         "状態",
     }
+    CONDITIONAL_CUES = {"場合", "とき", "時", "際"}
     ACTION_SUFFIXES = (
         "してください",
         "して下さい",
@@ -166,10 +168,69 @@ class ConceptCandidateExtractor:
 
         return list(matches.values())
 
+    @staticmethod
+    def _is_content_token(token: ParsedToken) -> bool:
+        return token.pos in {"noun", "proper_noun", "verb"} and not token.is_stopword
+
+    @classmethod
+    def _parsed_token_to_match(
+        cls,
+        token: ParsedToken,
+        parse_result: ParseResult,
+        next_tokens: list[ParsedToken],
+    ) -> HeuristicConceptMatch | None:
+        if not cls._is_content_token(token):
+            return None
+        surface = token.lemma or token.surface
+        concept_type = "entity"
+
+        if token.pos == "verb":
+            concept_type = "event" if "conditional" in token.features else "action"
+        elif "sahen" in token.features:
+            has_verb_tail = any(
+                next_token.pos in {"verb", "auxiliary"} for next_token in next_tokens
+            )
+            has_conditional_cue = any(
+                next_token.surface in cls.CONDITIONAL_CUES for next_token in next_tokens
+            )
+            if has_verb_tail:
+                concept_type = "event" if has_conditional_cue else "action"
+        if (
+            concept_type in {"action", "event"}
+            and token.pos == "noun"
+            and "sahen" in token.features
+        ):
+            surface = token.lemma if token.lemma.endswith("する") else f"{token.lemma}する"
+        if concept_type == "entity":
+            surface = token.lemma or token.surface
+        normalized_surface = cls._sanitize_surface(surface)
+        if cls._is_stopword(normalized_surface):
+            return None
+        return HeuristicConceptMatch(
+            surface=normalized_surface,
+            concept_type=concept_type,
+            evidence_surface=parse_result.text[token.char_start : token.char_end],
+        )
+
+    @classmethod
+    def _extract_parsed_matches(
+        cls,
+        parse_result: ParseResult,
+    ) -> list[HeuristicConceptMatch]:
+        matches: OrderedDict[str, HeuristicConceptMatch] = OrderedDict()
+        for index, token in enumerate(parse_result.tokens):
+            next_tokens = parse_result.tokens[index + 1 : index + 3]
+            match = cls._parsed_token_to_match(token, parse_result, next_tokens)
+            if match is None:
+                continue
+            matches[cls._normalize_surface(match.surface)] = match
+        return list(matches.values())
+
     def extract(
         self,
         analysis_fragments: list[AnalysisFragment],
         existing_concepts: list[Concept],
+        parsed_fragments: dict[str, ParseResult] | None = None,
     ) -> list[ConceptCandidate]:
         """辞書未収載の surface を候補化する。"""
         known_concept_ids = {concept.concept_id for concept in existing_concepts}
@@ -217,7 +278,17 @@ class ConceptCandidateExtractor:
                     evidence = f"{fragment.fragment_id}:{variant}"
                     if evidence not in record.evidence:
                         record.evidence.append(evidence)
-            for heuristic_match in self._extract_heuristic_matches(fragment):
+            parse_result = (
+                None
+                if parsed_fragments is None
+                else parsed_fragments.get(fragment.fragment_id)
+            )
+            heuristic_matches = (
+                self._extract_parsed_matches(parse_result)
+                if parse_result is not None and parse_result.tokens
+                else self._extract_heuristic_matches(fragment)
+            )
+            for heuristic_match in heuristic_matches:
                 normalized_surface = self._normalize_surface(heuristic_match.surface)
                 if normalized_surface in known_surfaces:
                     continue
