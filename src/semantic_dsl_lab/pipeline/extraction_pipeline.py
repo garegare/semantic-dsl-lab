@@ -220,10 +220,18 @@ class ExtractionPipeline:
                 )
                 continue
 
+            combined_unresolved = list(
+                dict.fromkeys(
+                    [
+                        *unresolved,
+                        *candidate_graph.unresolved,
+                    ]
+                )
+            )
             confidence, breakdown = self.confidence_service.evaluate(
                 candidate_graph=candidate_graph,
                 has_template=match_result.matched,
-                unresolved=unresolved,
+                unresolved=combined_unresolved,
             )
             rule = self.rule_service.create(
                 rule_id=f"R-{index:03d}",
@@ -232,7 +240,7 @@ class ExtractionPipeline:
                 fragment_id=fragment.fragment_id,
                 ast=ast,
                 confidence=confidence,
-                unresolved=unresolved,
+                unresolved=combined_unresolved,
             )
             rule.dsl = self.dsl_renderer_service.render(rule.ast)
             rule.generated_text = self.regeneration_service.regenerate(rule.ast)
@@ -241,6 +249,23 @@ class ExtractionPipeline:
                 fragment,
                 fragment_raw_fragments,
                 candidate_graph,
+            )
+            rule.stage1_link_ids = [link.link_id for link in rule_links]
+            rule.source_refs = list(
+                dict.fromkeys(
+                    [
+                        *rule.source_refs,
+                        *[
+                            raw_fragment.fragment_id
+                            for raw_fragment in fragment_raw_fragments
+                        ],
+                        *[
+                            raw_fragment.source_block_id
+                            for raw_fragment in fragment_raw_fragments
+                            if raw_fragment.source_block_id is not None
+                        ],
+                    ]
+                )
             )
 
             rules.append(rule)

@@ -18,6 +18,22 @@ from semantic_dsl_lab.models.result_type import ResultType
 class CandidateGraphService:
     """解析結果から CandidateGraph を構築する service。"""
 
+    SIGNAL_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
+        ("has_exception_clause", ("ただし",)),
+        ("has_exclusion", ("対象外",)),
+        ("has_consecutive", ("連続",)),
+        ("has_permission", ("できる",)),
+        ("has_success_condition", ("成功",)),
+        ("has_failure_condition", ("失敗",)),
+        ("has_update_action", ("更新",)),
+        ("has_set_action", ("設定", "有効化", "付与")),
+        ("has_clear_action", ("解除", "無効化", "クリア")),
+        ("has_locked_state", ("ロックされた",)),
+        ("has_prohibition", ("してはならない", "禁止", "できない")),
+        ("has_recommendation", ("望ましい", "べき", "推奨")),
+        ("has_obligation", ("しなければならない", "必要がある", "ものとする")),
+    )
+
     @staticmethod
     def _append_signal(signals: list[CandidateSignal], name: str, source: str) -> None:
         """同じ signal は重複登録しない。"""
@@ -149,20 +165,9 @@ class CandidateGraphService:
                 node_index += 1
 
         # signal は文の特徴を表す軽量なフラグで、template matching 側が参照する。
-        if "ただし" in text:
-            self._append_signal(signals, "has_exception_clause", "surface_rule")
-        if "対象外" in text:
-            self._append_signal(signals, "has_exclusion", "surface_rule")
-        if "連続" in text:
-            self._append_signal(signals, "has_consecutive", "surface_rule")
-        if "できる" in text:
-            self._append_signal(signals, "has_permission", "surface_rule")
-        if "成功" in text:
-            self._append_signal(signals, "has_success_condition", "surface_rule")
-        if "更新" in text:
-            self._append_signal(signals, "has_update_action", "surface_rule")
-        if "ロックされた" in text:
-            self._append_signal(signals, "has_locked_state", "surface_rule")
+        for signal_name, patterns in self.SIGNAL_PATTERNS:
+            if any(pattern in text for pattern in patterns):
+                self._append_signal(signals, signal_name, "surface_rule")
 
         # resolved slot は AST 化で直接使う確定候補を入れる。
         count_match = re.search(r"(\d+)回", text)
@@ -278,6 +283,63 @@ class CandidateGraphService:
                 "surface_rule",
                 evidence_refs=["surface_rule:ロックされた->LOCKED"],
             )
+        if self._has_signal(signals, "has_prohibition"):
+            self._append_resolved_slot(
+                resolved_slots,
+                "rule_op",
+                "MUST_NOT",
+                "surface_rule",
+                evidence_refs=["surface_rule:prohibition->MUST_NOT"],
+            )
+        elif self._has_signal(signals, "has_permission"):
+            self._append_resolved_slot(
+                resolved_slots,
+                "rule_op",
+                "MAY",
+                "surface_rule",
+                evidence_refs=["surface_rule:permission->MAY"],
+            )
+        elif self._has_signal(signals, "has_recommendation"):
+            self._append_resolved_slot(
+                resolved_slots,
+                "rule_op",
+                "SHOULD",
+                "surface_rule",
+                evidence_refs=["surface_rule:recommendation->SHOULD"],
+            )
+        elif self._has_signal(signals, "has_obligation"):
+            self._append_resolved_slot(
+                resolved_slots,
+                "rule_op",
+                "SHALL",
+                "surface_rule",
+                evidence_refs=["surface_rule:obligation->SHALL"],
+            )
+
+        if self._has_signal(signals, "has_clear_action"):
+            self._append_resolved_slot(
+                resolved_slots,
+                "update_op",
+                "CLEAR",
+                "surface_rule",
+                evidence_refs=["surface_rule:clear_action->CLEAR"],
+            )
+        elif self._has_signal(signals, "has_set_action"):
+            self._append_resolved_slot(
+                resolved_slots,
+                "update_op",
+                "SET",
+                "surface_rule",
+                evidence_refs=["surface_rule:set_action->SET"],
+            )
+        elif self._has_signal(signals, "has_update_action"):
+            self._append_resolved_slot(
+                resolved_slots,
+                "update_op",
+                "UPDATE",
+                "surface_rule",
+                evidence_refs=["surface_rule:update_action->UPDATE"],
+            )
 
         source_block = (
             self._find_block(blocks_by_id, fragment.source_block_ids[0])
@@ -302,6 +364,7 @@ class CandidateGraphService:
                     header_label = header_cell.text if header_cell is not None else None
             if header_label:
                 self._append_signal(signals, "has_table_header_context", "table_header")
+                self._append_signal(signals, "has_table_condition", "table_header")
                 self._append_resolved_slot(
                     resolved_slots,
                     "table_header",
@@ -384,3 +447,7 @@ class CandidateGraphService:
             signals=signals,
             unresolved=unresolved,
         )
+
+    @staticmethod
+    def _has_signal(signals: list[CandidateSignal], name: str) -> bool:
+        return any(signal.name == name and signal.value for signal in signals)

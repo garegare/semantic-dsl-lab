@@ -1,12 +1,16 @@
 from semantic_dsl_lab.models.ast import (
     AstNode,
     AstNodeProvenance,
+    ClearNode,
     ConsecutiveNode,
     CountNode,
     EventNode,
     ExceptNode,
     MayNode,
+    MustNotNode,
+    SetNode,
     ShallNode,
+    ShouldNode,
     StateNode,
     TargetNode,
     UpdateNode,
@@ -21,19 +25,10 @@ class AstBuilderService:
 
     @staticmethod
     def _get_binding(match_result: TemplateMatchResult, name: str) -> TemplateBinding | None:
-        """template match 結果から binding を取り出す。"""
         for binding in match_result.bindings:
             if binding.name == name:
                 return binding
         return None
-
-    @staticmethod
-    def _require_binding(match_result: TemplateMatchResult, name: str) -> TemplateBinding:
-        """必須 binding を取り出し、欠けていれば失敗させる。"""
-        binding = AstBuilderService._get_binding(match_result, name)
-        if binding is None:
-            raise ValueError(f"missing binding: {name}")
-        return binding
 
     @staticmethod
     def _build_provenance(
@@ -61,6 +56,145 @@ class AstBuilderService:
             evidence_refs=list(dict.fromkeys(evidence_refs)),
         )
 
+    def _binding_or_unresolved(
+        self,
+        match_result: TemplateMatchResult,
+        names: list[str],
+    ) -> tuple[dict[str, TemplateBinding], list[str]]:
+        resolved: dict[str, TemplateBinding] = {}
+        unresolved: list[str] = []
+        for name in names:
+            binding = self._get_binding(match_result, name)
+            if binding is None:
+                unresolved.append(f"missing_binding:{name}")
+                continue
+            resolved[name] = binding
+        return resolved, unresolved
+
+    def _build_event_condition(
+        self,
+        fragment: AnalysisFragment,
+        raw_fragments: list[RawFragment],
+        bindings: dict[str, TemplateBinding],
+    ) -> EventNode:
+        event_bindings = [
+            bindings[name]
+            for name in ("event_action", "event_result")
+            if name in bindings
+        ]
+        event_provenance = self._build_provenance(fragment, raw_fragments, event_bindings)
+        event_result = bindings["event_result"].value if "event_result" in bindings else None
+        return EventNode(
+            op="EVENT",
+            provenance=event_provenance,
+            action=bindings["event_action"].value,
+            result=event_result,
+        )
+
+    def _build_condition(
+        self,
+        template_id: str,
+        fragment: AnalysisFragment,
+        raw_fragments: list[RawFragment],
+        bindings: dict[str, TemplateBinding],
+    ) -> AstNode:
+        if template_id == "T005":
+            state_bindings = [bindings["target"], bindings["state"]]
+            return StateNode(
+                op="STATE",
+                provenance=self._build_provenance(fragment, raw_fragments, state_bindings),
+                entity=bindings["target"].value,
+                state=bindings["state"].value,
+            )
+        if template_id == "T001":
+            event_node = self._build_event_condition(fragment, raw_fragments, bindings)
+            count_binding = bindings["count"]
+            return CountNode(
+                op="COUNT",
+                provenance=self._build_provenance(fragment, raw_fragments, [count_binding]),
+                target=ConsecutiveNode(
+                    op="CONSECUTIVE",
+                    provenance=event_node.provenance,
+                    target=event_node,
+                ),
+                value=int(count_binding.value),
+            )
+        if template_id in {"T004", "T006", "T008", "T009"}:
+            return self._build_event_condition(fragment, raw_fragments, bindings)
+        raise ValueError(f"unsupported condition template: {template_id}")
+
+    def _build_rule_node(
+        self,
+        op: str,
+        fragment: AnalysisFragment,
+        raw_fragments: list[RawFragment],
+        bindings: dict[str, TemplateBinding],
+    ) -> AstNode:
+        if op in {"SHALL", "MAY", "MUST_NOT", "SHOULD"}:
+            rule_bindings = [bindings["actor"], bindings["action"], bindings["object"]]
+            provenance = self._build_provenance(fragment, raw_fragments, rule_bindings)
+            if op == "SHALL":
+                return ShallNode(
+                    op="SHALL",
+                    provenance=provenance,
+                    actor=bindings["actor"].value,
+                    action=bindings["action"].value,
+                    object=bindings["object"].value,
+                )
+            if op == "MAY":
+                return MayNode(
+                    op="MAY",
+                    provenance=provenance,
+                    actor=bindings["actor"].value,
+                    action=bindings["action"].value,
+                    object=bindings["object"].value,
+                )
+            if op == "MUST_NOT":
+                return MustNotNode(
+                    op="MUST_NOT",
+                    provenance=provenance,
+                    actor=bindings["actor"].value,
+                    action=bindings["action"].value,
+                    object=bindings["object"].value,
+                )
+            return ShouldNode(
+                op="SHOULD",
+                provenance=provenance,
+                actor=bindings["actor"].value,
+                action=bindings["action"].value,
+                object=bindings["object"].value,
+            )
+        if op in {"UPDATE", "SET", "CLEAR"}:
+            rule_bindings = [
+                bindings[name] for name in ("actor", "attribute", "target") if name in bindings
+            ]
+            provenance = self._build_provenance(fragment, raw_fragments, rule_bindings)
+            target = bindings["target"].value if "target" in bindings else None
+            if op == "UPDATE":
+                return UpdateNode(
+                    op="UPDATE",
+                    provenance=provenance,
+                    actor=bindings["actor"].value,
+                    attribute=bindings["attribute"].value,
+                    target=target,
+                )
+            if op == "SET":
+                return SetNode(
+                    op="SET",
+                    provenance=provenance,
+                    actor=bindings["actor"].value,
+                    attribute=bindings["attribute"].value,
+                    target=target,
+                )
+            return ClearNode(
+                op="CLEAR",
+                provenance=provenance,
+                actor=bindings["actor"].value,
+                attribute=bindings["attribute"].value,
+                target=target,
+            )
+        raise ValueError(f"unsupported rule op: {op}")
+
     def build(
         self,
         fragment: AnalysisFragment,
@@ -71,178 +205,98 @@ class AstBuilderService:
         if not match_result.matched or match_result.template_id is None:
             return None, ["no_template_match"]
 
-        if match_result.template_id == "T001":
-            unresolved = list(match_result.missing_bindings)
-            if unresolved:
-                return None, unresolved
-            event_action = self._require_binding(match_result, "event_action")
-            event_result = self._require_binding(match_result, "event_result")
-            actor = self._require_binding(match_result, "actor")
-            action = self._require_binding(match_result, "action")
-            obj = self._require_binding(match_result, "object")
-            count = self._require_binding(match_result, "count")
-            event_provenance = self._build_provenance(
-                fragment, raw_fragments, [event_action, event_result]
-            )
-            rule_provenance = self._build_provenance(fragment, raw_fragments, [actor, action, obj])
-            return (
-                WhenNode(
-                    op="WHEN",
-                    provenance=self._build_provenance(
-                        fragment,
-                        raw_fragments,
-                        [event_action, event_result, actor, action, obj, count],
-                    ),
-                    condition=CountNode(
-                        op="COUNT",
-                        provenance=self._build_provenance(fragment, raw_fragments, [count]),
-                        target=ConsecutiveNode(
-                            op="CONSECUTIVE",
-                            provenance=event_provenance,
-                            target=EventNode(
-                                op="EVENT",
-                                provenance=event_provenance,
-                                action=event_action.value,
-                                result=event_result.value,
-                            ),
-                        ),
-                        value=int(count.value),
-                    ),
-                    rule=ShallNode(
-                        op="SHALL",
-                        provenance=rule_provenance,
-                        actor=actor.value,
-                        action=action.value,
-                        object=obj.value,
-                    ),
-                ),
-                unresolved,
-            )
+        unresolved = [f"missing_binding:{name}" for name in match_result.missing_bindings]
 
         if match_result.template_id == "T003":
-            unresolved = list(match_result.missing_bindings)
+            bindings, missing = self._binding_or_unresolved(match_result, ["exception_target"])
+            unresolved.extend(missing)
             if unresolved:
-                return None, unresolved
-            target_concept = self._require_binding(match_result, "exception_target")
+                return None, list(dict.fromkeys(unresolved))
             return (
                 ExceptNode(
                     op="EXCEPT",
                     provenance=self._build_provenance(
                         fragment,
                         raw_fragments,
-                        [target_concept],
+                        [bindings["exception_target"]],
                     ),
                     target=TargetNode(
                         op="TARGET",
                         provenance=self._build_provenance(
                             fragment,
                             raw_fragments,
-                            [target_concept],
+                            [bindings["exception_target"]],
                         ),
-                        concept=target_concept.value,
+                        concept=bindings["exception_target"].value,
                     ),
                 ),
-                unresolved,
+                [],
             )
 
-        if match_result.template_id == "T004":
-            unresolved = list(match_result.missing_bindings)
+        if match_result.template_id in {"T001", "T004", "T005", "T006", "T008", "T009"}:
+            required = {
+                "T001": ["event_action", "event_result", "actor", "action", "object", "count"],
+                "T004": ["event_action", "event_result", "actor", "attribute", "target"],
+                "T005": ["target", "state", "actor", "action", "object"],
+                "T006": ["event_action", "event_result", "actor", "action", "object"],
+                "T008": ["event_action", "event_result", "actor", "attribute", "target"],
+                "T009": [
+                    "table_header",
+                    "event_action",
+                    "event_result",
+                    "actor",
+                    "action",
+                    "object",
+                ],
+            }[match_result.template_id]
+            bindings, missing = self._binding_or_unresolved(match_result, required)
+            unresolved.extend(missing)
+            if "count" in bindings:
+                try:
+                    int(bindings["count"].value)
+                except ValueError:
+                    unresolved.append("invalid_count_value")
             if unresolved:
-                return None, unresolved
-            event_action = self._require_binding(match_result, "event_action")
-            event_result = self._require_binding(match_result, "event_result")
-            actor = self._require_binding(match_result, "actor")
-            attribute = self._require_binding(match_result, "attribute")
-            target = self._require_binding(match_result, "target")
-            event_provenance = self._build_provenance(
-                fragment, raw_fragments, [event_action, event_result]
+                return None, list(dict.fromkeys(unresolved))
+
+            rule_op = {
+                "T001": "SHALL",
+                "T004": "UPDATE",
+                "T005": "MAY",
+                "T006": "MUST_NOT",
+                "T008": "UPDATE",
+                "T009": "SHALL",
+            }[match_result.template_id]
+            condition = self._build_condition(
+                match_result.template_id,
+                fragment,
+                raw_fragments,
+                bindings,
             )
+            rule_node = self._build_rule_node(rule_op, fragment, raw_fragments, bindings)
+            when_bindings = list(bindings.values())
             return (
                 WhenNode(
                     op="WHEN",
-                    provenance=self._build_provenance(
-                        fragment,
-                        raw_fragments,
-                        [event_action, event_result, actor, attribute, target],
-                    ),
-                    condition=EventNode(
-                        op="EVENT",
-                        provenance=event_provenance,
-                        action=event_action.value,
-                        result=event_result.value,
-                    ),
-                    rule=UpdateNode(
-                        op="UPDATE",
-                        provenance=self._build_provenance(
-                            fragment, raw_fragments, [actor, attribute, target]
-                        ),
-                        actor=actor.value,
-                        attribute=attribute.value,
-                        target=target.value,
-                    ),
+                    provenance=self._build_provenance(fragment, raw_fragments, when_bindings),
+                    condition=condition,
+                    rule=rule_node,
                 ),
-                unresolved,
+                [],
             )
 
-        if match_result.template_id == "T005":
-            unresolved = list(match_result.missing_bindings)
-            if unresolved:
-                return None, unresolved
-            entity = self._require_binding(match_result, "target")
-            state = self._require_binding(match_result, "state")
-            actor = self._require_binding(match_result, "actor")
-            action = self._require_binding(match_result, "action")
-            obj = self._require_binding(match_result, "object")
-            state_provenance = self._build_provenance(fragment, raw_fragments, [entity, state])
-            return (
-                WhenNode(
-                    op="WHEN",
-                    provenance=self._build_provenance(
-                        fragment,
-                        raw_fragments,
-                        [entity, state, actor, action, obj],
-                    ),
-                    condition=StateNode(
-                        op="STATE",
-                        provenance=state_provenance,
-                        entity=entity.value,
-                        state=state.value,
-                    ),
-                    rule=MayNode(
-                        op="MAY",
-                        provenance=self._build_provenance(
-                            fragment,
-                            raw_fragments,
-                            [actor, action, obj],
-                        ),
-                        actor=actor.value,
-                        action=action.value,
-                        object=obj.value,
-                    ),
-                ),
-                unresolved,
+        if match_result.template_id in {"T002", "T007"}:
+            rule_op = {"T002": "MAY", "T007": "SHOULD"}[match_result.template_id]
+            bindings, missing = self._binding_or_unresolved(
+                match_result,
+                ["actor", "action", "object"],
             )
-
-        if match_result.template_id == "T002":
-            unresolved = list(match_result.missing_bindings)
+            unresolved.extend(missing)
             if unresolved:
-                return None, unresolved
-            actor = self._require_binding(match_result, "actor")
-            action = self._require_binding(match_result, "action")
-            obj = self._require_binding(match_result, "object")
+                return None, list(dict.fromkeys(unresolved))
             return (
-                MayNode(
-                    op="MAY",
-                    provenance=self._build_provenance(
-                        fragment,
-                        raw_fragments,
-                        [actor, action, obj],
-                    ),
-                    actor=actor.value,
-                    action=action.value,
-                    object=obj.value,
-                ),
-                unresolved,
+                self._build_rule_node(rule_op, fragment, raw_fragments, bindings),
+                [],
             )
 
         return None, ["unsupported_template"]

@@ -5,6 +5,10 @@ from semantic_dsl_lab.models.rule import Rule, RuleStatus
 class RuleService:
     """AST 候補を Rule モデルへ確定する service。"""
 
+    @staticmethod
+    def _dedupe(values: list[str]) -> list[str]:
+        return list(dict.fromkeys(values))
+
     def create(
         self,
         rule_id: str,
@@ -16,14 +20,15 @@ class RuleService:
         unresolved: list[str],
     ) -> Rule:
         """AST候補を Rule として確定する。"""
-        status: RuleStatus = "draft" if confidence >= 0.85 else "needs_review"
+        status: RuleStatus = "draft" if confidence >= 0.85 and not unresolved else "needs_review"
         return Rule(
             rule_id=rule_id,
             source_ref=source_ref,
+            source_refs=self._dedupe([source_ref, fragment_id]),
             source_text=source_text,
             fragment_id=fragment_id,
             ast=ast,
             confidence=confidence,
-            unresolved=unresolved,
+            unresolved=self._dedupe(unresolved),
             status=status,
         )

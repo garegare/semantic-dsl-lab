@@ -23,6 +23,7 @@ class TemplateDefinition(BaseModel):
     patterns: list[TemplatePattern] = Field(default_factory=list)
     output_op: str
     constraints: list[TemplateConstraint] = Field(default_factory=list)
+    required_bindings: list[str] = Field(default_factory=list)
 
 
 class TemplateBinding(BaseModel):

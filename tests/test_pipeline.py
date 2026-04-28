@@ -1,3 +1,4 @@
+from semantic_dsl_lab.models.ast import ConsecutiveNode, CountNode, ExceptNode, TargetNode, WhenNode
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 
 
@@ -24,6 +25,9 @@ def test_pipeline_extracts_login_rule() -> None:
     assert result.rules[0].ast.provenance.source_block_id == "B-001"
     assert result.rules[0].ast.provenance.span is not None
     when_node = result.rules[0].ast
+    assert isinstance(when_node, WhenNode)
+    assert isinstance(when_node.condition, CountNode)
+    assert isinstance(when_node.condition.target, ConsecutiveNode)
     assert when_node.condition.provenance.source_fragment_id == "AF-001"
     assert when_node.condition.provenance.source_block_id == "B-001"
     assert when_node.condition.provenance.span is not None
@@ -57,6 +61,8 @@ def test_pipeline_extracts_login_rule() -> None:
     assert result.fragment_validation_reports[0].sufficient_for_ast is True
     assert result.review_items[0].heading_path == []
     assert result.review_items[0].block_type == "paragraph"
+    assert {"S1", "AF-001", "B-001"} <= set(result.rules[0].source_refs)
+    assert result.rules[0].stage1_link_ids
 
 
 def test_pipeline_exposes_fragment_validation_for_exception_clause() -> None:
@@ -229,9 +235,52 @@ def test_pipeline_exception_and_update_nodes_keep_child_provenance() -> None:
 
     exception_node = result.rules[0].ast
     update_when_node = result.rules[1].ast
+    assert isinstance(exception_node, ExceptNode)
+    assert isinstance(exception_node.target, TargetNode)
+    assert isinstance(update_when_node, WhenNode)
     assert exception_node.provenance.source_fragment_id == "AF-001"
     assert exception_node.target.provenance.source_block_id == "B-001"
     assert exception_node.target.provenance.span is not None
     assert update_when_node.condition.provenance.source_fragment_id == "AF-002"
     assert update_when_node.rule.provenance.source_block_id == "B-001"
     assert update_when_node.rule.provenance.evidence_refs
+
+
+def test_pipeline_extracts_conditional_prohibition_rule() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="ログインに成功した場合、システムはアカウントをロックしてはならない。",
+    )
+
+    assert result.rules[0].dsl == (
+        "WHEN(EVENT(C_LOGIN, RESULT_SUCCESS), MUST_NOT(C_SYSTEM, C_LOCK, C_ACCOUNT))"
+    )
+    assert result.rules[0].generated_text.endswith("ロックしてはならない。")
+    assert result.review_items[0].template_match_summary.selected_template_id == "T006"
+
+
+def test_pipeline_extracts_failure_update_rule() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="ログインに失敗した場合、システムは最終ログイン日時を更新する。",
+    )
+
+    assert result.rules[0].dsl == (
+        "WHEN(EVENT(C_LOGIN, RESULT_FAILURE), UPDATE(C_SYSTEM, C_LAST_LOGIN_AT, C_ACCOUNT))"
+    )
+    assert result.review_items[0].template_match_summary.selected_template_id == "T008"
+    assert result.rules[0].generated_text.startswith("ログインに失敗した場合、")
+
+
+def test_pipeline_extracts_should_rule() -> None:
+    pipeline = ExtractionPipeline()
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="管理者はアカウントをロック解除することが望ましい。",
+    )
+
+    assert result.rules[0].dsl == "SHOULD(C_ADMIN, C_UNLOCK, C_ACCOUNT)"
+    assert result.rules[0].generated_text.endswith("することが望ましい。")
+    assert result.review_items[0].template_match_summary.selected_template_id == "T007"

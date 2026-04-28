@@ -1,11 +1,15 @@
 from semantic_dsl_lab.models.ast import (
     AstNode,
+    ClearNode,
     ConsecutiveNode,
     CountNode,
     EventNode,
     ExceptNode,
     MayNode,
+    MustNotNode,
+    SetNode,
     ShallNode,
+    ShouldNode,
     StateNode,
     TargetNode,
     UpdateNode,
@@ -178,7 +182,7 @@ class LinkService:
                 )
             elif isinstance(node, (ConsecutiveNode, CountNode)):
                 visit(node.target, role)
-            elif isinstance(node, (ShallNode, MayNode)):
+            elif isinstance(node, (ShallNode, MayNode, MustNotNode, ShouldNode)):
                 for field_name in ("actor", "action", "object"):
                     self._append_link(
                         links,
@@ -191,7 +195,7 @@ class LinkService:
                         source="ast",
                         evidence=evidence,
                     )
-            elif isinstance(node, UpdateNode):
+            elif isinstance(node, (UpdateNode, SetNode, ClearNode)):
                 self._append_link(
                     links,
                     rule.rule_id,

@@ -2,15 +2,22 @@
 
 ## 今後の作業順
 
-1. AST provenance を安定させる
+1. AST / Rule 基盤を固める
 2. Link stage1 / stage2 を分ける
 3. fallback 処理を断片単位で精密化する
 4. profile 改善候補の採否フローを固める
 5. ValidationSet を増やして regression を強化する
 
-## AST provenance
+## AST / Rule 基盤
 
-AST ノード単位で、どの `DocumentBlock` / `Fragment` / span から来たかを追えるようにする。
+AST ノード単位で provenance を保ちつつ、代表仕様で `AST -> DSL -> 再生成文 -> ReviewItem` が安定するところまで先に固める。
+
+優先対象は次の通り。
+
+- `WHEN / EVENT / STATE / COUNT / CONSECUTIVE`
+- `SHALL / MAY / MUST_NOT / SHOULD`
+- `EXCEPT / TARGET`
+- `UPDATE / SET / CLEAR`
 
 ## Link stage1 / stage2
 
@@ -36,4 +43,3 @@ stage1 は AST と fragment の局所 link、stage2 は rule 横断の集約 lin
 profile rule は自動適用しない。
 
 候補提案と正本 profile の境界を保ったまま、検証済みのものだけを次段へ進める。
-

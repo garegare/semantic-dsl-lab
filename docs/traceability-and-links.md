@@ -31,6 +31,8 @@ AST ノードは `AstNodeProvenance` を持つ。
 
 `LinkService` は、まず AST と fragment 文脈から確定できる link を作る。
 
+`Rule` 側にも `source_refs` と `stage1_link_ids` を保持し、rule 単体から元 fragment / block / stage1 link を逆参照できるようにする。
+
 - `derived_from`
 - `source_fragment`
 - `source_block`

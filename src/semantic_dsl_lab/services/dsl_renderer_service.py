@@ -1,11 +1,15 @@
 from semantic_dsl_lab.models.ast import (
     AstNode,
+    ClearNode,
     ConsecutiveNode,
     CountNode,
     EventNode,
     ExceptNode,
     MayNode,
+    MustNotNode,
+    SetNode,
     ShallNode,
+    ShouldNode,
     StateNode,
     TargetNode,
     UpdateNode,
@@ -33,8 +37,16 @@ class DslRendererService:
             return f"SHALL({node.actor}, {node.action}, {node.object})"
         if isinstance(node, MayNode):
             return f"MAY({node.actor}, {node.action}, {node.object})"
+        if isinstance(node, MustNotNode):
+            return f"MUST_NOT({node.actor}, {node.action}, {node.object})"
+        if isinstance(node, ShouldNode):
+            return f"SHOULD({node.actor}, {node.action}, {node.object})"
         if isinstance(node, UpdateNode):
             return f"UPDATE({node.actor}, {node.attribute}, {node.target})"
+        if isinstance(node, SetNode):
+            return f"SET({node.actor}, {node.attribute}, {node.target})"
+        if isinstance(node, ClearNode):
+            return f"CLEAR({node.actor}, {node.attribute}, {node.target})"
         if isinstance(node, WhenNode):
             return f"WHEN({self.render(node.condition)}, {self.render(node.rule)})"
         if isinstance(node, ExceptNode):

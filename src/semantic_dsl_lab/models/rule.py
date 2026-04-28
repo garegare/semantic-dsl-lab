@@ -12,6 +12,7 @@ class Rule(BaseModel):
 
     rule_id: str
     source_ref: str
+    source_refs: list[str] = Field(default_factory=list)
     source_text: str
     fragment_id: str | None = None
     ast: AstNode
@@ -20,3 +21,4 @@ class Rule(BaseModel):
     status: RuleStatus = "draft"
     unresolved: list[str] = Field(default_factory=list)
     generated_text: str = ""
+    stage1_link_ids: list[str] = Field(default_factory=list)

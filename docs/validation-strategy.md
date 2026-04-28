@@ -9,7 +9,10 @@
 - `expected_blocks`
 - `expected_fragments`
 - `expected_template_id`
+- `expected_ast`
 - `expected_dsl`
+- `expected_generated_text`
+- `expected_unresolved`
 - `expected_needs_context`
 - `expected_blocking_issues`
 - `expected_warning_issues`
@@ -51,5 +54,6 @@
 - profile improvement
 - boundary cases
 
-のように段階ごとに分けて、壊れた場所が分かる形にする。
+加えて、代表仕様については `元文 -> AST -> DSL -> 再生成文 -> ReviewItem` の round-trip を固定し、template / AST / regeneration のどこが崩れたか分かる粒度で確認する。
 
+のように段階ごとに分けて、壊れた場所が分かる形にする。

@@ -79,10 +79,46 @@ class MayNode(AstNodeBase):
     object: str
 
 
+class MustNotNode(AstNodeBase):
+    """禁止ルールを表す。"""
+
+    op: Literal["MUST_NOT"]
+    actor: str
+    action: str
+    object: str
+
+
+class ShouldNode(AstNodeBase):
+    """推奨ルールを表す。"""
+
+    op: Literal["SHOULD"]
+    actor: str
+    action: str
+    object: str
+
+
 class UpdateNode(AstNodeBase):
     """属性更新ルールを表す。"""
 
     op: Literal["UPDATE"]
+    actor: str
+    attribute: str
+    target: str | None = None
+
+
+class SetNode(AstNodeBase):
+    """属性設定ルールを表す。"""
+
+    op: Literal["SET"]
+    actor: str
+    attribute: str
+    target: str | None = None
+
+
+class ClearNode(AstNodeBase):
+    """属性解除ルールを表す。"""
+
+    op: Literal["CLEAR"]
     actor: str
     attribute: str
     target: str | None = None
@@ -111,7 +147,11 @@ AstNode = Annotated[
     | CountNode
     | ShallNode
     | MayNode
+    | MustNotNode
+    | ShouldNode
     | UpdateNode
+    | SetNode
+    | ClearNode
     | WhenNode
     | ExceptNode,
     Field(discriminator="op"),

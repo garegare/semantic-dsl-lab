@@ -2,6 +2,7 @@ from semantic_dsl_lab.models.candidate_graph import CandidateGraph
 from semantic_dsl_lab.models.template import (
     TemplateBinding,
     TemplateCandidateScore,
+    TemplateConstraint,
     TemplateDefinition,
     TemplateMatchResult,
 )
@@ -10,35 +11,57 @@ from semantic_dsl_lab.models.template import (
 class TemplateMatchService:
     """CandidateGraph の特徴から template を選ぶ service。"""
 
-    @staticmethod
-    def _describe_missing(requirement: str) -> str:
-        """不足要件を人が読みやすい文に変換する。"""
-        descriptions = {
-            "has_exception_clause": "ただし書きが検出できない",
-            "has_exclusion": "除外表現が検出できない",
-            "exception_target": "例外対象の slot が取れていない",
-            "has_locked_state": "ロック状態の表現が検出できない",
-            "has_permission": "許可表現が検出できない",
-            "actor=C_ADMIN": "管理者 actor が確定していない",
-            "has_success_condition": "成功条件が検出できない",
-            "has_update_action": "更新動作が検出できない",
-            "attribute": "更新対象の属性 slot が取れていない",
-            "has_consecutive": "連続条件が検出できない",
-            "count": "回数 slot が取れていない",
-            "event_action=C_LOGIN": "ログイン action が確定していない",
-            "event_result=RESULT_FAILURE": "失敗 result が確定していない",
-            "action=C_LOCK": "ロック action が確定していない",
-        }
-        return descriptions.get(requirement, f"{requirement} が不足している")
+    REASON_LABELS = {
+        "has_exception_clause": "exception clause detected",
+        "has_exclusion": "exclusion target resolved",
+        "has_locked_state": "locked state detected",
+        "has_permission": "permission expression detected",
+        "has_success_condition": "success condition detected",
+        "has_failure_condition": "failure condition detected",
+        "has_consecutive": "consecutive condition detected",
+        "has_prohibition": "prohibition expression detected",
+        "has_recommendation": "recommendation expression detected",
+        "has_table_condition": "table-derived condition detected",
+        "count": "count slot available",
+        "event_action": "event_action slot available",
+        "event_result": "event_result slot available",
+        "actor": "actor slot available",
+        "action": "action slot available",
+        "object": "object slot available",
+        "attribute": "attribute slot available",
+        "exception_target": "exception target slot available",
+        "table_header": "table_header slot available",
+        "target": "target slot available",
+        "state": "state slot available",
+        "event_result=RESULT_SUCCESS": "event_result=RESULT_SUCCESS resolved",
+        "event_result=RESULT_FAILURE": "event_result=RESULT_FAILURE resolved",
+        "rule_op=MAY": "rule_op=MAY resolved",
+        "rule_op=MUST_NOT": "rule_op=MUST_NOT resolved",
+        "rule_op=SHOULD": "rule_op=SHOULD resolved",
+    }
+    REQUIREMENT_LABELS = {
+        "has_exception_clause": "ただし書きが検出できない",
+        "has_exclusion": "除外表現が検出できない",
+        "has_locked_state": "状態条件が検出できない",
+        "has_permission": "許可表現が検出できない",
+        "has_success_condition": "成功条件が検出できない",
+        "has_failure_condition": "失敗条件が検出できない",
+        "has_consecutive": "連続条件が検出できない",
+        "has_prohibition": "禁止表現が検出できない",
+        "has_recommendation": "推奨表現が検出できない",
+        "has_table_condition": "表セル由来条件が検出できない",
+        "exception_target": "例外対象の slot が取れていない",
+        "table_header": "表ヘッダの slot が取れていない",
+        "count": "回数 slot が取れていない",
+        "attribute": "属性 slot が取れていない",
+    }
 
     @staticmethod
     def _has_signal(candidate_graph: CandidateGraph, name: str) -> bool:
-        """前処理で立てた signal の有無を確認する。"""
         return any(signal.name == name and signal.value for signal in candidate_graph.signals)
 
     @staticmethod
     def _has_slot(candidate_graph: CandidateGraph, name: str, value: str | None = None) -> bool:
-        """resolved slot の存在、または特定値への一致を確認する。"""
         return any(
             slot.name == name and (value is None or slot.value == value)
             for slot in candidate_graph.resolved_slots
@@ -46,7 +69,6 @@ class TemplateMatchService:
 
     @staticmethod
     def _find_slot(candidate_graph: CandidateGraph, name: str) -> TemplateBinding | None:
-        """resolved slot を binding へ変換する。"""
         for slot in candidate_graph.resolved_slots:
             if slot.name == name:
                 return TemplateBinding(
@@ -58,28 +80,49 @@ class TemplateMatchService:
                 )
         return None
 
+    def _describe_missing(self, requirement: str) -> str:
+        return self.REQUIREMENT_LABELS.get(requirement, f"{requirement} が不足している")
+
+    def _describe_reason(self, requirement: str) -> str:
+        return self.REASON_LABELS.get(requirement, f"{requirement} resolved")
+
+    def _evaluate_constraint(
+        self,
+        candidate_graph: CandidateGraph,
+        constraint: TemplateConstraint,
+    ) -> tuple[bool, str, str]:
+        if constraint.key == "signal":
+            matched = self._has_signal(candidate_graph, constraint.value)
+            return matched, constraint.value, self._describe_reason(constraint.value)
+        if constraint.key == "slot":
+            matched = self._has_slot(candidate_graph, constraint.value)
+            return matched, constraint.value, self._describe_reason(constraint.value)
+        if constraint.key == "slot_equals":
+            slot_name, _, expected_value = constraint.value.partition("=")
+            matched = self._has_slot(candidate_graph, slot_name, expected_value)
+            return matched, constraint.value, self._describe_reason(constraint.value)
+        return False, constraint.value, f"unsupported constraint: {constraint.key}"
+
     def _build_result(
         self,
         candidate_graph: CandidateGraph,
-        template_id: str,
+        template: TemplateDefinition,
         reasons: list[str],
-        binding_names: list[str],
         candidate_scores: list[TemplateCandidateScore],
     ) -> TemplateMatchResult:
-        """選ばれた template に対する binding と不足情報をまとめる。"""
         bindings = [
             binding
-            for binding_name in binding_names
+            for binding_name in template.required_bindings
             if (binding := self._find_slot(candidate_graph, binding_name)) is not None
         ]
         missing_bindings = [
             binding_name
-            for binding_name in binding_names
+            for binding_name in template.required_bindings
             if not any(binding.name == binding_name for binding in bindings)
         ]
         score = 1.0 if not missing_bindings else max(0.0, 1.0 - 0.1 * len(missing_bindings))
         return TemplateMatchResult(
-            template_id=template_id,
+            template_id=template.template_id,
             matched=True,
             score=score,
             reasons=reasons,
@@ -93,150 +136,37 @@ class TemplateMatchService:
         candidate_graph: CandidateGraph,
         templates: list[TemplateDefinition],
     ) -> TemplateMatchResult:
-        """生テキストではなく CandidateGraph の特徴から template を選ぶ。"""
-        priorities = [
-            (
-                "T003",
-                [
-                    (
-                        "has_exception_clause",
-                        self._has_signal(candidate_graph, "has_exception_clause"),
-                        "exception clause detected",
-                    ),
-                    (
-                        "has_exclusion",
-                        self._has_signal(candidate_graph, "has_exclusion"),
-                        "exclusion target resolved",
-                    ),
-                    (
-                        "exception_target",
-                        self._has_slot(candidate_graph, "exception_target"),
-                        "exception target slot available",
-                    ),
-                ],
-                ["exception clause detected", "exclusion target resolved"],
-                ["exception_target"],
-            ),
-            (
-                "T005",
-                [
-                    (
-                        "has_locked_state",
-                        self._has_signal(candidate_graph, "has_locked_state"),
-                        "locked state detected",
-                    ),
-                    (
-                        "has_permission",
-                        self._has_signal(candidate_graph, "has_permission"),
-                        "permission expression detected",
-                    ),
-                    (
-                        "actor=C_ADMIN",
-                        self._has_slot(candidate_graph, "actor", "C_ADMIN"),
-                        "admin actor resolved",
-                    ),
-                ],
-                ["locked state detected", "permission expression detected"],
-                ["target", "state", "actor", "action", "object"],
-            ),
-            (
-                "T004",
-                [
-                    (
-                        "has_success_condition",
-                        self._has_signal(candidate_graph, "has_success_condition"),
-                        "success condition detected",
-                    ),
-                    (
-                        "has_update_action",
-                        self._has_signal(candidate_graph, "has_update_action"),
-                        "update action detected",
-                    ),
-                    (
-                        "attribute",
-                        self._has_slot(candidate_graph, "attribute"),
-                        "attribute slot available",
-                    ),
-                ],
-                ["success condition detected", "update action detected"],
-                ["event_action", "event_result", "actor", "attribute", "target"],
-            ),
-            (
-                "T001",
-                [
-                    (
-                        "has_consecutive",
-                        self._has_signal(candidate_graph, "has_consecutive"),
-                        "consecutive condition detected",
-                    ),
-                    ("count", self._has_slot(candidate_graph, "count"), "count slot available"),
-                    (
-                        "event_action=C_LOGIN",
-                        self._has_slot(candidate_graph, "event_action", "C_LOGIN"),
-                        "login action resolved",
-                    ),
-                    (
-                        "event_result=RESULT_FAILURE",
-                        self._has_slot(candidate_graph, "event_result", "RESULT_FAILURE"),
-                        "failure event resolved",
-                    ),
-                    (
-                        "action=C_LOCK",
-                        self._has_slot(candidate_graph, "action", "C_LOCK"),
-                        "lock action resolved",
-                    ),
-                ],
-                [
-                    "consecutive condition detected",
-                    "failure event resolved",
-                    "lock action resolved",
-                ],
-                ["event_action", "event_result", "actor", "action", "object", "count"],
-            ),
-            (
-                "T002",
-                [
-                    (
-                        "has_permission",
-                        self._has_signal(candidate_graph, "has_permission"),
-                        "permission expression detected",
-                    )
-                ],
-                ["permission expression detected"],
-                ["actor", "action", "object"],
-            ),
-        ]
+        """CandidateGraph に合う template を優先順に一つ選ぶ。"""
         candidate_scores: list[TemplateCandidateScore] = []
-        # 優先度順に最初に成立した template を採用する。
-        for template_id, checks, reasons, binding_names in priorities:
-            missing_requirements = [name for name, matched, _ in checks if not matched]
+        for template in templates:
+            evaluated = [
+                self._evaluate_constraint(candidate_graph, constraint)
+                for constraint in template.constraints
+            ]
+            missing_requirements = [
+                self._describe_missing(requirement)
+                for matched, requirement, _ in evaluated
+                if not matched
+            ]
             matched = not missing_requirements
-            score = len([1 for _, ok, _ in checks if ok]) / len(checks)
+            score = (
+                1.0
+                if not evaluated
+                else len([1 for ok, _, _ in evaluated if ok]) / len(evaluated)
+            )
+            reasons = [reason for ok, _, reason in evaluated if ok]
             candidate_scores.append(
                 TemplateCandidateScore(
-                    template_id=template_id,
+                    template_id=template.template_id,
                     matched=matched,
                     score=score,
-                    reasons=[reason for _, ok, reason in checks if ok],
-                    missing_requirements=[
-                        self._describe_missing(requirement) for requirement in missing_requirements
-                    ],
+                    reasons=reasons,
+                    missing_requirements=missing_requirements,
                 )
             )
             if matched:
-                template = next(
-                    (template for template in templates if template.template_id == template_id),
-                    None,
-                )
-                if template is None:
-                    continue
-                return self._build_result(
-                    candidate_graph,
-                    template.template_id,
-                    reasons,
-                    binding_names,
-                    candidate_scores,
-                )
+                return self._build_result(candidate_graph, template, reasons, candidate_scores)
         return TemplateMatchResult(
-            reasons=["no template matched"], candidate_scores=candidate_scores
+            reasons=["no template matched"],
+            candidate_scores=candidate_scores,
         )
