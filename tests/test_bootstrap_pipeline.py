@@ -10,12 +10,14 @@ from semantic_dsl_lab.models.bootstrap import ConceptSeedEntry, ResourceBootstra
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.document_block import DocumentBlock
 from semantic_dsl_lab.models.fragment import AnalysisFragment
+from semantic_dsl_lab.models.parse import ParseResult
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
 from semantic_dsl_lab.repositories.bootstrap_seed_repository import BootstrapSeedRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.concept_candidate_extractor import ConceptCandidateExtractor
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.profile_candidate_extractor import ProfileCandidateExtractor
 from semantic_dsl_lab.services.template_candidate_extractor import TemplateCandidateExtractor
 
@@ -41,6 +43,16 @@ def _api_security_seed_path() -> Path:
 
 def _load_api_security_concept_seeds() -> list[ConceptSeedEntry]:
     return BootstrapSeedRepository().load_concept_seeds(_api_security_seed_path())
+
+
+def _build_parsed_fragments(
+    analysis_fragments: list[AnalysisFragment],
+) -> dict[str, ParseResult]:
+    parse_service = ParseService(backend="heuristic")
+    return {
+        fragment.fragment_id: parse_service.parse(fragment)
+        for fragment in analysis_fragments
+    }
 
 
 def test_bootstrap_seed_repository_loads_concept_seed_json() -> None:
@@ -99,18 +111,39 @@ def test_concept_candidate_extractor_finds_terms_without_seed_entries() -> None:
     candidates = ConceptCandidateExtractor().extract(
         analysis_fragments=analysis_fragments,
         existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
     )
 
     candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
 
     assert candidate_by_surface["token"].suggested_type == "entity"
-    assert candidate_by_surface["共有"].suggested_type == "action"
+    assert candidate_by_surface["共有する"].suggested_type == "action"
+    assert "共有しないでください" in candidate_by_surface["共有する"].aliases
     assert candidate_by_surface["secret"].suggested_type == "entity"
-    assert candidate_by_surface["取り消"].suggested_type == "action"
-    assert candidate_by_surface["漏えい"].suggested_type == "event"
+    assert candidate_by_surface["取り消す"].suggested_type == "action"
+    assert "取り消してください" in candidate_by_surface["取り消す"].aliases
+    assert candidate_by_surface["漏えいする"].suggested_type == "event"
     assert all(
         candidate.suggested_concept_id.startswith("C_AUTO_") for candidate in candidates
     )
+
+
+def test_concept_candidate_extractor_builds_compound_entities_without_seed_entries() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "管理者アカウントを監査ログに記録してください。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert candidate_by_surface["管理者アカウント"].suggested_type == "entity"
+    assert candidate_by_surface["監査ログ"].suggested_type == "entity"
+    assert candidate_by_surface["記録する"].suggested_type == "action"
 
 
 def test_template_candidate_extractor_builds_must_not_candidate() -> None:

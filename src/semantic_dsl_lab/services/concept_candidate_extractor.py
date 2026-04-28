@@ -172,17 +172,69 @@ class ConceptCandidateExtractor:
     def _is_content_token(token: ParsedToken) -> bool:
         return token.pos in {"noun", "proper_noun", "verb"} and not token.is_stopword
 
+    @staticmethod
+    def _gap_is_only_spacing(
+        parse_result: ParseResult,
+        left: ParsedToken,
+        right: ParsedToken,
+    ) -> bool:
+        gap = parse_result.text[left.char_end : right.char_start]
+        return bool(gap) and gap.strip() == ""
+
+    @classmethod
+    def _collect_compound_surface(
+        cls,
+        parse_result: ParseResult,
+        start_index: int,
+    ) -> tuple[str | None, int]:
+        tokens = parse_result.tokens
+        start_token = tokens[start_index]
+        if start_token.pos not in {"noun", "proper_noun"} or start_token.is_stopword:
+            return None, start_index
+
+        last_index = start_index
+        parts = [start_token.surface]
+        for index in range(start_index + 1, len(tokens)):
+            token = tokens[index]
+            prev = tokens[last_index]
+            if token.pos not in {"noun", "proper_noun"} or token.is_stopword:
+                break
+            if not cls._gap_is_only_spacing(parse_result, prev, token):
+                break
+            parts.append(token.surface)
+            last_index = index
+
+        if len(parts) == 1:
+            return start_token.lemma or start_token.surface, start_index
+        return " ".join(parts), last_index
+
+    @classmethod
+    def _particle_after(
+        cls,
+        tokens: list[ParsedToken],
+        index: int,
+    ) -> str | None:
+        next_index = index + 1
+        if next_index >= len(tokens):
+            return None
+        next_token = tokens[next_index]
+        if next_token.pos == "particle":
+            return next_token.surface
+        return None
+
     @classmethod
     def _parsed_token_to_match(
         cls,
         token: ParsedToken,
         parse_result: ParseResult,
+        token_index: int,
         next_tokens: list[ParsedToken],
     ) -> HeuristicConceptMatch | None:
         if not cls._is_content_token(token):
             return None
         surface = token.lemma or token.surface
         concept_type = "entity"
+        particle_after = cls._particle_after(parse_result.tokens, token_index)
 
         if token.pos == "verb":
             concept_type = "event" if "conditional" in token.features else "action"
@@ -195,6 +247,8 @@ class ConceptCandidateExtractor:
             )
             if has_verb_tail:
                 concept_type = "event" if has_conditional_cue else "action"
+        elif particle_after in {"を", "が", "は", "に", "へ", "と"}:
+            concept_type = "entity"
         if (
             concept_type in {"action", "event"}
             and token.pos == "noun"
@@ -218,9 +272,30 @@ class ConceptCandidateExtractor:
         parse_result: ParseResult,
     ) -> list[HeuristicConceptMatch]:
         matches: OrderedDict[str, HeuristicConceptMatch] = OrderedDict()
+        covered_indices: set[int] = set()
+
         for index, token in enumerate(parse_result.tokens):
+            compound_surface, compound_last_index = cls._collect_compound_surface(
+                parse_result, index
+            )
+            if compound_surface is not None and compound_last_index > index:
+                normalized_compound = cls._sanitize_surface(compound_surface)
+                if not cls._is_stopword(normalized_compound):
+                    evidence_surface = parse_result.text[
+                        token.char_start : parse_result.tokens[compound_last_index].char_end
+                    ]
+                    matches[cls._normalize_surface(normalized_compound)] = HeuristicConceptMatch(
+                        surface=normalized_compound,
+                        concept_type="entity",
+                        evidence_surface=evidence_surface,
+                    )
+                    covered_indices.update(range(index, compound_last_index + 1))
+
+        for index, token in enumerate(parse_result.tokens):
+            if index in covered_indices and token.pos in {"noun", "proper_noun"}:
+                continue
             next_tokens = parse_result.tokens[index + 1 : index + 3]
-            match = cls._parsed_token_to_match(token, parse_result, next_tokens)
+            match = cls._parsed_token_to_match(token, parse_result, index, next_tokens)
             if match is None:
                 continue
             matches[cls._normalize_surface(match.surface)] = match
@@ -308,6 +383,13 @@ class ConceptCandidateExtractor:
                     aggregated[normalized_surface] = record
                 else:
                     record = existing_record
+                alias = self._sanitize_surface(heuristic_match.evidence_surface)
+                if (
+                    alias
+                    and alias != record.surface
+                    and alias not in record.aliases
+                ):
+                    record.aliases.append(alias)
                 if (
                     record.suggested_concept_id.startswith("C_AUTO_")
                     and self._heuristic_type_priority(heuristic_match.concept_type)

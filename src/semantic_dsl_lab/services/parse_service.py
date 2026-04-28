@@ -32,6 +32,33 @@ class ParseService:
     SYMBOLS = set("、。,.()[]{}「」『』【】!?:;|/-")
     STOPWORDS = {"こと", "ため", "とき", "もの", "場合", "必要", "機能", "状態"}
     CONDITIONAL_CUES = {"場合", "とき", "時", "際"}
+    SAHEN_NOUN_HINTS = {
+        "共有",
+        "保護",
+        "更新",
+        "設定",
+        "解除",
+        "保存",
+        "通知",
+        "承認",
+        "認証",
+        "記録",
+        "変更",
+        "送信",
+        "加算",
+        "表示",
+        "初期化",
+        "漏えい",
+        "管理",
+        "確認",
+        "監査",
+    }
+    SU_GODAN_STEM_HINTS = {
+        "取り消",
+        "呼び出",
+        "差し戻",
+        "引き渡",
+    }
     PREDICATE_SUFFIXES = (
         "しないでください",
         "してください",
@@ -109,6 +136,53 @@ class ParseService:
                 return particle
         return None
 
+    def _match_nonpredicate_term(self, text: str, index: int) -> str | None:
+        if not self.JAPANESE_WORD_RE.match(text[index]):
+            return None
+        end = index
+        while end < len(text):
+            char = text[end]
+            if char.isspace() or char in self.SYMBOLS:
+                break
+            if end > index and self._match_particle(text, end) is not None:
+                break
+            if not self.JAPANESE_WORD_RE.match(char):
+                break
+            end += 1
+        if end == index:
+            return None
+        return text[index:end]
+
+    @classmethod
+    def _looks_like_sahen_noun(cls, stem: str) -> bool:
+        if stem in cls.SAHEN_NOUN_HINTS:
+            return True
+        if re.fullmatch(r"[A-Za-z0-9_-]+", stem):
+            return True
+        return bool(re.fullmatch(r"[一-龯ァ-ヶー]{2,20}", stem))
+
+    @classmethod
+    def _normalize_predicate_lemma(
+        cls,
+        stem: str,
+        suffix: str,
+    ) -> tuple[str, list[str]]:
+        features: list[str] = []
+        if "ない" in suffix:
+            features.append("negative")
+        if "た" in suffix:
+            features.append("past")
+        if any(cue in suffix for cue in cls.CONDITIONAL_CUES):
+            features.append("conditional")
+
+        if stem in cls.SU_GODAN_STEM_HINTS:
+            return f"{stem}す", features
+        if cls._looks_like_sahen_noun(stem):
+            normalized = stem if stem.endswith("する") else f"{stem}する"
+            features.append("sahen")
+            return normalized, list(dict.fromkeys(features))
+        return stem, list(dict.fromkeys(features))
+
     def _match_predicate(self, text: str, index: int) -> tuple[str, str, list[str]] | None:
         remaining = text[index:]
         for suffix in self.PREDICATE_SUFFIXES:
@@ -121,14 +195,10 @@ class ParseService:
             stem = remaining[:suffix_index]
             if not stem:
                 continue
-            features: list[str] = []
-            if "ない" in suffix:
-                features.append("negative")
-            if "た" in suffix:
-                features.append("past")
-            if any(cue in suffix for cue in self.CONDITIONAL_CUES):
-                features.append("conditional")
-            return surface, stem, features
+            if any(particle in stem for particle in self.PARTICLES):
+                continue
+            lemma, features = self._normalize_predicate_lemma(stem, suffix)
+            return surface, lemma, features
         return None
 
     def _parse_with_heuristic(self, fragment: AnalysisFragment) -> ParseResult:
@@ -220,22 +290,21 @@ class ParseService:
                 token_index += 1
                 index = number_match.end()
                 continue
-            word_match = self.JAPANESE_WORD_RE.match(text, index)
-            if word_match is not None:
-                surface = word_match.group(0)
+            term_surface = self._match_nonpredicate_term(text, index)
+            if term_surface is not None:
                 tokens.append(
                     self._build_token(
                         token_index,
-                        surface,
-                        surface,
+                        term_surface,
+                        term_surface,
                         "noun",
-                        word_match.start(),
-                        word_match.end(),
-                        is_stopword=surface in self.STOPWORDS,
+                        index,
+                        index + len(term_surface),
+                        is_stopword=term_surface in self.STOPWORDS,
                     )
                 )
                 token_index += 1
-                index = word_match.end()
+                index += len(term_surface)
                 continue
             tokens.append(
                 self._build_token(
