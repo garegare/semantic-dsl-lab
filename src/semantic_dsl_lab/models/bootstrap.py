@@ -36,7 +36,13 @@ class ConceptCandidate(BaseModel):
     review_priority: int = 0
     parent_candidate_id: str | None = None
     suppressed_by_candidate_id: str | None = None
-    candidate_relation: Literal["part_of", "alias_of", "subspan_of"] | None = None
+    candidate_relation: Literal[
+        "part_of",
+        "alias_of",
+        "alias_candidate",
+        "subspan_of",
+        "granularity_of",
+    ] | None = None
     warnings: list["CandidateWarning"] = Field(default_factory=list)
     status: Literal["candidate", "approved", "rejected"] = "candidate"
 

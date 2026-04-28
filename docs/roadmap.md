@@ -83,6 +83,7 @@ MVP としては次まで入った状態を完了に近い基盤とみなす。
 現状評価は ★。`ResourceBootstrapPipeline` と `BootstrapDraftCompiler` に加え、`review_priority`、heading evidence、warning、`apply-approved` による approved candidate の反映導線が入った。
 heuristic ParseService の述語正規化・複合名詞 chunk・助詞パターン shallow role により、Sudachi なしでも「語彙・表現の洗い出し」を ☆ 寄りへ進める。
 seed なし bootstrap では、`Xに Yする` / `Xは対象外` / `Xから Yする` / `Xへ Yする` / `Xとして Yする` の shallow role、heading 活用、不自然な組み合わせ warning を追加済み。
+長い heading 候補の低優先化、弱い単独文脈語の低優先化、部分候補への `parent_candidate_id` / `candidate_relation` 付与も入り、人間確認前の一覧を見やすくしている。
 さらに「候補類似度・名寄せ候補生成」を機械判定層として追加し、`CandidateSimilarityService` が `same/alias/parent-child/subspan/granularity/related/review` を evidence 付きで返すようになった。これは最終系にかなり近い整理層だが、自動統合や approved resource 更新は行わず、AI補助と人間確認の前段に留める。
 一方で、人間確認結果の編集反映や候補統合の運用は継続する。
 

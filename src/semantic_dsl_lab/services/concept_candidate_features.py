@@ -14,8 +14,13 @@ class ConceptCandidateFeatures:
         "reference_derived_candidate": 20,
         "generic_function_word": 18,
         "subspan_candidate": 12,
+        "granularity_candidate": 12,
         "heading_sentence_candidate": 18,
+        "section_title_candidate": 12,
+        "long_heading_candidate": 18,
         "long_phrase_candidate": 10,
+        "weak_context_word": 10,
+        "weak_standalone_candidate": 16,
         "broken_chunk_candidate": 30,
         "function_word_candidate": 24,
         "inflection_tail_candidate": 24,
@@ -34,6 +39,15 @@ class ConceptCandidateFeatures:
         "暗号化",
         "作成",
         "検査",
+    }
+    STRONG_REVIEW_ROLES = {
+        "actor",
+        "object",
+        "target",
+        "source",
+        "destination",
+        "event_source",
+        "result",
     }
 
     @staticmethod
@@ -251,6 +265,8 @@ class ConceptCandidateFeatures:
             priority += 8
         if occurrence_count > 1:
             priority += 8
+        if cls.STRONG_REVIEW_ROLES.intersection(roles):
+            priority += 6
         if heading_hit_count and body_hit_count:
             priority += 12
         elif heading_hit_count:

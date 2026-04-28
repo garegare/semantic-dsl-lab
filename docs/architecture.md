@@ -122,6 +122,8 @@ source_text
 - `ConceptCandidateExtractor`: 辞書未収載の概念候補を集約する
   見出し語、複合名詞 chunk、shallow role、warning を evidence ごとに集約し、`review_priority` を付ける
   `Xに Yする` / `Xは対象外` / `Xから Yする` / `Xへ Yする` / `Xとして Yする` のような助詞パターンも shallow role として拾う
+  heading 由来の長い節タイトル候補は evidence を保持したまま低優先化し、弱い単独文脈語も複合候補を残したまま低優先化する
+  candidate similarity 前段の前処理として部分候補へ `parent_candidate_id` / `candidate_relation` を付け、削除せず review へ流す
 - `ResultCandidateExtractor`: result 辞書未収載の outcome 候補を集約する
 - `NormalizationRepository` / `NormalizationService`: `resources/normalization/*.json` の cluster resource を読み込み、concept / result / template / profile / extract で共通の canonical / alias / action-result bridge を引く
 - `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす

@@ -605,7 +605,13 @@ def test_concept_candidate_extractor_deprioritizes_heading_sentence_candidates()
 
     assert "適切な認証方法を選択する" not in candidate_by_surface
     assert any(
-        warning.warning_label in {"heading_sentence_candidate", "long_phrase_candidate"}
+        warning.warning_label
+        in {
+            "heading_sentence_candidate",
+            "section_title_candidate",
+            "long_heading_candidate",
+            "long_phrase_candidate",
+        }
         for warning in candidate_by_surface["認証資格情報を安全に保管する"].warnings
     )
     assert (
@@ -614,6 +620,41 @@ def test_concept_candidate_extractor_deprioritizes_heading_sentence_candidates()
     )
     assert candidate_by_surface["認証資格情報"].review_priority > 0
     assert candidate_by_surface[".env ファイル"].review_priority > 0
+    assert any(
+        "heading_context" in evidence
+        for evidence in candidate_by_surface["認証資格情報を安全に保管する"].evidence
+    )
+
+
+def test_concept_candidate_extractor_keeps_long_heading_candidates_with_low_priority() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "# 適切な認証方法を選択する\n\n"
+        "# 認証資格情報を安全に保管する\n\n"
+        "認証資格情報を .env ファイルに保管できます。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert "認証資格情報を安全に保管する" in candidate_by_surface
+    assert any(
+        warning.warning_label
+        in {
+            "heading_sentence_candidate",
+            "section_title_candidate",
+            "long_heading_candidate",
+        }
+        for warning in candidate_by_surface["認証資格情報を安全に保管する"].warnings
+    )
+    assert (
+        candidate_by_surface["認証資格情報を安全に保管する"].review_priority
+        < candidate_by_surface["認証資格情報"].review_priority
+    )
 
 
 def test_concept_candidate_extractor_keeps_env_file_compound_and_normalized_hokan_action() -> None:
@@ -657,6 +698,162 @@ def test_concept_candidate_extractor_boosts_heading_reappeared_candidates() -> N
         candidate_by_surface["token"].review_priority
         > candidate_by_surface["Token 管理"].review_priority
     )
+
+
+def test_concept_candidate_extractor_deprioritizes_weak_context_words_but_keeps_compounds(
+) -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "API を確認する。GitHub を使用する。セキュリティ を追加する。"
+        "GitHub App を作成する。"
+        "GitHub Actions ワークフローで GITHUB_TOKEN と API 資格情報を使用する。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    for weak_surface in ("API", "GitHub", "セキュリティ"):
+        assert weak_surface in candidate_by_surface
+        assert any(
+            warning.warning_label in {"weak_context_word", "weak_standalone_candidate"}
+            for warning in candidate_by_surface[weak_surface].warnings
+        )
+
+    assert (
+        candidate_by_surface["API"].review_priority
+        < candidate_by_surface["API 資格情報"].review_priority
+    )
+    assert (
+        candidate_by_surface["GitHub"].review_priority
+        < candidate_by_surface["GitHub App"].review_priority
+    )
+    assert (
+        candidate_by_surface["セキュリティ"].review_priority
+        < candidate_by_surface["GitHub Actions ワークフロー"].review_priority
+    )
+    assert candidate_by_surface["GitHub App"].review_priority > 0
+    assert candidate_by_surface["GitHub Actions ワークフロー"].review_priority > 0
+    assert candidate_by_surface["GITHUB_TOKEN"].review_priority > 0
+
+
+def test_concept_candidate_extractor_marks_partial_candidates_with_relations() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "GitHub App と GitHub Actions ワークフロー の代わりに "
+        "personal access token と認証資格情報を使用する。"
+        ".env ファイルに資格情報を保管する。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert candidate_by_surface["App"].candidate_relation == "subspan_of"
+    assert (
+        candidate_by_surface["App"].parent_candidate_id
+        == candidate_by_surface["GitHub App"].candidate_id
+    )
+    assert candidate_by_surface["Actions ワークフロー"].candidate_relation == "subspan_of"
+    assert (
+        candidate_by_surface["Actions ワークフロー"].parent_candidate_id
+        == candidate_by_surface["GitHub Actions ワークフロー"].candidate_id
+    )
+    assert candidate_by_surface["ワークフロー"].candidate_relation == "subspan_of"
+    assert candidate_by_surface["access token"].candidate_relation in {
+        "subspan_of",
+        "granularity_of",
+    }
+    assert candidate_by_surface["資格情報"].candidate_relation in {
+        "subspan_of",
+        "granularity_of",
+    }
+    assert (
+        candidate_by_surface["資格情報"].parent_candidate_id
+        == candidate_by_surface["認証資格情報"].candidate_id
+    )
+    assert any(
+        warning.warning_label == "subspan_candidate"
+        for warning in candidate_by_surface["App"].warnings
+    )
+    assert any(
+        warning.warning_label == "granularity_candidate"
+        for warning in candidate_by_surface["資格情報"].warnings
+    )
+    assert (
+        candidate_by_surface["App"].review_priority
+        < candidate_by_surface["GitHub App"].review_priority
+    )
+    assert (
+        candidate_by_surface["資格情報"].review_priority
+        < candidate_by_surface["認証資格情報"].review_priority
+    )
+
+
+def test_seedless_bootstrap_keeps_major_candidates_and_review_items() -> None:
+    result = ResourceBootstrapPipeline().bootstrap(
+        source_ref="S1",
+        source_text=(
+            "# 適切な認証方法を選択する\n\n"
+            "# 認証資格情報を安全に保管する\n\n"
+            "API を確認する。\n"
+            "認証資格情報をメール システムで共有する。\n"
+            "GitHub App を作成する。\n"
+            "GitHub Actions ワークフローで GITHUB_TOKEN と token を使用する。\n"
+            "personal access token で認証する。\n"
+            "認証資格情報を .env ファイルに保管する。\n"
+            "資格情報を保管する。\n"
+        ),
+    )
+
+    surfaces = {candidate.surface for candidate in result.concept_candidates}
+    review_item_ids = {
+        item.candidate_id for item in result.review_items if item.candidate_type == "concept"
+    }
+    candidate_by_surface = {candidate.surface: candidate for candidate in result.concept_candidates}
+
+    assert len(result.concept_candidates) > 1
+    assert len(result.review_items) >= len(result.concept_candidates)
+    for surface in {
+        "認証資格情報",
+        "token",
+        "personal access token",
+        "GitHub App",
+        "GitHub Actions ワークフロー",
+        "GITHUB_TOKEN",
+        "メール システム",
+        "共有する",
+        "作成する",
+        "使用する",
+        "認証する",
+        "保管する",
+    }:
+        assert surface in surfaces
+        assert candidate_by_surface[surface].candidate_id in review_item_ids
+    assert "認証資格情報を安全に保管する" in candidate_by_surface
+    assert any(
+        warning.warning_label in {"heading_sentence_candidate", "long_heading_candidate"}
+        for warning in candidate_by_surface["認証資格情報を安全に保管する"].warnings
+    )
+    assert "API" in candidate_by_surface
+    assert any(
+        warning.warning_label in {"weak_context_word", "weak_standalone_candidate"}
+        for warning in candidate_by_surface["API"].warnings
+    )
+    assert (
+        candidate_by_surface["App"].parent_candidate_id
+        == candidate_by_surface["GitHub App"].candidate_id
+    )
+    assert candidate_by_surface["資格情報"].candidate_relation in {
+        "subspan_of",
+        "granularity_of",
+    }
 
 
 def test_concept_candidate_extractor_marks_unnatural_object_action_warning_without_removal(

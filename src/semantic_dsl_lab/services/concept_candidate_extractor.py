@@ -46,6 +46,9 @@ class HeuristicConceptMatch:
     evidence_tags: tuple[str, ...] = ()
 
 
+CandidateRelation = Literal["part_of", "subspan_of", "granularity_of"]
+
+
 class ConceptCandidateExtractor:
     """実文から concept 候補を集約する。"""
 
@@ -156,6 +159,34 @@ class ConceptCandidateExtractor:
     )
     URL_SLUG_SURFACE_RE = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+$")
     LONG_PHRASE_PARTICLES = ("を", "が", "は", "に", "へ", "で", "と", "から", "まで", "の")
+    WEAK_CONTEXT_SURFACES = {
+        "api",
+        "github",
+        "セキュリティ",
+        "個人用",
+        "組み込み",
+        "追加",
+        "付与",
+        "同様",
+        "同じよう",
+    }
+    GENERIC_CONTEXT_TOKENS = {
+        "app",
+        "apps",
+        "file",
+        "workflow",
+        "ファイル",
+        "ワークフロー",
+    }
+    PART_OF_PARENT_TOKENS = {"file", "ファイル"}
+    STRONG_SIGNAL_FEATURE_TAGS = {
+        "source:shallow_role",
+        "chunk_type:code",
+        "feature:code_span",
+        "feature:file_token",
+        "feature:constant_token",
+    }
+    STRONG_SIGNAL_ROLES = {"actor", "object", "target", "source", "destination", "event_source"}
     SHORT_HIRAGANA_FRAGMENT_RE = re.compile(r"^[ぁ-ゖー]{1,2}$")
     INFLECTION_TAIL_SURFACES = {"えば", "れば", "た", "て", "ます", "ません"}
     PREDICATE_TAIL_SURFACES = (
@@ -563,11 +594,9 @@ class ConceptCandidateExtractor:
         return cls.URL_SLUG_SURFACE_RE.fullmatch(normalized) is not None
 
     @classmethod
-    def _candidate_is_heading_sentence_like(cls, candidate: ConceptCandidate) -> bool:
-        if not candidate.surface:
-            return False
+    def _candidate_is_heading_only(cls, candidate: ConceptCandidate) -> bool:
         feature_tags = set(cls._feature_tags_from_evidence(candidate.evidence))
-        heading_only = (
+        return (
             any(":heading:" in evidence for evidence in candidate.evidence)
             and "source:chunk" not in feature_tags
             and "source:shallow_role" not in feature_tags
@@ -577,13 +606,31 @@ class ConceptCandidateExtractor:
                 for evidence in candidate.evidence
             )
         )
-        if not heading_only:
+
+    @classmethod
+    def _candidate_is_heading_sentence_like(cls, candidate: ConceptCandidate) -> bool:
+        if not candidate.surface:
             return False
-        return cls._surface_looks_like_sentence(candidate.surface)
+        return cls._candidate_is_heading_only(candidate) and cls._surface_looks_like_sentence(
+            candidate.surface
+        )
 
     @classmethod
     def _candidate_is_long_phrase(cls, candidate: ConceptCandidate) -> bool:
         return len(candidate.surface) >= 14 or len(candidate.surface.split()) >= 4
+
+    @classmethod
+    def _candidate_is_section_title_candidate(cls, candidate: ConceptCandidate) -> bool:
+        return cls._candidate_is_heading_only(candidate) and cls._candidate_is_long_phrase(
+            candidate
+        )
+
+    @classmethod
+    def _candidate_is_long_heading_candidate(cls, candidate: ConceptCandidate) -> bool:
+        return cls._candidate_is_heading_only(candidate) and (
+            cls._candidate_is_long_phrase(candidate)
+            or cls._surface_looks_like_sentence(candidate.surface)
+        )
 
     @classmethod
     def _surface_looks_like_sentence(cls, surface: str) -> bool:
@@ -637,20 +684,13 @@ class ConceptCandidateExtractor:
             return True
         if cls._surface_is_function_word_candidate(candidate.surface) and not candidate.roles:
             return True
-        if (
-            cls._surface_looks_like_broken_chunk(candidate.surface)
-            and not candidate.roles
-        ):
+        if cls._surface_looks_like_broken_chunk(candidate.surface):
             return True
         if (
             candidate.suggested_type == "entity"
+            and not candidate.roles
             and cls._surface_has_predicate_tail(candidate.surface)
             and not cls._candidate_is_heading_sentence_like(candidate)
-        ):
-            return True
-        if (
-            candidate.suggested_type == "entity"
-            and cls._surface_looks_like_broken_chunk(candidate.surface)
         ):
             return True
         if (
@@ -682,15 +722,85 @@ class ConceptCandidateExtractor:
         return child in parent
 
     @classmethod
-    def _assign_subspan_relations(cls, candidates: list[ConceptCandidate]) -> None:
+    def _surface_tokens(cls, surface: str) -> list[str]:
+        normalized = cls._candidate_key_for_surface(surface)
+        if not normalized:
+            return []
+        return re.findall(r"\.[a-z0-9_]+|[a-z0-9_]+|[ァ-ヶー]+|[一-龠々]+|[ぁ-ゖ]+", normalized)
+
+    @classmethod
+    def _surface_is_granularity_pair(cls, child_surface: str, parent_surface: str) -> bool:
+        child_tokens = cls._surface_tokens(child_surface)
+        parent_tokens = cls._surface_tokens(parent_surface)
+        child_normalized = cls._candidate_key_for_surface(child_surface)
+        parent_normalized = cls._candidate_key_for_surface(parent_surface)
+        if not child_tokens or not parent_tokens or not child_normalized or not parent_normalized:
+            return False
+        if child_normalized in cls.GENERIC_CONTEXT_TOKENS:
+            return False
+        if (
+            len(child_tokens) == 1
+            and parent_normalized.endswith(child_normalized)
+            and len(parent_normalized) > len(child_normalized)
+        ):
+            return True
+        if len(child_tokens) != 1 or len(parent_tokens) <= len(child_tokens):
+            return False
+        return parent_normalized.endswith(child_normalized)
+
+    @classmethod
+    def _surface_is_part_of_pair(cls, child_surface: str, parent_surface: str) -> bool:
+        child_tokens = cls._surface_tokens(child_surface)
+        parent_tokens = cls._surface_tokens(parent_surface)
+        if not child_tokens or not parent_tokens:
+            return False
+        if len(child_tokens) != 1 or len(parent_tokens) <= len(child_tokens):
+            return False
+        return cls._surface_is_subspan_of(child_surface, parent_surface) and (
+            parent_tokens[-1] in cls.PART_OF_PARENT_TOKENS
+            or child_tokens[0].startswith(".")
+        )
+
+    @classmethod
+    def _relation_to_parent(
+        cls,
+        child: ConceptCandidate,
+        parent: ConceptCandidate,
+    ) -> CandidateRelation | None:
+        if cls._surface_is_granularity_pair(child.surface, parent.surface):
+            return "granularity_of"
+        if cls._surface_is_part_of_pair(child.surface, parent.surface):
+            return "part_of"
+        if cls._surface_is_subspan_of(child.surface, parent.surface):
+            return "subspan_of"
+        return None
+
+    @classmethod
+    def _candidates_share_local_context(
+        cls,
+        left: ConceptCandidate,
+        right: ConceptCandidate,
+    ) -> bool:
+        return bool(
+            set(left.source_fragment_ids) & set(right.source_fragment_ids)
+            or set(left.source_block_ids) & set(right.source_block_ids)
+            or {" > ".join(path) for path in left.heading_paths if path}.intersection(
+                {" > ".join(path) for path in right.heading_paths if path}
+            )
+        )
+
+    @classmethod
+    def _assign_candidate_relations(cls, candidates: list[ConceptCandidate]) -> None:
         for candidate in candidates:
             best_parent: ConceptCandidate | None = None
+            best_relation: CandidateRelation | None = None
             for other in candidates:
                 if candidate.candidate_id == other.candidate_id:
                     continue
-                if not set(candidate.source_fragment_ids) & set(other.source_fragment_ids):
+                if not cls._candidates_share_local_context(candidate, other):
                     continue
-                if not cls._surface_is_subspan_of(candidate.surface, other.surface):
+                relation = cls._relation_to_parent(candidate, other)
+                if relation is None:
                     continue
                 if best_parent is None or (
                     len(other.surface),
@@ -702,11 +812,34 @@ class ConceptCandidateExtractor:
                     best_parent.confidence,
                 ):
                     best_parent = other
+                    best_relation = relation
             if best_parent is None:
                 continue
             candidate.parent_candidate_id = best_parent.candidate_id
             candidate.suppressed_by_candidate_id = best_parent.candidate_id
-            candidate.candidate_relation = "subspan_of"
+            candidate.candidate_relation = best_relation
+
+    @classmethod
+    def _candidate_has_strong_signal(cls, candidate: ConceptCandidate) -> bool:
+        feature_tags = set(cls._feature_tags_from_evidence(candidate.evidence))
+        return bool(
+            cls.STRONG_SIGNAL_ROLES.intersection(candidate.roles)
+            or cls.STRONG_SIGNAL_FEATURE_TAGS.intersection(feature_tags)
+        )
+
+    @classmethod
+    def _candidate_is_weak_context_word(cls, candidate: ConceptCandidate) -> bool:
+        return cls._candidate_key_for_surface(candidate.surface) in {
+            cls._candidate_key_for_surface(surface) for surface in cls.WEAK_CONTEXT_SURFACES
+        }
+
+    @classmethod
+    def _candidate_is_weak_standalone(cls, candidate: ConceptCandidate) -> bool:
+        if not cls._candidate_is_weak_context_word(candidate):
+            return False
+        if cls._candidate_has_strong_signal(candidate):
+            return False
+        return candidate.parent_candidate_id is None
 
     @classmethod
     def _build_candidate_warnings(
@@ -839,6 +972,30 @@ class ConceptCandidateExtractor:
                     [*candidate.evidence, "warning:heading_sentence_candidate"],
                     severity="info",
                 )
+            if cls._candidate_is_section_title_candidate(candidate):
+                register(
+                    candidate,
+                    fragment_id,
+                    "section_title_candidate",
+                    (
+                        f"{candidate.surface} は heading 由来の節タイトル候補で、"
+                        " concept より文書構造・template 側の確認が適しています。"
+                    ),
+                    [*candidate.evidence, "warning:section_title_candidate"],
+                    severity="info",
+                )
+            if cls._candidate_is_long_heading_candidate(candidate):
+                register(
+                    candidate,
+                    fragment_id,
+                    "long_heading_candidate",
+                    (
+                        f"{candidate.surface} は長い見出し候補のため concept 確認の"
+                        " 上位から外します。"
+                    ),
+                    [*candidate.evidence, "warning:long_heading_candidate"],
+                    severity="info",
+                )
             if cls._candidate_is_long_phrase(candidate) and cls._surface_looks_like_sentence(
                 candidate.surface
             ):
@@ -850,16 +1007,49 @@ class ConceptCandidateExtractor:
                     [*candidate.evidence, "warning:long_phrase_candidate"],
                     severity="info",
                 )
-            if candidate.parent_candidate_id is not None:
+            if cls._candidate_is_weak_context_word(candidate):
                 register(
                     candidate,
                     fragment_id,
-                    "subspan_candidate",
-                    f"{candidate.surface} はより長い親候補に含まれる部分候補です。",
+                    "weak_context_word",
+                    (
+                        f"{candidate.surface} は複合候補の構成要素としては有効ですが、"
+                        " 単独 concept としては弱い文脈語です。"
+                    ),
+                    [*candidate.evidence, "warning:weak_context_word"],
+                    severity="info",
+                )
+            if cls._candidate_is_weak_standalone(candidate):
+                register(
+                    candidate,
+                    fragment_id,
+                    "weak_standalone_candidate",
+                    (
+                        f"{candidate.surface} は単独候補としての意味が弱いため"
+                        " review 優先度を下げます。"
+                    ),
+                    [*candidate.evidence, "warning:weak_standalone_candidate"],
+                    severity="info",
+                )
+            if candidate.parent_candidate_id is not None:
+                relation_label = (
+                    "granularity_candidate"
+                    if candidate.candidate_relation == "granularity_of"
+                    else "subspan_candidate"
+                )
+                register(
+                    candidate,
+                    fragment_id,
+                    relation_label,
+                    (
+                        f"{candidate.surface} はより長い親候補との relation="
+                        f"{candidate.candidate_relation} を持つ部分候補です。"
+                    ),
                     [
                         *candidate.evidence,
                         f"parent_candidate_id:{candidate.parent_candidate_id}",
-                        "warning:subspan_candidate",
+                        f"candidate_relation:{candidate.candidate_relation}",
+                        f"warning:{relation_label}",
                     ],
                     severity="info",
                 )
@@ -1373,7 +1563,7 @@ class ConceptCandidateExtractor:
                     confidence=confidence,
                 )
             )
-        self._assign_subspan_relations(candidates)
+        self._assign_candidate_relations(candidates)
         warnings_by_candidate_id = self._build_candidate_warnings(
             candidates,
             analysis_fragments,
