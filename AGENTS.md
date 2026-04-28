@@ -62,6 +62,7 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - 重い NLP 依存は default runtime に入れず、optional dependency として扱う
 - Sudachi なしでも動く heuristic backend を標準系として育てる
 - NLP 依存を bootstrap / extract の必須条件にしない
+- NLP backend を追加・変更しても `ParseResult` の shape を変えない
 
 ## 実装時の禁止事項
 

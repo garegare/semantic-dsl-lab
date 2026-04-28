@@ -1,3 +1,8 @@
+import importlib
+
+import pytest
+
+import semantic_dsl_lab.services.parse_service as parse_service_module
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.services.parse_service import ParseService
 
@@ -12,11 +17,21 @@ def _fragment(text: str) -> AnalysisFragment:
     )
 
 
+def _assert_parse_result_shape(result: object) -> None:
+    assert hasattr(result, "tokens")
+    assert hasattr(result, "chunks")
+    assert hasattr(result, "shallow_roles")
+    assert isinstance(result.tokens, list)
+    assert isinstance(result.chunks, list)
+    assert isinstance(result.shallow_roles, list)
+
+
 def test_parse_service_heuristic_extracts_tokens_and_predicates() -> None:
     result = ParseService(backend="heuristic").parse(
         _fragment("token を共有しないでください。")
     )
 
+    _assert_parse_result_shape(result)
     assert result.backend == "heuristic"
     assert [token.surface for token in result.tokens] == [
         "token",
@@ -55,7 +70,10 @@ def test_parse_service_heuristic_marks_conditional_predicate_features() -> None:
     assert {"past", "conditional", "sahen"} <= set(result.tokens[0].features)
     assert result.tokens[4].lemma == "取り消す"
     assert result.tokens[4].pos == "verb"
-    assert any(role.role == "event" and role.lemma == "漏えいする" for role in result.shallow_roles)
+    assert any(
+        role.role == "event" and role.lemma == "漏えいする"
+        for role in result.shallow_roles
+    )
 
 
 def test_parse_service_heuristic_normalizes_sahen_and_compound_targets() -> None:
@@ -120,3 +138,71 @@ def test_parse_service_heuristic_supports_github_app_and_required_action() -> No
         for role in result.shallow_roles
     )
     assert any(role.role == "action" and role.lemma == "作成する" for role in result.shallow_roles)
+
+
+def test_parse_service_auto_falls_back_to_heuristic_with_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_import_module(name: str) -> object:
+        if name == "sudachipy":
+            raise ModuleNotFoundError(name)
+        return importlib.import_module(name)
+
+    monkeypatch.setattr(parse_service_module, "import_module", fake_import_module)
+
+    result = ParseService(backend="auto").parse(
+        _fragment("認証資格情報を共有しないでください。")
+    )
+
+    _assert_parse_result_shape(result)
+    assert result.backend == "heuristic"
+    assert result.chunks
+    assert result.shallow_roles
+
+
+def test_parse_service_backend_shapes_match_without_sudachi() -> None:
+    heuristic_result = ParseService(backend="heuristic").parse(
+        _fragment("認証資格情報を共有しないでください。")
+    )
+    auto_result = ParseService(backend="auto").parse(
+        _fragment("認証資格情報を共有しないでください。")
+    )
+
+    for result in (heuristic_result, auto_result):
+        _assert_parse_result_shape(result)
+        assert result.chunks
+        assert result.shallow_roles
+
+    assert set(type(heuristic_result).model_fields) == set(type(auto_result).model_fields)
+
+
+def test_parse_service_sudachi_backend_enriches_shape_when_available() -> None:
+    pytest.importorskip("sudachipy")
+    pytest.importorskip("sudachidict_core")
+
+    result = ParseService(backend="sudachi").parse(
+        _fragment("認証資格情報を共有しないでください。")
+    )
+
+    _assert_parse_result_shape(result)
+    assert result.backend == "sudachi"
+    assert result.tokens
+    assert result.chunks
+    assert any(chunk.chunk_type == "predicate" for chunk in result.chunks)
+    assert any(chunk.chunk_type == "noun_chunk" for chunk in result.chunks)
+    assert result.shallow_roles
+
+
+def test_parse_service_backend_shapes_match_with_sudachi_when_available() -> None:
+    pytest.importorskip("sudachipy")
+    pytest.importorskip("sudachidict_core")
+
+    heuristic_result = ParseService(backend="heuristic").parse(
+        _fragment("認証資格情報を共有しないでください。")
+    )
+    sudachi_result = ParseService(backend="sudachi").parse(
+        _fragment("認証資格情報を共有しないでください。")
+    )
+
+    assert set(type(heuristic_result).model_fields) == set(type(sudachi_result).model_fields)
+    _assert_parse_result_shape(sudachi_result)

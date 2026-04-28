@@ -732,7 +732,7 @@ class ParseService:
 
         return list(role_map.values())
 
-    def _assemble_result(
+    def _postprocess_tokens(
         self,
         fragment: AnalysisFragment,
         backend: str,
@@ -753,7 +753,7 @@ class ParseService:
 
     def _parse_with_heuristic(self, fragment: AnalysisFragment) -> ParseResult:
         tokens = self._tokenize_heuristic(fragment)
-        return self._assemble_result(
+        return self._postprocess_tokens(
             fragment,
             "heuristic",
             tokens,
@@ -814,7 +814,7 @@ class ParseService:
                 )
             )
 
-        return self._assemble_result(
+        return self._postprocess_tokens(
             fragment,
             "sudachi",
             tokens,

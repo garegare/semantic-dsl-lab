@@ -68,3 +68,4 @@
 `ParseService` は default では heuristic backend を使い、`SudachiPy` が利用可能な環境では optional backend として切り替えられる。
 heuristic backend が標準系であり、述語正規化・複合名詞 chunk・助詞パターン shallow role までを Sudachi なしで扱えることを優先する。
 `SudachiPy` は bootstrap / extract の精度向上オプションであって必須依存ではない。
+Sudachi の有無で `ParseResult` の shape は変えない。backend ごとの差分は主に tokenization に閉じ、`chunks` / `shallow_roles` は共通後処理で補完する。
