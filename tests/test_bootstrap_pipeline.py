@@ -696,6 +696,124 @@ def test_concept_candidate_extractor_marks_generic_object_warning() -> None:
     )
 
 
+def test_concept_candidate_extractor_suppresses_bootstrap_fragment_noise() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "た。そ。ど。えば。"
+        "きません。なります。あって。制限されます。"
+        "アクセスしてそれらを扱います。"
+        "対してアクションします。"
+        "よって制限されます。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_surfaces = {candidate.surface for candidate in candidates}
+
+    for surface in (
+        "た",
+        "そ",
+        "ど",
+        "えば",
+        "きません",
+        "なります",
+        "あって",
+        "制限されます",
+        "アクセスしてそれら",
+        "対してアクション",
+        "よって制限されます",
+        "扱います",
+    ):
+        assert surface not in candidate_surfaces
+
+
+def test_concept_candidate_extractor_deprioritizes_discourse_markers() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "同様に認証資格情報を保管できます。"
+        "さらには他の例もあります。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert candidate_by_surface["認証資格情報"].review_priority > 0
+    assert (
+        candidate_by_surface["認証資格情報"].review_priority
+        > candidate_by_surface["同様"].review_priority
+    )
+    assert "さら" not in candidate_by_surface
+    assert "他" not in candidate_by_surface
+    assert any(
+        warning.warning_label == "discourse_marker_candidate"
+        for warning in candidate_by_surface["同様"].warnings
+    )
+
+
+def test_concept_candidate_extractor_drops_entity_candidates_with_predicate_suffixes() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "認証資格情報を保管できます。メール システムを使用する。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert "保管できます" not in candidate_by_surface
+    assert "認証資格情報" in candidate_by_surface
+    assert "保管する" in candidate_by_surface
+    assert "メール システム" in candidate_by_surface
+    assert "使用する" in candidate_by_surface
+
+
+def test_concept_candidate_extractor_keeps_major_candidates_while_suppressing_noise() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "# GitHub Automation\n\n"
+        "認証資格情報を保管する。"
+        "token と personal access token を使用する。"
+        "GitHub App と GitHub Actions ワークフローで GITHUB_TOKEN を作成する。"
+        "メール システムで認証する。"
+        "認証資格情報を共有する。"
+        "同様にアクセスしてそれらを扱います。"
+        "よって制限されます。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_surfaces = {candidate.surface for candidate in candidates}
+
+    for surface in (
+        "認証資格情報",
+        "token",
+        "personal access token",
+        "GitHub App",
+        "GitHub Actions ワークフロー",
+        "GITHUB_TOKEN",
+        "メール システム",
+        "共有する",
+        "作成する",
+        "使用する",
+        "認証する",
+        "保管する",
+    ):
+        assert surface in candidate_surfaces
+
+
 def test_bootstrap_review_service_sorts_by_review_priority_and_includes_warnings() -> None:
     _, analysis_fragments = _build_analysis_fragments(
         "# Token 管理\n\n"

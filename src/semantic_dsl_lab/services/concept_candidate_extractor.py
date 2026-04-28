@@ -87,6 +87,18 @@ class ConceptCandidateExtractor:
         "よう",
         "もの",
     }
+    DISCOURSE_MARKER_SURFACES = {
+        "同様",
+        "さら",
+        "さらに",
+        "例えば",
+        "ただし",
+        "一方",
+        "よって",
+        "対して",
+    }
+    REFERENCE_PRONOUN_SURFACES = {"それら", "これら"}
+    LOW_VALUE_CONTEXT_SURFACES = {"他"}
     JAPANESE_STOPWORDS = {
         "こと",
         "ため",
@@ -144,6 +156,45 @@ class ConceptCandidateExtractor:
     )
     URL_SLUG_SURFACE_RE = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+$")
     LONG_PHRASE_PARTICLES = ("を", "が", "は", "に", "へ", "で", "と", "から", "まで", "の")
+    SHORT_HIRAGANA_FRAGMENT_RE = re.compile(r"^[ぁ-ゖー]{1,2}$")
+    INFLECTION_TAIL_SURFACES = {"えば", "れば", "た", "て", "ます", "ません"}
+    PREDICATE_TAIL_SURFACES = (
+        "きません",
+        "なります",
+        "あって",
+        "扱います",
+        "制限されます",
+        "できます",
+        "されます",
+        "しました",
+        "します",
+        "した",
+        "して",
+        "する",
+        "された",
+        "される",
+        "ます",
+        "ません",
+    )
+    PREDICATE_TAIL_PARTS = (
+        "して",
+        "した",
+        "する",
+        "され",
+        "ます",
+        "ません",
+        "でき",
+        "なり",
+    )
+    FUNCTION_WORD_PARTS = (
+        "それら",
+        "これら",
+        "よって",
+        "対して",
+        "ただし",
+        "例えば",
+        "一方",
+    )
 
     def __init__(self, concept_seed_entries: list[ConceptSeedEntry] | None = None) -> None:
         self.concept_seed_entries = concept_seed_entries or []
@@ -449,6 +500,64 @@ class ConceptCandidateExtractor:
         }
 
     @classmethod
+    def _surface_is_short_hiragana_fragment(cls, surface: str) -> bool:
+        normalized = cls._sanitize_surface(surface)
+        return cls.SHORT_HIRAGANA_FRAGMENT_RE.fullmatch(normalized) is not None
+
+    @classmethod
+    def _surface_is_inflection_tail_fragment(cls, surface: str) -> bool:
+        normalized = cls._candidate_key_for_surface(surface)
+        inflection_tails = {
+            cls._candidate_key_for_surface(item) for item in cls.INFLECTION_TAIL_SURFACES
+        }
+        return normalized in inflection_tails
+
+    @classmethod
+    def _surface_is_discourse_marker(cls, surface: str) -> bool:
+        normalized = cls._candidate_key_for_surface(surface)
+        return normalized in {
+            cls._candidate_key_for_surface(item)
+            for item in {*cls.DISCOURSE_MARKER_SURFACES, *cls.REFERENCE_PRONOUN_SURFACES}
+        }
+
+    @classmethod
+    def _surface_is_function_word_candidate(cls, surface: str) -> bool:
+        normalized = cls._candidate_key_for_surface(surface)
+        low_value_contexts = {
+            cls._candidate_key_for_surface(item) for item in cls.LOW_VALUE_CONTEXT_SURFACES
+        }
+        if normalized in low_value_contexts:
+            return True
+        return cls._surface_is_short_hiragana_fragment(
+            surface
+        ) or cls._surface_is_inflection_tail_fragment(surface)
+
+    @classmethod
+    def _surface_has_predicate_tail(cls, surface: str) -> bool:
+        normalized = cls._sanitize_surface(surface)
+        if not normalized:
+            return False
+        return normalized.endswith(cls.PREDICATE_TAIL_SURFACES)
+
+    @classmethod
+    def _surface_looks_like_broken_chunk(cls, surface: str) -> bool:
+        normalized = cls._sanitize_surface(surface)
+        if not normalized:
+            return False
+        has_function_word_part = any(part in normalized for part in cls.FUNCTION_WORD_PARTS)
+        has_predicate_tail = cls._surface_has_predicate_tail(normalized)
+        has_predicate_part = any(part in normalized for part in cls.PREDICATE_TAIL_PARTS)
+        return (
+            has_predicate_tail
+            and has_function_word_part
+            or normalized.startswith(("アクセスして", "対して", "よって"))
+            or (
+                has_predicate_part
+                and any(part in normalized for part in cls.REFERENCE_PRONOUN_SURFACES)
+            )
+        )
+
+    @classmethod
     def _candidate_is_url_slug(cls, candidate: ConceptCandidate) -> bool:
         normalized = cls._sanitize_surface(candidate.surface)
         return cls.URL_SLUG_SURFACE_RE.fullmatch(normalized) is not None
@@ -519,6 +628,30 @@ class ConceptCandidateExtractor:
         if cls._candidate_is_url_slug(candidate):
             return True
         if cls._candidate_is_generic_function_word(candidate):
+            return True
+        if cls._surface_is_short_hiragana_fragment(candidate.surface):
+            return True
+        if cls._surface_is_inflection_tail_fragment(candidate.surface):
+            return True
+        if cls._surface_is_discourse_marker(candidate.surface) and not candidate.roles:
+            return True
+        if cls._surface_is_function_word_candidate(candidate.surface) and not candidate.roles:
+            return True
+        if (
+            cls._surface_looks_like_broken_chunk(candidate.surface)
+            and not candidate.roles
+        ):
+            return True
+        if (
+            candidate.suggested_type == "entity"
+            and cls._surface_has_predicate_tail(candidate.surface)
+            and not cls._candidate_is_heading_sentence_like(candidate)
+        ):
+            return True
+        if (
+            candidate.suggested_type == "entity"
+            and cls._surface_looks_like_broken_chunk(candidate.surface)
+        ):
             return True
         if (
             cls._candidate_is_reference_derived(candidate, fragment_by_id)
@@ -641,6 +774,48 @@ class ConceptCandidateExtractor:
                         "concept 候補の優先度を下げます。"
                     ),
                     [*candidate.evidence, "warning:generic_function_word"],
+                    severity="info",
+                )
+            if cls._surface_is_function_word_candidate(candidate.surface):
+                register(
+                    candidate,
+                    fragment_id,
+                    "function_word_candidate",
+                    (
+                        f"{candidate.surface} は助詞/助動詞・短い一般語・活用断片寄りのため "
+                        "review 優先度を下げます。"
+                    ),
+                    [*candidate.evidence, "warning:function_word_candidate"],
+                    severity="info",
+                )
+            if cls._surface_is_inflection_tail_fragment(candidate.surface):
+                register(
+                    candidate,
+                    fragment_id,
+                    "inflection_tail_candidate",
+                    f"{candidate.surface} は活用語尾だけの断片候補です。",
+                    [*candidate.evidence, "warning:inflection_tail_candidate"],
+                    severity="info",
+                )
+            if cls._surface_is_discourse_marker(candidate.surface):
+                register(
+                    candidate,
+                    fragment_id,
+                    "discourse_marker_candidate",
+                    f"{candidate.surface} は文脈語・接続語寄りの候補です。",
+                    [*candidate.evidence, "warning:discourse_marker_candidate"],
+                    severity="info",
+                )
+            if cls._surface_looks_like_broken_chunk(candidate.surface):
+                register(
+                    candidate,
+                    fragment_id,
+                    "broken_chunk_candidate",
+                    (
+                        f"{candidate.surface} は noun_chunk として壊れた断片の可能性が高く、"
+                        "entity 候補の優先度を下げます。"
+                    ),
+                    [*candidate.evidence, "warning:broken_chunk_candidate"],
                     severity="info",
                 )
             if cls._candidate_is_reference_derived(candidate, fragment_by_id):

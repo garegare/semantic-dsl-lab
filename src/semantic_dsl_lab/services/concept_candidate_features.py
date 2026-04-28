@@ -16,6 +16,10 @@ class ConceptCandidateFeatures:
         "subspan_candidate": 12,
         "heading_sentence_candidate": 18,
         "long_phrase_candidate": 10,
+        "broken_chunk_candidate": 30,
+        "function_word_candidate": 24,
+        "inflection_tail_candidate": 24,
+        "discourse_marker_candidate": 22,
     }
     HEADING_ACTION_NOUNS = {
         "保護",
