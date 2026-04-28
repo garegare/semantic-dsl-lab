@@ -87,7 +87,7 @@
   },
   {
     "template_id": "T009",
-    "name": "表セル由来の条件 + 義務",
+    "name": "表セル由来の条件 + 義務 (experimental)",
     "patterns": [{"examples": ["表セルの見出し条件の下でAはBをCする"]}],
     "output_op": "WHEN",
     "constraints": [

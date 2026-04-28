@@ -40,6 +40,7 @@
 - 例外節
 - 省略参照
 - 表のヘッダ欠落
+- 表由来 template の暫定 AST 化
 - ネストした list item
 - note の適用範囲
 
@@ -55,5 +56,7 @@
 - boundary cases
 
 加えて、代表仕様については `元文 -> AST -> DSL -> 再生成文 -> ReviewItem` の round-trip を固定し、template / AST / regeneration のどこが崩れたか分かる粒度で確認する。
+
+`T009` のような表由来 template は、AST 化できても `review_queue` に必ず載ることを期待値に含める。
 
 のように段階ごとに分けて、壊れた場所が分かる形にする。

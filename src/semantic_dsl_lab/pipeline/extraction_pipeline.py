@@ -82,6 +82,8 @@ class RuleBuildContext(BaseModel):
 class ExtractionPipeline:
     """resource 読み込みから Rule 生成までを束ねる pipeline。"""
 
+    EXPERIMENTAL_TEMPLATE_IDS = {"T009"}
+
     def __init__(self) -> None:
         """リソース読み込みと各 service をまとめる入口。"""
         self.concept_repository = ConceptRepository()
@@ -228,11 +230,16 @@ class ExtractionPipeline:
                     ]
                 )
             )
+            if match_result.template_id in self.EXPERIMENTAL_TEMPLATE_IDS:
+                combined_unresolved.append("experimental_table_template")
+                combined_unresolved = list(dict.fromkeys(combined_unresolved))
             confidence, breakdown = self.confidence_service.evaluate(
                 candidate_graph=candidate_graph,
                 has_template=match_result.matched,
                 unresolved=combined_unresolved,
             )
+            if match_result.template_id in self.EXPERIMENTAL_TEMPLATE_IDS:
+                confidence = min(confidence, 0.7)
             rule = self.rule_service.create(
                 rule_id=f"R-{index:03d}",
                 source_ref=source_ref,
@@ -334,6 +341,11 @@ class ExtractionPipeline:
                     for issue in context.fragment_validation_report.warning_issues
                 ],
                 *context.rule.unresolved,
+                *(
+                    ["experimental_template_requires_review"]
+                    if context.match_result.template_id in self.EXPERIMENTAL_TEMPLATE_IDS
+                    else []
+                ),
                 *[
                     summary
                     for summary in rule_link_summary

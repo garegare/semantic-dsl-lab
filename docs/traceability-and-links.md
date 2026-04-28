@@ -44,6 +44,8 @@ AST ノードは `AstNodeProvenance` を持つ。
 - `heading_context`
 - `table_header`
 
+`T009` のような表由来 rule は stage1 link が張れても意味確定とは見なさない。`table_header` は traceability 用の局所 link であり、row / column / cell 全体の意味解釈を代表しない。
+
 AST ノードの provenance と、外部 link の役割を混同しないことが重要。
 
 補足:

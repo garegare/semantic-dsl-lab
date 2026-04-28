@@ -122,8 +122,27 @@ def test_candidate_graph_exposes_table_header_context_slots() -> None:
 
     assert any(signal.name == "has_table_header_context" for signal in graph.signals)
     assert any(slot.name == "table_header" and slot.value == "値" for slot in graph.resolved_slots)
+    assert any(slot.name == "column_header" and slot.value == "値" for slot in graph.resolved_slots)
+    assert any(
+        slot.name == "table_row_context" and slot.value == "ログイン"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "row_header" and slot.value == "ログイン"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "table_cell_context" and slot.value == "5"
+        for slot in graph.resolved_slots
+    )
     assert any(
         evidence.evidence_type == "table_header_context"
         for node in graph.nodes
         for evidence in node.evidences
     )
+
+
+def test_default_templates_do_not_emit_set_or_clear() -> None:
+    templates = TemplateRepository().load(RESOURCES_DIR / "templates" / "default_templates.json")
+
+    assert all(template.output_op not in {"SET", "CLEAR"} for template in templates)

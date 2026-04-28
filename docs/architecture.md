@@ -42,7 +42,9 @@ source_text
 - `FragmentValidationService`: AST 前段として十分か、どの文脈が足りないかを判定する
 - `ParseService`: 形態素解析・係り受け解析の結果を扱う
 - `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する
+- `CandidateGraphService`: 候補ノード、edge、slot、signal を集約する。table では `table_header` に加えて `column_header` / `row_header` / `table_row_context` / `table_cell_context` を将来拡張用の文脈として保持する
 - `TemplateMatchService`: 既知テンプレートとの照合を行う
+- `TemplateMatchService`: 既知テンプレートとの照合を行う。`T009` は表意味解析の暫定 template として扱い、MVP では review 前提で使う
 - `AstBuilderService`: template binding から AST ノードを安定生成し、未解決 slot を `unresolved` として返す
 - `ConfidenceService`: confidence と breakdown を算出する
 - `RuleService`: AST を `Rule` として確定し、`source_refs` / `confidence` / `unresolved` / `stage1_link_ids` を保持する
@@ -54,5 +56,10 @@ source_text
 - `ProfileImprovementService`: review / validation から profile 改善候補を集約する
 
 ## 実装分割
+
+## 補足
+
+- `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。
+- `SET / CLEAR` は予約ノードとして維持する。default template はまだこれらを emit しないが、DSL / 再生成 / Link では将来利用に備えた下流対応を入れている。
 
 Python 実装のモジュール分割やディレクトリ構成は [python-architecture.md](python-architecture.md) に分けてある。

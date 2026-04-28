@@ -1,4 +1,6 @@
 from semantic_dsl_lab.models.ast import ConsecutiveNode, CountNode, ExceptNode, TargetNode, WhenNode
+from semantic_dsl_lab.models.candidate_graph import CandidateGraph, CandidateSignal, ResolvedSlot
+from semantic_dsl_lab.models.template import TemplateBinding, TemplateMatchResult
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 
 
@@ -284,3 +286,126 @@ def test_pipeline_extracts_should_rule() -> None:
     assert result.rules[0].dsl == "SHOULD(C_ADMIN, C_UNLOCK, C_ACCOUNT)"
     assert result.rules[0].generated_text.endswith("することが望ましい。")
     assert result.review_items[0].template_match_summary.selected_template_id == "T007"
+
+
+def test_pipeline_marks_t009_as_experimental_review() -> None:
+    pipeline = ExtractionPipeline()
+
+    class StubCandidateGraphService:
+        def build(self, *args: object, **kwargs: object) -> CandidateGraph:
+            return CandidateGraph(
+                graph_id="CG-AF-001",
+                fragment_id="AF-001",
+                text="5",
+                resolved_slots=[
+                    ResolvedSlot(
+                        name="table_header",
+                        value="条件",
+                        source="table_header",
+                        score=0.8,
+                        evidence_refs=["table_header:条件"],
+                    ),
+                    ResolvedSlot(
+                        name="event_action",
+                        value="C_LOGIN",
+                        source="table_row",
+                        score=0.6,
+                        evidence_refs=["table_row_context:ログイン失敗"],
+                    ),
+                    ResolvedSlot(
+                        name="event_result",
+                        value="RESULT_FAILURE",
+                        source="table_row",
+                        score=0.6,
+                        evidence_refs=["table_row_context:ログイン失敗"],
+                    ),
+                    ResolvedSlot(
+                        name="actor",
+                        value="C_SYSTEM",
+                        source="table_row",
+                        score=0.6,
+                        evidence_refs=["table_row_context:システム"],
+                    ),
+                    ResolvedSlot(
+                        name="action",
+                        value="C_LOCK",
+                        source="table_row",
+                        score=0.6,
+                        evidence_refs=["table_row_context:ロック"],
+                    ),
+                    ResolvedSlot(
+                        name="object",
+                        value="C_ACCOUNT",
+                        source="table_row",
+                        score=0.6,
+                        evidence_refs=["table_row_context:アカウント"],
+                    ),
+                    ResolvedSlot(
+                        name="table_row_context",
+                        value="ログイン失敗 | システムはアカウントをロックする",
+                        source="table_row",
+                        score=0.55,
+                        evidence_refs=[
+                            "table_row_context:ログイン失敗 | システムはアカウントをロックする"
+                        ],
+                    ),
+                    ResolvedSlot(
+                        name="table_cell_context",
+                        value="5",
+                        source="table_cell",
+                        score=0.7,
+                        evidence_refs=["table_cell_context:5"],
+                    ),
+                ],
+                signals=[
+                    CandidateSignal(name="has_table_condition", source="table_header"),
+                ],
+            )
+
+    class StubTemplateMatchService:
+        def match(
+            self,
+            candidate_graph: CandidateGraph,
+            templates: list[object],
+        ) -> TemplateMatchResult:
+            return TemplateMatchResult(
+                template_id="T009",
+                matched=True,
+                score=0.75,
+                reasons=["table-derived condition detected"],
+                bindings=[
+                    TemplateBinding(
+                        name="table_header",
+                        value="条件",
+                        source="table_header",
+                        score=0.8,
+                    ),
+                    TemplateBinding(name="event_action", value="C_LOGIN", source="table_row"),
+                    TemplateBinding(
+                        name="event_result",
+                        value="RESULT_FAILURE",
+                        source="table_row",
+                    ),
+                    TemplateBinding(name="actor", value="C_SYSTEM", source="table_row"),
+                    TemplateBinding(name="action", value="C_LOCK", source="table_row"),
+                    TemplateBinding(name="object", value="C_ACCOUNT", source="table_row"),
+                ],
+            )
+
+    pipeline.candidate_graph_service = StubCandidateGraphService()  # type: ignore[assignment]
+    pipeline.template_match_service = StubTemplateMatchService()  # type: ignore[assignment]
+
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="| 条件 |\n| --- |\n| 5 |\n",
+    )
+
+    assert result.rules[0].confidence <= 0.7
+    assert "experimental_table_template" in result.rules[0].unresolved
+    assert result.rules[0].status == "needs_review"
+    assert any(item.review_id == result.review_items[0].review_id for item in result.review_queue)
+    assert any(
+        "experimental_template_requires_review" in item.reasons
+        for item in result.review_queue
+    )
+    assert result.review_items[0].template_match_summary.selected_template_id == "T009"

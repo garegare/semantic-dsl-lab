@@ -373,6 +373,14 @@ class CandidateGraphService:
                     score=0.8,
                     evidence_refs=[f"table_header:{header_label}"],
                 )
+                self._append_resolved_slot(
+                    resolved_slots,
+                    "column_header",
+                    header_label,
+                    "table_header",
+                    score=0.8,
+                    evidence_refs=[f"table_header:{header_label}"],
+                )
                 nodes.append(
                     CandidateNode(
                         node_id=f"N-{node_index:03d}",
@@ -393,6 +401,47 @@ class CandidateGraphService:
                 )
                 node_index += 1
             if row_block is not None:
+                row_cells = [
+                    block
+                    for block in (document_blocks or [])
+                    if block.parent_block_id == row_block.block_id
+                    and block.block_type == "table_cell"
+                ]
+                row_cells = sorted(
+                    row_cells,
+                    key=lambda block: int(block.metadata.get("column_index", "0")),
+                )
+                row_context = " | ".join(
+                    cell.text for cell in row_cells if cell.block_id != source_block.block_id
+                ).strip()
+                if row_context:
+                    self._append_resolved_slot(
+                        resolved_slots,
+                        "table_row_context",
+                        row_context,
+                        "table_row",
+                        score=0.55,
+                        evidence_refs=[f"table_row_context:{row_context}"],
+                    )
+                self._append_resolved_slot(
+                    resolved_slots,
+                    "table_cell_context",
+                    source_block.text,
+                    "table_cell",
+                    score=0.7,
+                    evidence_refs=[f"table_cell_context:{source_block.text}"],
+                )
+                if row_cells and source_block.metadata.get("column_index") != "1":
+                    row_header_cell = row_cells[0]
+                    if row_header_cell.block_id != source_block.block_id and row_header_cell.text:
+                        self._append_resolved_slot(
+                            resolved_slots,
+                            "row_header",
+                            row_header_cell.text,
+                            "table_row",
+                            score=0.65,
+                            evidence_refs=[f"row_header:{row_header_cell.text}"],
+                        )
                 self._append_resolved_slot(
                     resolved_slots,
                     "table_row_index",

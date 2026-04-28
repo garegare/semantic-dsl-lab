@@ -19,6 +19,8 @@ AST ノード単位で provenance を保ちつつ、代表仕様で `AST -> DSL 
 - `EXCEPT / TARGET`
 - `UPDATE / SET / CLEAR`
 
+表由来の意味解釈はまだ限定的に進める。特に `T009` は暫定 template とし、row / column / cell の複合意味が未解決な間は review 前提を維持する。
+
 ## Link stage1 / stage2
 
 stage1 は AST と fragment の局所 link、stage2 は rule 横断の集約 link という分け方で整理する。
