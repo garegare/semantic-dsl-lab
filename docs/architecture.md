@@ -2,7 +2,10 @@
 
 ## 全体アーキテクチャ
 
-このリポジトリは、自然文を段階的に構造化して `Rule(AST)` に落とす抽出パイプラインと、実文から draft resource を起こす bootstrap パイプラインを持つ。
+このリポジトリは、元文書を段階的に構造化し、候補 resource の生成・人間確認・試験用 resource 化・Rule 抽出・評価・正本反映までを一つの流れとして扱う。
+
+基本入力は元文書のみで、既存 resource や concept seed は任意の補助入力とする。
+bootstrap / extract / draft evaluation は別物ではなく、この本流を前半または後半だけ切り出した部分実行として位置付ける。
 
 役割は大きく分けて次の通り。
 
@@ -13,6 +16,55 @@
 - `Rule` / `Link` 層で保存と追跡を可能にする
 - `Review` / `fallback` 層で人間確認へ流す
 - `ResourceBootstrap` 層で concept / result / template / profile の draft 候補を作る
+
+## FullPipeline 全体フロー
+
+凡例は次の通り。
+
+- ☆: 実装済み・ほぼ完成
+- ★: 実装はあるが途中
+- △: 未実装
+
+```text
+☆ 元文書
+→ ☆ 文書構造化
+  Markdown / text を見出し・段落・箇条書き・表・コードブロックなどに分ける
+→ ☆ フラグメント化
+  後で意味抽出しやすい小さな断片に分ける
+→ ★ 語彙・表現の洗い出し
+  元文書から重要そうな単語や言い回しを機械的に拾う
+  実装はあるが、まだ seed 前提が強く、完全な元文書のみ抽出には未完成
+→ △ AIによる候補整理
+  拾った単語や言い回しを AI に整理させる
+  文書全体は渡さず、候補語・短い周辺文・見出し程度だけを渡す
+  queue 側の LLM payload 設計はあるが、bootstrap 語彙候補向けの LLM 整理は未実装
+→ ★ リソース候補の作成
+  概念候補 / 結果語候補 / 文型候補 / 文書読み取りルール候補を draft として作る
+  `ResourceBootstrapPipeline` は実装済みだが、語彙候補は seed 依存が残る
+→ ★ 人間確認
+  候補を人間が承認・修正・却下する
+  `BootstrapReviewItem` はあるが、承認 / 修正 / 却下の反映フローは未完成
+→ ☆ 試験用リソース化
+  候補を temporary resource に変換する
+  `BootstrapDraftCompiler` は実装済みで、approved resource は変更しない
+→ ☆ Rule抽出
+  試験用 resource を使って元文書から AST / Rule / DSL / 再生成文を作る
+  `ExtractionPipeline` / AST / Rule / Link / `QueueHandlingPlan` は MVP 完成
+→ ☆ 評価
+  before / after を比較する
+  `DraftEvaluationService` で Rule 件数や fallback 件数などを比較できる
+→ △ 正本リソースへ反映
+  効果があり内容も妥当な候補だけを approved resource に反映する
+  自動反映しない方針はあるが、承認済み候補を正本へ反映する導線は未実装
+```
+
+## 部分実行の位置付け
+
+- `FullPipeline`: 元文書から候補生成・人間確認・試験用 resource 化・Rule 抽出・評価・正本反映まで通す本流
+- `Bootstrap`: `FullPipeline` の前半だけを実行する部分実行。語彙 / 文型 / profile 候補を作る
+- `Extract`: 既存 resource を使って Rule 抽出だけを行う部分実行。`FullPipeline` の後半だけを切り出したもの
+- `Draft Evaluation`: 候補 resource を試験的に使い、extract の改善効果を見る部分実行
+- `Concept seed`: 任意の補助入力。必須ではなく、将来的には元文書だけから語彙候補を抽出できるようにする
 
 ## 処理フロー
 
@@ -36,19 +88,27 @@ source_text
 
 現行実装では `ExtractionPipeline.extract()` が orchestration を担当し、各段階の具体処理は service に分離している。
 
-bootstrap 側は `ResourceBootstrapPipeline.bootstrap()` が担当し、既存 resource を参照しながら draft candidate と review item だけを返す。approved resource は更新しない。
+bootstrap 側は `ResourceBootstrapPipeline.bootstrap()` が担当し、元文書を起点に必要に応じて既存 resource や seed を補助入力として参照しながら draft candidate と review item だけを返す。approved resource は更新しない。
 
-bootstrap 後の評価は次の段階に分ける。
+`FullPipeline` を部分実行へ切り出すと、現在の orchestration は次のように対応する。
 
 ```text
+Bootstrap
 source_text
 → ResourceBootstrapPipeline
 → bootstrap draft JSON
+
+Draft Evaluation
+bootstrap draft JSON
 → BootstrapDraftCompiler
 → temporary merged resources
 → ExtractionPipeline
 → before / after comparison
-→ 人間確認後に approved resource 反映
+
+Extract
+source_text
+→ ExtractionPipeline
+→ AST / Rule / Link / Review / QueueHandlingPlan
 ```
 
 ## 主要コンポーネント責務
@@ -57,7 +117,7 @@ source_text
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
 - `FragmentService`: `base_profile` と `document_profile` から `RawFragment` / `AnalysisFragment` を作る
 - `ConceptCandidateExtractor`: 辞書未収載の概念候補を集約する
-  `resources/bootstrap/seeds/*.json` の seed を注入して動かし、語彙追加を Python コード変更から切り離す
+  現状は `resources/bootstrap/seeds/*.json` の seed 注入に依存する部分があり、将来的には元文書のみでも候補抽出できるようにする
 - `ResultCandidateExtractor`: result 辞書未収載の outcome 候補を集約する
 - `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
@@ -87,13 +147,13 @@ source_text
 
 ## 実装分割
 
-抽出と bootstrap は役割を分ける。
+`FullPipeline` 全体の中で、抽出と bootstrap は責務単位で分割している。
 
-- `ExtractionPipeline`: 既存 resource を前提に `AST / Rule / Link / Review / QueueHandlingPlan` を作る
-- `ResourceBootstrapPipeline`: 実文を前提に `concept / result / template / profile` の draft candidate と `BootstrapReviewItem` を作る
-  concept 候補は `concept_seed_path` で渡した seed JSON から起こす
+- `ExtractionPipeline`: 既存 resource を前提に `AST / Rule / Link / Review / QueueHandlingPlan` を作る。`FullPipeline` 後半と `Extract` 部分実行を担当する
+- `ResourceBootstrapPipeline`: 実文を前提に `concept / result / template / profile` の draft candidate と `BootstrapReviewItem` を作る。`FullPipeline` 前半と `Bootstrap` 部分実行を担当する
+  concept 候補は現状 `concept_seed_path` で渡した seed JSON の補助を受けるが、seed は必須入力ではなく任意補助として扱う
 - `BootstrapDraftCompiler`: `concept_candidates.json` / `result_candidates.json` / `template_candidates.json` / `profile_rule_candidates.json` を temporary resource へ compile する
-- `DraftEvaluationService`: `compile-draft` 後の temporary resource を使って extract の before / after を比較する
+- `DraftEvaluationService`: `compile-draft` 後の temporary resource を使って extract の before / after を比較する。`Draft Evaluation` 部分実行を担当する
 
 ## 補足
 
@@ -101,9 +161,10 @@ source_text
 - `QueueHandlingPlan` を通さずに queue item を直接 LLM に投げない。
 - `LlmAssistPayloadService` は対象 fragment と前後 1 件ずつの局所文脈だけを扱う。
 - bootstrap candidate は人間承認前提で扱い、approved concept / template / profile を直接更新しない。
+- bootstrap 語彙候補向けに AI 整理を入れる場合も、文書全体ではなく候補語・短い周辺文・見出し程度の局所 payload だけを扱う。
 - `include-candidates` は検証用途に限る。candidate status を temporary resource に混ぜても approved resource へ反映した扱いにしない。
 - generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
-- bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理し、domain 追加時はまず seed を追加する。
+- bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
 - `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。
 - `SET / CLEAR` は予約ノードとして維持する。default template はまだこれらを emit しないが、DSL / 再生成 / Link では将来利用に備えた下流対応を入れている。
 

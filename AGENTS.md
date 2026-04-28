@@ -8,19 +8,27 @@
 
 ```text
 source_text
-→ DocumentBlock
-→ Fragment
+→ DocumentBlock / Fragment
+→ 語彙・表現の洗い出し
+→ draft resource 候補
+→ 人間確認
+→ temporary resource
 → CandidateGraph
 → AST
-→ Rule
-→ Link
+→ Rule / Link
 → review / fallback
-→ 人間確認
-→ 辞書・template・profile へ反映
+→ 評価
+→ 人間承認後に approved resource へ反映
 ```
 
-bootstrap 時は別フローで `DocumentBlock / Fragment` から draft candidate を作るが、正本 resource は自動更新しない。
-draft candidate を extract 評価に使うときも、まず temporary resource へ compile し、approved resource とは分離する。
+基本入力は元文書のみで、既存 resource や concept seed は任意の補助入力として扱う。
+bootstrap / extract / draft evaluation は別物ではなく、この `FullPipeline` を前半または後半だけ切り出した部分実行として見る。
+
+- `Bootstrap`: `FullPipeline` 前半の部分実行。`DocumentBlock / Fragment` から draft candidate を作る
+- `Extract`: `FullPipeline` 後半の部分実行。既存 resource を使って `AST / Rule / Link` を抽出する
+- `Draft Evaluation`: draft candidate を temporary resource に compile して extract の改善効果を比較する
+
+draft candidate を評価に使うときも、まず temporary resource へ compile し、approved resource とは分離する。正本 resource は人間承認後のみ更新する。
 
 ## 主要ディレクトリ
 
@@ -48,6 +56,8 @@ draft candidate を extract 評価に使うときも、まず temporary resource
 - profile rule は人間承認なしで自動適用しない
 - bootstrap candidate は候補であり、正本 concept / result / template / profile ではない
 - bootstrap draft compile は temporary resource を作るだけで、approved resource を更新しない
+- bootstrap / extract を別系統として固定せず、`FullPipeline` の部分実行として整合させる
+- 入力の基本は元文書のみとし、seed を必須入力にしない
 - bootstrap の語彙候補をコードに直書きし続けない
 - 重い NLP 依存は default runtime に入れず、optional dependency として扱う
 
@@ -81,6 +91,7 @@ draft candidate を extract 評価に使うときも、まず temporary resource
 
 - 文書全体を LLM に投げない
 - bootstrap のためにも文書全体を LLM に投げない
+- bootstrap 語彙候補向けの LLM 補助を入れる場合も、候補語・短い周辺文・見出し程度の局所 payload に限定する
 - `fallback_queue` 全件を LLM 処理しない
 - `review_queue` 全件を LLM 処理しない
 - `error_label` ごとに「機械処理 / 人間確認 / LLM 補助」を分ける
@@ -116,6 +127,7 @@ python scripts/check_dependency_policy.py
 - ビルド成果物、ロックファイル、ログ、自動生成ファイルはコンテキストに含めない
 - 文脈が足りないときだけ局所的に追加で読む
 - 文書全体や全 fragment を一括で扱う前提にしない
+- 元文書のみで回る本流を優先し、seed や既存 resource は必要時だけ補助入力として足す
 
 ## 変更時に更新すべき docs
 
