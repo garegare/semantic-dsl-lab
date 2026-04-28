@@ -29,6 +29,7 @@ source_text
 → RuleService
 → DslRendererService / RegenerationService
 → TraceService / LinkService / ReviewService
+→ QueuePolicyService / QueuePlannerService / LlmAssistPayloadService
 → ExtractionResult
 ```
 
@@ -54,11 +55,17 @@ source_text
 - `TraceService`: 処理根拠を `ParseTrace` にまとめる
 - `LinkService`: `Rule` から外部 `Link` を生成する
 - `ProfileImprovementService`: review / validation から profile 改善候補を集約する
+- `QueuePolicyService`: `error_label` / queue reason から handling policy を引く
+- `QueuePlannerService`: `fallback_queue` / `review_queue` を `QueueHandlingPlan` に変換する
+- `LlmAssistPayloadService`: `llm_allowed=true` の plan だけを局所 payload に変換する
 
 ## 実装分割
 
 ## 補足
 
+- `ExtractionResult.queue_handling_plans` は queue item ごとの次処理方針を表す。
+- `QueueHandlingPlan` を通さずに queue item を直接 LLM に投げない。
+- `LlmAssistPayloadService` は対象 fragment と前後 1 件ずつの局所文脈だけを扱う。
 - `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。
 - `SET / CLEAR` は予約ノードとして維持する。default template はまだこれらを emit しないが、DSL / 再生成 / Link では将来利用に備えた下流対応を入れている。
 

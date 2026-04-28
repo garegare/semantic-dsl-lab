@@ -40,6 +40,7 @@ source_text
 - `candidate` / `needs_review` link は `LinkReviewItem` に載せる
 - `LinkStatus` / `confidence` / `source` / `evidence` を途中で落とさない
 - `fallback_queue` と `review_queue` は局所確認のために使う
+- `fallback_queue` / `review_queue` の各 item は必ず `QueueHandlingPlan` を経由して次処理を決める
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - profile rule は人間承認なしで自動適用しない
 - 重い NLP 依存は default runtime に入れず、optional dependency として扱う
@@ -57,11 +58,14 @@ source_text
 
 ## error_label の扱い
 
-`error_label` は必ず次の 3 区分へ分ける。
+`error_label` は必ず次の handling に振り分ける。
 
 - 機械処理
 - 人間確認
 - LLM 補助
+- profile 改善候補
+- 辞書改善候補
+- template 改善候補
 
 特に次のルールを守る。
 
@@ -69,6 +73,8 @@ source_text
 - `fallback_queue` 全件を LLM 処理しない
 - `review_queue` 全件を LLM 処理しない
 - `error_label` ごとに「機械処理 / 人間確認 / LLM 補助」を分ける
+- `QueueHandlingPlan.llm_allowed=false` の item を LLM に投げない
+- unknown label は `human_review` に倒す
 - profile rule は人間承認なしで自動適用しない
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - AST / Rule / Link は source を追跡可能にする

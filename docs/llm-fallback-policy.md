@@ -1,5 +1,20 @@
 # LLM Fallback Policy
 
+## QueueHandlingPlan 前提
+
+`fallback_queue` / `review_queue` の各 item は、そのまま処理せず必ず `QueueHandlingPlan` を経由する。
+
+`QueueHandlingPlan` は `error_label` / `reason` ごとに次の処理先を決める。
+
+- `machine`
+- `human_review`
+- `llm_assist`
+- `profile_improvement`
+- `dictionary_improvement`
+- `template_improvement`
+
+unknown label は安全側で `human_review` に倒す。
+
 ## LLM に投げる対象
 
 LLM は補助に限定する。
@@ -22,13 +37,39 @@ LLM は補助に限定する。
 
 ## error_label ごとの扱い
 
-`error_label` ごとに、次の 3 区分へ分ける。
+初期マッピングは次の通り。
 
-- 機械処理
-- 人間確認
-- LLM 補助
+- `machine`
+  - `low_confidence_review`
+  - `missing_heading_context`
+- `human_review`
+  - `needs_previous_reference`
+  - `needs_similarity_reference`
+  - `ambiguous_note_scope`
+  - `experimental_table_template`
+  - `experimental_template_requires_review`
+- `llm_assist`
+  - `unknown_concept`
+  - `ambiguous_concept`
+  - `no_template_match`
+  - `missing_binding:*`
+  - `ast_build_failed`
+- `profile_improvement`
+  - `condition clause remained unsplit`
+  - `unresolved_exception_scope`
+  - `missing_list_parent_context`
+  - `missing_table_header_context`
+- `dictionary_improvement`
+  - `unresolved_concept`
+  - `unknown_term`
+- `template_improvement`
+  - `no_template_match`
+  - `missing_binding:*`
+  - `unsupported_rule_pattern`
 
-`needs_context` や `warning_issues` は、そのまま LLM に流すのではなく、まず人間確認に載せる。LLM はあくまで不足情報の補助生成に限定する。
+同じ item に複数 policy が当たる場合は、最も重い handling を採用する。
+
+`llm_allowed=false` の item は LLM に投げない。
 
 ## fallback_queue 全件処理禁止
 
@@ -42,3 +83,22 @@ LLM は補助に限定する。
 
 このリポジトリでは、局所失敗の原因を `DocumentBlock` / `Fragment` / `ParseTrace` で追い、LLM は局所補助にとどめる。
 
+## LLM に渡すもの / 渡さないもの
+
+`LlmAssistPayload` に含めてよいのは次だけに限定する。
+
+- 対象 `analysis_fragment`
+- `source_text`
+- `heading_path`
+- 前後 fragment を最大 1 件ずつ
+- `error_labels`
+- 最小限の `candidate_slots`
+
+次は渡さない。
+
+- 文書全体
+- 全 fragment
+- `ParseTrace` 全文
+- queue 全件
+
+LLM 補助の結果も自動適用しない。人間承認前提で扱う。

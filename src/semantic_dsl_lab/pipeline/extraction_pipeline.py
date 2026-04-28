@@ -16,6 +16,7 @@ from semantic_dsl_lab.models.fragment import (
 )
 from semantic_dsl_lab.models.link import Link, LinkReviewItem
 from semantic_dsl_lab.models.profile import ProfileImprovementCandidate
+from semantic_dsl_lab.models.queue_handling import QueueHandlingPlan
 from semantic_dsl_lab.models.review import QueueItem, ReviewItem
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.models.template import TemplateMatchResult
@@ -34,8 +35,11 @@ from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
 from semantic_dsl_lab.services.link_review_service import LinkReviewService
 from semantic_dsl_lab.services.link_service import LinkService
+from semantic_dsl_lab.services.llm_assist_payload_service import LlmAssistPayloadService
 from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.profile_improvement_service import ProfileImprovementService
+from semantic_dsl_lab.services.queue_planner_service import QueuePlannerService
+from semantic_dsl_lab.services.queue_policy_service import QueuePolicyService
 from semantic_dsl_lab.services.regeneration_service import RegenerationService
 from semantic_dsl_lab.services.review_service import ReviewService
 from semantic_dsl_lab.services.rule_relation_resolver import RuleRelationResolver
@@ -60,6 +64,7 @@ class ExtractionResult(BaseModel):
     )
     fallback_queue: list[QueueItem] = Field(default_factory=list)
     review_queue: list[QueueItem] = Field(default_factory=list)
+    queue_handling_plans: list[QueueHandlingPlan] = Field(default_factory=list)
     rules: list[Rule] = Field(default_factory=list)
     review_items: list[ReviewItem] = Field(default_factory=list)
     parse_traces: list[ParseTrace] = Field(default_factory=list)
@@ -98,6 +103,9 @@ class ExtractionPipeline:
         self.fragment_service = FragmentService()
         self.fragment_validation_service = FragmentValidationService()
         self.profile_improvement_service = ProfileImprovementService()
+        self.queue_policy_service = QueuePolicyService()
+        self.queue_planner_service = QueuePlannerService(self.queue_policy_service)
+        self.llm_assist_payload_service = LlmAssistPayloadService()
         self.parse_service = ParseService()
         self.candidate_graph_service = CandidateGraphService()
         self.template_match_service = TemplateMatchService()
@@ -168,6 +176,7 @@ class ExtractionPipeline:
         links: list[Link] = []
         link_review_items: list[LinkReviewItem] = []
         rule_contexts: list[RuleBuildContext] = []
+        candidate_slots_by_fragment_id: dict[str, list[str]] = {}
         validation_report_by_fragment = {
             report.analysis_fragment_id: report for report in fragment_validation_reports
         }
@@ -195,6 +204,14 @@ class ExtractionPipeline:
             parsed = self.parse_service.parse(fragment)
             candidate_graph = self.candidate_graph_service.build(
                 fragment, parsed, concepts, results, document_parse_result.blocks
+            )
+            candidate_slots_by_fragment_id[fragment.fragment_id] = list(
+                dict.fromkeys(
+                    [
+                        *[slot.name for slot in candidate_graph.resolved_slots],
+                        *[slot.name for slot in candidate_graph.slots],
+                    ]
+                )
             )
             match_result = self.template_match_service.match(candidate_graph, templates)
             ast, unresolved = self.ast_builder_service.build(
@@ -384,6 +401,15 @@ class ExtractionPipeline:
             fragment_validation_reports,
             review_items=review_items,
         )
+        queue_handling_plans = self.queue_planner_service.create_plans(
+            fallback_queue=fallback_queue,
+            review_queue=review_queue,
+        )
+        self.llm_assist_payload_service.build_payloads(
+            plans=queue_handling_plans,
+            analysis_fragments=analysis_fragments,
+            candidate_slots_by_fragment_id=candidate_slots_by_fragment_id,
+        )
 
         # 返却値は後段の UI や review 導線でそのまま使う。
         return ExtractionResult(
@@ -396,6 +422,7 @@ class ExtractionPipeline:
             profile_improvement_candidates=profile_improvement_candidates,
             fallback_queue=fallback_queue,
             review_queue=review_queue,
+            queue_handling_plans=queue_handling_plans,
             rules=rules,
             review_items=review_items,
             parse_traces=parse_traces,
