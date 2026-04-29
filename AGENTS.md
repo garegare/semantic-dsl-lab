@@ -47,7 +47,7 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - `DocumentBlock` と `Fragment` を first-class data として扱う
 - `fragment_id` は downstream 参照用 ID として維持する
 - `fragment_key` / `source_fingerprint` は仕様書更新時の再照合用 metadata として扱う
-- 同一断片の改訂では `fragment_id` を維持し、`fragment_revision` / `lineage_id` / `previous_fragment_id` を更新する
+- 同一断片の改訂では `fragment_id` を維持し、`fragment_revision` / `lineage_id` / `previous_fragment_revision` / `previous_source_fingerprint` を更新する
 - `Rule` / `Link` は source を追跡可能にする
 - AST 差分は文書差分ではなく意味差分として扱う
 - 章移動・見出し変更だけで AST 差分を出さない

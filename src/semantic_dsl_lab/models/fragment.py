@@ -66,7 +66,6 @@ class Fragment(BaseModel):
     source_fingerprint: str = ""
     fragment_revision: int = 1
     lineage_id: str | None = None
-    previous_fragment_id: str | None = None
     previous_fragment_revision: int | None = None
     previous_source_fingerprint: str | None = None
     diff_status: FragmentDiffStatus | None = None

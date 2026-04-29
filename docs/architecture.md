@@ -124,7 +124,7 @@ source_text
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
 - `FragmentService`: `base_profile` と `document_profile` から `RawFragment` / `AnalysisFragment` を作る
   `fragment_id` は downstream 参照用 ID としつつ、`content_key` / `location_key` / `fragment_key` / `source_fingerprint` を同時に付与する
-  `fragment_revision` / `lineage_id` / `previous_fragment_id` / `diff_status` を持てるようにし、差分解析では lineage を継承する
+  `fragment_revision` / `lineage_id` / `previous_fragment_revision` / `previous_source_fingerprint` / `diff_status` を持てるようにし、差分解析では lineage を継承する
   `fragment_key` は再照合用、`source_fingerprint` は本文完全一致判定用で、章移動だけでは変わらない
 - `ConceptCandidateExtractor`: 辞書未収載の概念候補を集約する
   見出し語、複合名詞 chunk、shallow role、warning を evidence ごとに集約し、`review_priority` を付ける

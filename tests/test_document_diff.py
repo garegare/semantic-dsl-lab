@@ -264,7 +264,6 @@ def test_document_diff_pipeline_increments_revision_for_text_change() -> None:
 
     assert new_fragment.fragment_id == old_fragment.fragment_id
     assert new_fragment.fragment_revision == 2
-    assert new_fragment.previous_fragment_id is None
     assert new_fragment.previous_fragment_revision == 1
     assert new_fragment.previous_source_fingerprint == old_fragment.source_fingerprint
     assert new_fragment.diff_status == "text_changed"
