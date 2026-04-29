@@ -7,6 +7,9 @@ from semantic_dsl_lab.models.bootstrap import (
     AICandidateLLMRawResponse,
     AICandidateReviewInput,
 )
+from semantic_dsl_lab.services.ai_candidate_suggestion_semantic_guard import (
+    AICandidateSuggestionSemanticGuard,
+)
 
 
 class AICandidateSuggestionRepairService:
@@ -19,13 +22,8 @@ class AICandidateSuggestionRepairService:
         "concept_reject",
         "needs_human_review",
     }
-    _RISKY_WARNING_LABELS = {
-        "reference_derived_candidate",
-        "subspan_candidate",
-        "granularity_candidate",
-        "weak_context_word",
-        "generic_surface_role",
-    }
+    def __init__(self) -> None:
+        self.semantic_guard = AICandidateSuggestionSemanticGuard()
 
     def repair(
         self,
@@ -198,6 +196,7 @@ class AICandidateSuggestionRepairService:
 
         return {
             "suggestion_type": suggestion_type,
+            "representative_candidate_id": representative_candidate_id,
             "representative_concept_id": (
                 representative_candidate.suggested_concept_id
                 if representative_candidate and representative_candidate.suggested_concept_id
@@ -267,7 +266,7 @@ class AICandidateSuggestionRepairService:
         repaired["merge_candidates"] = merge_surfaces
         repaired["separate_candidate_ids"] = separate_ids
         repaired["separate_candidates"] = separate_surfaces
-        return self._apply_merge_safety_guard(repaired, candidate_by_id)
+        return self.semantic_guard.apply(repaired, candidate_by_id=candidate_by_id)
 
     def _infer_candidate_type(
         self,
@@ -334,87 +333,6 @@ class AICandidateSuggestionRepairService:
         if not isinstance(value, list):
             return []
         return [str(item) for item in value if str(item).strip()]
-
-    def _apply_merge_safety_guard(
-        self,
-        suggestion_payload: dict[str, Any],
-        candidate_by_id: dict[str, AICandidateInputCandidate],
-    ) -> dict[str, Any]:
-        suggestion_type = suggestion_payload.get("suggestion_type")
-        if suggestion_type not in {"concept_group", "concept_alias"}:
-            return suggestion_payload
-
-        merge_candidate_ids = self._normalize_candidate_id_list(
-            suggestion_payload.get("merge_candidate_ids")
-        )
-        separate_candidate_ids = self._normalize_candidate_id_list(
-            suggestion_payload.get("separate_candidate_ids")
-        )
-
-        if suggestion_type == "concept_group" and separate_candidate_ids:
-            suggestion_payload["suggestion_type"] = "concept_split"
-            self._append_review_note(
-                suggestion_payload,
-                "分離候補を含むため concept_group ではなく concept_split として扱う。",
-            )
-
-        risky_merge_ids = [
-            candidate_id
-            for candidate_id in merge_candidate_ids
-            if self._is_risky_merge_candidate(candidate_by_id.get(candidate_id))
-        ]
-        if not risky_merge_ids:
-            return suggestion_payload
-
-        safe_merge_ids = [
-            candidate_id
-            for candidate_id in merge_candidate_ids
-            if candidate_id not in set(risky_merge_ids)
-        ]
-        updated_separate_ids = self._dedupe(separate_candidate_ids + risky_merge_ids)
-        suggestion_payload["merge_candidate_ids"] = safe_merge_ids
-        suggestion_payload["merge_candidates"] = [
-            candidate_by_id[candidate_id].surface
-            for candidate_id in safe_merge_ids
-            if candidate_id in candidate_by_id
-        ]
-        suggestion_payload["separate_candidate_ids"] = updated_separate_ids
-        suggestion_payload["separate_candidates"] = [
-            candidate_by_id[candidate_id].surface
-            for candidate_id in updated_separate_ids
-            if candidate_id in candidate_by_id
-        ]
-        suggestion_payload["suggestion_type"] = "needs_human_review"
-        self._append_review_note(
-            suggestion_payload,
-            (
-                "generic/subspan/granularity 系の候補が merge に含まれるため、"
-                "自動統合を抑止して人間確認へ回す。"
-            ),
-        )
-        return suggestion_payload
-
-    def _is_risky_merge_candidate(
-        self,
-        candidate: AICandidateInputCandidate | None,
-    ) -> bool:
-        if candidate is None:
-            return False
-        if candidate.candidate_relation in {"subspan_of", "granularity_of"}:
-            return True
-        if any(warning in self._RISKY_WARNING_LABELS for warning in candidate.warnings):
-            return True
-        return False
-
-    def _append_review_note(
-        self,
-        suggestion_payload: dict[str, Any],
-        note: str,
-    ) -> None:
-        review_notes = self._normalize_text_list(suggestion_payload.get("review_notes"))
-        if note not in review_notes:
-            review_notes.append(note)
-        suggestion_payload["review_notes"] = review_notes
 
     def _normalize_candidate_refs(
         self,

@@ -60,3 +60,14 @@
 `T009` のような表由来 template は、AST 化できても `review_queue` に必ず載ることを期待値に含める。
 
 のように段階ごとに分けて、壊れた場所が分かる形にする。
+
+## AI Candidate Review Guard
+
+`run-ai-candidate-review` の repair/normalize では、schema 通過だけでなく suggestion の整合性も確認する。
+
+- `concept_alias` / `concept_group` が separate 候補を持つときは `concept_split` へ補正する
+- risky / generic / subspan / granularity 候補は merge から separate へ移す
+- representative が risky または動詞活用形寄りなら、より安全な candidate へ差し替える
+- review_notes が補正後の fields と矛盾するときは warning note を追加する
+
+validation summary と run summary では、上記 guard の適用件数も監視対象にする。

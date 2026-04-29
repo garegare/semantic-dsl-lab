@@ -37,6 +37,40 @@ def _review_input() -> AICandidateReviewInput:
     )
 
 
+def _review_input_with_semantic_guard_case() -> AICandidateReviewInput:
+    return AICandidateReviewInput(
+        input_id="AIRI-SEM-001",
+        group_id="CSG-SEM-001",
+        task="task",
+        candidates=[
+            AICandidateInputCandidate(
+                candidate_id="CC-001",
+                surface="personal access token",
+                suggested_concept_id="C_PERSONAL_ACCESS_TOKEN",
+                suggested_type="entity",
+                review_priority=10,
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-002",
+                surface="access token",
+                suggested_concept_id="C_ACCESS_TOKEN",
+                suggested_type="entity",
+                review_priority=7,
+                candidate_relation="subspan_of",
+                warnings=["subspan_candidate"],
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-003",
+                surface="token",
+                suggested_concept_id="C_TOKEN_GENERIC",
+                suggested_type="entity",
+                review_priority=2,
+                warnings=["weak_context_word"],
+            ),
+        ],
+    )
+
+
 def test_mock_runner_generates_validated_artifacts() -> None:
     runner = AICandidateLLMRunner(backend=MockAICandidateLLMBackend())
 
@@ -150,6 +184,54 @@ def test_runner_retries_once_and_recovers_from_empty_suggestions() -> None:
     assert artifacts.summary["retries_attempted"] == 1
     assert artifacts.summary["retry_recovered_batches"] == 1
     assert artifacts.summary["empty_suggestion_batches"] == 0
+
+
+def test_runner_counts_semantic_guard_rewrites() -> None:
+    class _GuardedDecisionBackend:
+        def generate(
+            self,
+            prompt: str,
+            *,
+            review_input: AICandidateReviewInput,
+            prompt_hash: str,
+        ) -> AICandidateLLMRawResponse:
+            del prompt, prompt_hash
+            return AICandidateLLMRawResponse(
+                backend="mock",
+                model="mock-guard",
+                input_id=review_input.input_id,
+                group_id=review_input.group_id,
+                prompt_hash="hash",
+                raw_text=json.dumps(
+                    {
+                        "decisions": [
+                            {
+                                "suggestion_type": "concept_alias",
+                                "representative_candidate_id": "CC-001",
+                                "merge_candidate_ids": ["CC-002"],
+                                "separate_candidate_ids": ["CC-003"],
+                                "review_notes": ["統合候補"],
+                                "confidence": 0.8,
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                created_at="2026-04-29T00:00:00+00:00",
+                status="ok",
+            )
+
+    runner = AICandidateLLMRunner(backend=_GuardedDecisionBackend())
+    artifacts = runner.run(
+        review_inputs=[_review_input_with_semantic_guard_case()],
+        prompt_template="Prompt\n\n{{INPUT_JSON}}",
+    )
+
+    assert artifacts.validated_batches[0].status == "valid"
+    assert artifacts.summary["semantic_guard_applied_suggestions"] == 1
+    assert artifacts.summary["alias_to_split_rewrites"] == 1
+    assert artifacts.summary["risky_merge_rewrites"] == 1
+    assert artifacts.summary["note_consistency_warnings"] == 1
 
 
 def test_render_prompt_appends_input_when_placeholder_missing() -> None:

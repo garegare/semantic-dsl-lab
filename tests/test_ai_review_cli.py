@@ -482,8 +482,13 @@ def test_run_ai_candidate_review_cli_with_mock_backend_outputs_json(
     assert (output_dir / "ai_suggestion_validation_summary.json").exists()
     assert (output_dir / "ai_llm_run_summary.json").exists()
     summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
+    validation_summary = json.loads(
+        (output_dir / "ai_suggestion_validation_summary.json").read_text(encoding="utf-8")
+    )
     assert summary["backend"] == "mock"
     assert summary["validation_valid_batches"] == 1
+    assert summary["semantic_guard_applied_suggestions"] == 0
+    assert validation_summary["semantic_guard_applied_suggestions"] == 0
 
 
 def test_run_ai_candidate_review_cli_marks_empty_suggestions_partial(

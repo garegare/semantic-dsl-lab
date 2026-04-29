@@ -238,6 +238,7 @@ class AICandidateLLMRunner:
                 for invalid_item in item.invalid_items
             )
         )
+        guard_counts = self._guard_summary(repaired_payloads)
         summary = {
             "inputs_requested": len(review_inputs),
             "raw_responses": len(raw_responses),
@@ -262,6 +263,7 @@ class AICandidateLLMRunner:
             "backend": raw_responses[0].backend if raw_responses else None,
             "model": raw_responses[0].model if raw_responses else None,
             "raw_error_responses": sum(1 for item in raw_responses if item.status == "error"),
+            **guard_counts,
         }
         return AICandidateLLMRunArtifacts(
             raw_responses=raw_responses,
@@ -349,6 +351,35 @@ class AICandidateLLMRunner:
         if any(item.get("kind") == "empty_suggestions" for item in invalid_items):
             return "empty_suggestions"
         return None
+
+    def _guard_summary(
+        self,
+        repaired_payloads: list[dict[str, object]],
+    ) -> dict[str, int]:
+        counters = {
+            "semantic_guard_applied_suggestions": 0,
+            "alias_to_split_rewrites": 0,
+            "group_to_split_rewrites": 0,
+            "risky_merge_rewrites": 0,
+            "representative_rewrites": 0,
+            "note_consistency_warnings": 0,
+            "verb_like_entity_warnings": 0,
+        }
+        for payload in repaired_payloads:
+            suggestions = payload.get("suggestions")
+            if not isinstance(suggestions, list):
+                continue
+            for suggestion in suggestions:
+                if not isinstance(suggestion, dict):
+                    continue
+                flags = suggestion.get("_semantic_guard_flags")
+                if not isinstance(flags, list) or not flags:
+                    continue
+                counters["semantic_guard_applied_suggestions"] += 1
+                for flag in flags:
+                    if flag in counters:
+                        counters[flag] += 1
+        return counters
 
 
 def _utcnow() -> str:

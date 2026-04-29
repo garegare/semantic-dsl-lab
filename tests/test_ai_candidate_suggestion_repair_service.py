@@ -21,15 +21,17 @@ def _review_input() -> AICandidateReviewInput:
         candidates=[
             AICandidateInputCandidate(
                 candidate_id="CC-001",
-                surface="token",
-                suggested_concept_id="C_TOKEN",
+                surface="personal access token",
+                suggested_concept_id="C_PERSONAL_ACCESS_TOKEN",
                 suggested_type="entity",
+                review_priority=10,
             ),
             AICandidateInputCandidate(
                 candidate_id="CC-002",
                 surface="access token",
                 suggested_concept_id="C_ACCESS_TOKEN",
                 suggested_type="entity",
+                review_priority=7,
                 candidate_relation="subspan_of",
                 warnings=["subspan_candidate"],
             ),
@@ -38,7 +40,54 @@ def _review_input() -> AICandidateReviewInput:
                 surface="token",
                 suggested_concept_id="C_TOKEN_GENERIC",
                 suggested_type="entity",
+                review_priority=2,
                 warnings=["weak_context_word"],
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-004",
+                surface="GITHUB_TOKEN",
+                suggested_concept_id="C_GITHUB_TOKEN",
+                suggested_type="entity",
+                review_priority=9,
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-005",
+                surface="REST API",
+                suggested_concept_id="C_REST_API",
+                suggested_type="entity",
+                review_priority=8,
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-006",
+                surface="REST",
+                suggested_concept_id="C_REST",
+                suggested_type="entity",
+                review_priority=4,
+                candidate_relation="subspan_of",
+                warnings=["subspan_candidate"],
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-007",
+                surface="格納し",
+                suggested_concept_id="C_STORE_ACTION",
+                suggested_type="entity",
+                review_priority=1,
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-008",
+                surface="認証資格情報",
+                suggested_concept_id="C_CREDENTIAL",
+                suggested_type="entity",
+                review_priority=9,
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-009",
+                surface="暗号化されていない認証資格情報",
+                suggested_concept_id="C_PLAINTEXT_CREDENTIAL",
+                suggested_type="entity",
+                review_priority=5,
+                candidate_relation="granularity_of",
+                warnings=["granularity_candidate"],
             ),
         ],
     )
@@ -59,14 +108,14 @@ def _raw_response(raw_text: str) -> AICandidateLLMRawResponse:
 
 def test_repair_wraps_single_object_and_normalizes_fields() -> None:
     payload = {
-        "representative_concept_id": "C_TOKEN",
-        "canonical_name": "token",
+        "representative_concept_id": "C_CREDENTIAL",
+        "canonical_name": "認証資格情報",
         "type": "concept_split",
-        "source_candidate_ids": ["CC-001"],
-        "merge_candidates": ["CC-001", "token alias"],
-        "separate_candidates": ["CC-002"],
+        "source_candidate_ids": ["CC-008"],
+        "merge_candidates": ["CC-008", "credential alias"],
+        "separate_candidates": ["CC-009"],
         "review_notes": "note",
-        "evidence": {"surface": "token", "reason": "contained"},
+        "evidence": {"surface": "認証資格情報", "reason": "contained"},
         "confidence": 0.8,
         "status": "approved",
     }
@@ -76,19 +125,19 @@ def test_repair_wraps_single_object_and_normalizes_fields() -> None:
         review_input=_review_input(),
     )
 
+    suggestion = repaired["suggestions"][0]
     assert repaired["batch_id"] == "AISB-AIRI-001"
     assert repaired["input_id"] == "AIRI-001"
-    suggestion = repaired["suggestions"][0]
     assert suggestion["suggestion_id"] == "AIRI-001-S001"
     assert suggestion["suggestion_type"] == "concept_split"
     assert suggestion["type"] == "entity"
     assert suggestion["review_notes"] == ["note"]
-    assert suggestion["evidence"] == ["surface: token", "reason: contained"]
+    assert suggestion["evidence"] == ["surface: 認証資格情報", "reason: contained"]
     assert suggestion["status"] == "needs_review"
-    assert suggestion["merge_candidate_ids"] == ["CC-001"]
-    assert suggestion["merge_candidates"] == ["token", "token alias"]
-    assert suggestion["separate_candidate_ids"] == ["CC-002"]
-    assert suggestion["separate_candidates"] == ["access token"]
+    assert suggestion["merge_candidate_ids"] == []
+    assert suggestion["merge_candidates"] == []
+    assert suggestion["separate_candidate_ids"] == ["CC-009"]
+    assert suggestion["separate_candidates"] == ["暗号化されていない認証資格情報"]
 
 
 def test_repair_compiles_llm_decisions_into_full_suggestion_shape() -> None:
@@ -96,9 +145,9 @@ def test_repair_compiles_llm_decisions_into_full_suggestion_shape() -> None:
         "decisions": [
             {
                 "suggestion_type": "concept_split",
-                "representative_candidate_id": "CC-001",
+                "representative_candidate_id": "CC-008",
                 "merge_candidate_ids": [],
-                "separate_candidate_ids": ["CC-002"],
+                "separate_candidate_ids": ["CC-009"],
                 "review_notes": "粒度差があるため分ける",
                 "confidence": 0.7,
             }
@@ -111,14 +160,243 @@ def test_repair_compiles_llm_decisions_into_full_suggestion_shape() -> None:
     )
 
     suggestion = repaired["suggestions"][0]
-    assert repaired["input_id"] == "AIRI-001"
-    assert suggestion["representative_concept_id"] == "C_TOKEN"
-    assert suggestion["canonical_name"] == "token"
+    assert suggestion["representative_concept_id"] == "C_CREDENTIAL"
+    assert suggestion["canonical_name"] == "認証資格情報"
     assert suggestion["type"] == "entity"
-    assert suggestion["source_candidate_ids"] == ["CC-001", "CC-002"]
-    assert suggestion["separate_candidates"] == ["access token"]
+    assert suggestion["source_candidate_ids"] == ["CC-008", "CC-009"]
+    assert suggestion["separate_candidates"] == ["暗号化されていない認証資格情報"]
     assert suggestion["status"] == "needs_review"
     assert suggestion["suggestion_type"] == "concept_split"
+
+
+def test_repair_concept_alias_with_separate_becomes_split() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_alias",
+                "representative_candidate_id": "CC-001",
+                "merge_candidate_ids": ["CC-004"],
+                "separate_candidate_ids": ["CC-002"],
+                "review_notes": ["initial"],
+                "confidence": 0.8,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["suggestion_type"] == "concept_split"
+    assert any(
+        "concept_alias ではなく concept_split" in note for note in suggestion["review_notes"]
+    )
+
+
+def test_repair_concept_group_with_separate_becomes_split() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_group",
+                "representative_candidate_id": "CC-001",
+                "merge_candidate_ids": ["CC-004"],
+                "separate_candidate_ids": ["CC-002"],
+                "review_notes": ["initial"],
+                "confidence": 0.8,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["suggestion_type"] == "concept_split"
+    assert any(
+        "concept_group ではなく concept_split" in note for note in suggestion["review_notes"]
+    )
+
+
+def test_repair_empty_merge_with_separate_only_becomes_split() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_alias",
+                "representative_candidate_id": "CC-008",
+                "merge_candidate_ids": [],
+                "separate_candidate_ids": ["CC-009"],
+                "review_notes": ["initial"],
+                "confidence": 0.7,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["suggestion_type"] == "concept_split"
+    assert any(
+        "merge_candidate_ids が空で separate_candidate_ids のみ" in note
+        for note in suggestion["review_notes"]
+    )
+
+
+def test_repair_moves_risky_merge_to_separate_and_keeps_safe_merge() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_group",
+                "representative_candidate_id": "CC-005",
+                "merge_candidate_ids": ["CC-006", "CC-004"],
+                "separate_candidate_ids": [],
+                "review_notes": ["統合候補"],
+                "confidence": 0.9,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["suggestion_type"] == "concept_split"
+    assert suggestion["merge_candidate_ids"] == ["CC-004"]
+    assert suggestion["separate_candidate_ids"] == ["CC-006"]
+    assert any("merge から separate に移して扱う" in note for note in suggestion["review_notes"])
+
+
+def test_repair_moves_all_risky_merge_to_separate_without_forcing_human_review() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_group",
+                "representative_candidate_id": "CC-001",
+                "merge_candidate_ids": ["CC-002", "CC-003"],
+                "separate_candidate_ids": [],
+                "review_notes": ["initial"],
+                "confidence": 0.8,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["suggestion_type"] == "concept_split"
+    assert suggestion["merge_candidate_ids"] == []
+    assert suggestion["separate_candidate_ids"] == ["CC-002", "CC-003"]
+
+
+def test_repair_rewrites_risky_representative_to_safer_candidate() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_split",
+                "representative_candidate_id": "CC-003",
+                "merge_candidate_ids": [],
+                "separate_candidate_ids": ["CC-001"],
+                "review_notes": ["initial"],
+                "confidence": 0.8,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["representative_candidate_id"] == "CC-001"
+    assert suggestion["representative_concept_id"] == "C_PERSONAL_ACCESS_TOKEN"
+    assert suggestion["canonical_name"] == "personal access token"
+    assert suggestion["type"] == "entity"
+    assert any("より安全な候補へ差し替えた" in note for note in suggestion["review_notes"])
+
+
+def test_repair_removes_rewritten_representative_from_merge_refs() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_group",
+                "representative_candidate_id": "CC-003",
+                "merge_candidate_ids": ["CC-001"],
+                "separate_candidate_ids": [],
+                "review_notes": ["initial"],
+                "confidence": 0.8,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["representative_candidate_id"] == "CC-001"
+    assert suggestion["merge_candidate_ids"] == []
+
+
+def test_repair_adds_note_consistency_warning_for_representative_mismatch() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_split",
+                "representative_candidate_id": "CC-008",
+                "merge_candidate_ids": [],
+                "separate_candidate_ids": ["CC-009"],
+                "review_notes": ["CC-009 を代表とする"],
+                "confidence": 0.6,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert any("補正後の fields を優先" in note for note in suggestion["review_notes"])
+
+
+def test_repair_rewrites_verb_like_entity_alias_to_split() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_alias",
+                "representative_candidate_id": "CC-008",
+                "merge_candidate_ids": ["CC-007"],
+                "separate_candidate_ids": [],
+                "review_notes": ["initial"],
+                "confidence": 0.75,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["suggestion_type"] == "concept_split"
+    assert suggestion["merge_candidate_ids"] == []
+    assert suggestion["separate_candidate_ids"] == ["CC-007"]
+    assert any("動詞活用形に見える候補" in note for note in suggestion["review_notes"])
 
 
 def test_repair_preserves_unknown_source_candidate_ids_for_validator() -> None:
@@ -149,16 +427,16 @@ def test_repair_preserves_unknown_source_candidate_ids_for_validator() -> None:
     assert validated[0].invalid_items[0]["kind"] == "unknown_source_candidate_ids"
 
 
-def test_repair_downgrades_risky_group_merge_to_needs_human_review() -> None:
+def test_repair_keeps_safe_group_valid_for_validator() -> None:
     payload = {
         "decisions": [
             {
                 "suggestion_type": "concept_group",
                 "representative_candidate_id": "CC-001",
-                "merge_candidate_ids": ["CC-002", "CC-003"],
+                "merge_candidate_ids": ["CC-004"],
                 "separate_candidate_ids": [],
-                "review_notes": ["initial"],
-                "confidence": 0.8,
+                "review_notes": ["safe merge"],
+                "confidence": 0.9,
             }
         ]
     }
@@ -167,14 +445,13 @@ def test_repair_downgrades_risky_group_merge_to_needs_human_review() -> None:
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
+    validated = AICandidateSuggestionValidator().validate_payload(
+        repaired,
+        review_inputs=[_review_input()],
+    )
 
-    suggestion = repaired["suggestions"][0]
-    assert suggestion["suggestion_type"] == "needs_human_review"
-    assert suggestion["merge_candidate_ids"] == []
-    assert suggestion["separate_candidate_ids"] == ["CC-002", "CC-003"]
-    assert "access token" in suggestion["separate_candidates"]
-    assert "token" in suggestion["separate_candidates"]
-    assert any("自動統合を抑止" in note for note in suggestion["review_notes"])
+    assert repaired["suggestions"][0]["suggestion_type"] == "concept_group"
+    assert validated[0].status == "valid"
 
 
 def test_repair_unparsed_raw_text_becomes_invalid_batch() -> None:

@@ -73,6 +73,15 @@ def run_ai_candidate_review_command(args: object) -> None:
                 for invalid_item in item.invalid_items
             )
         ),
+        "semantic_guard_applied_suggestions": artifacts.summary.get(
+            "semantic_guard_applied_suggestions", 0
+        ),
+        "alias_to_split_rewrites": artifacts.summary.get("alias_to_split_rewrites", 0),
+        "group_to_split_rewrites": artifacts.summary.get("group_to_split_rewrites", 0),
+        "risky_merge_rewrites": artifacts.summary.get("risky_merge_rewrites", 0),
+        "representative_rewrites": artifacts.summary.get("representative_rewrites", 0),
+        "note_consistency_warnings": artifacts.summary.get("note_consistency_warnings", 0),
+        "verb_like_entity_warnings": artifacts.summary.get("verb_like_entity_warnings", 0),
     }
     _write_json(
         output_dir / "ai_suggestion_validation_summary.json",
@@ -110,6 +119,10 @@ def run_ai_candidate_review_command(args: object) -> None:
     )
     print(f"- backend: {artifacts.summary.get('backend')}")
     print(f"- model: {artifacts.summary.get('model')}")
+    print(
+        "- semantic_guard_applied_suggestions: "
+        f"{artifacts.summary.get('semantic_guard_applied_suggestions', 0)}"
+    )
 
 
 def _required_arg(args: object, name: str) -> str:
