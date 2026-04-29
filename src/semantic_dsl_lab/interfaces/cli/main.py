@@ -1,12 +1,16 @@
 import argparse
 import json
+from collections import Counter
+from collections.abc import Mapping
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.bootstrap import (
+    AICandidateManualReviewItem,
     AICandidateReviewInput,
+    AICandidateReviewSkippedItem,
     ApplyResult,
     BootstrapReviewItem,
     CandidateSimilarity,
@@ -127,18 +131,87 @@ def _load_bootstrap_review_inputs(bootstrap_output_dir: Path) -> tuple[
     )
 
 
-def _print_ai_review_input_summary(summary: dict[str, int]) -> None:
+def _print_ai_review_input_summary(summary: Mapping[str, object]) -> None:
     print("AI review input result:")
     print(f"- llm_inputs: {summary.get('llm_inputs', 0)}")
     print(f"- manual_review_items: {summary.get('manual_review_items', 0)}")
     print(f"- skipped_items: {summary.get('skipped_items', 0)}")
+    print(f"- unique_skipped_candidates: {summary.get('unique_skipped_candidates', 0)}")
     print(f"- llm_candidates_included: {summary.get('llm_candidates_included', 0)}")
     print(f"- manual_candidates_included: {summary.get('manual_candidates_included', 0)}")
     print(f"- similarity_groups_used: {summary.get('similarity_groups_used', 0)}")
     print(f"- ungrouped_llm_batches: {summary.get('ungrouped_llm_batches', 0)}")
 
 
-def _print_ai_suggestion_validation_summary(summary: dict[str, int]) -> None:
+def _reason_counts(items: list[str]) -> dict[str, int]:
+    return dict(sorted(Counter(items).items()))
+
+
+def _unique_skipped_candidates(skipped_items: list[AICandidateReviewSkippedItem]) -> int:
+    return len(
+        {
+            candidate_id
+            for item in skipped_items
+            for candidate_id in item.candidate_ids
+            if candidate_id
+        }
+    )
+
+
+def _unique_skipped_reason_counts(
+    skipped_items: list[AICandidateReviewSkippedItem],
+) -> dict[str, int]:
+    unique_by_reason: dict[str, set[str]] = {}
+    for item in skipped_items:
+        candidate_ids = [candidate_id for candidate_id in item.candidate_ids if candidate_id]
+        if not candidate_ids:
+            continue
+        unique_by_reason.setdefault(item.reason_code, set()).update(candidate_ids)
+    return {
+        reason_code: len(candidate_ids)
+        for reason_code, candidate_ids in sorted(unique_by_reason.items())
+    }
+
+
+def _llm_relation_counts(review_inputs: list[AICandidateReviewInput]) -> dict[str, int]:
+    return _reason_counts(
+        [
+            similarity.relation_type
+            for item in review_inputs
+            for similarity in item.similarities
+        ]
+    )
+
+
+def _build_ai_review_input_summary(
+    *,
+    review_inputs: list[AICandidateReviewInput],
+    manual_review_items: list[AICandidateManualReviewItem],
+    skipped_items: list[AICandidateReviewSkippedItem],
+) -> dict[str, int | dict[str, int]]:
+    return {
+        "llm_inputs": len(review_inputs),
+        "manual_review_items": len(manual_review_items),
+        "skipped_items": len(skipped_items),
+        "unique_skipped_candidates": _unique_skipped_candidates(skipped_items),
+        "llm_candidates_included": sum(len(item.candidates) for item in review_inputs),
+        "manual_candidates_included": sum(
+            len(item.candidates) for item in manual_review_items
+        ),
+        "similarity_groups_used": sum(1 for item in review_inputs if item.group_id is not None),
+        "ungrouped_llm_batches": sum(1 for item in review_inputs if item.group_id is None),
+        "skipped_reason_counts": _reason_counts(
+            [item.reason_code for item in skipped_items]
+        ),
+        "unique_skipped_reason_counts": _unique_skipped_reason_counts(skipped_items),
+        "manual_reason_counts": _reason_counts(
+            [item.reason_code for item in manual_review_items]
+        ),
+        "llm_relation_counts": _llm_relation_counts(review_inputs),
+    }
+
+
+def _print_ai_suggestion_validation_summary(summary: Mapping[str, object]) -> None:
     print("AI suggestion validation result:")
     print(f"- batches: {summary.get('batches', 0)}")
     print(f"- valid_batches: {summary.get('valid_batches', 0)}")
@@ -326,24 +399,11 @@ def main() -> None:
             ),
             encoding="utf-8",
         )
-        summary = {
-            "llm_inputs": len(review_artifacts.ai_review_inputs),
-            "manual_review_items": len(review_artifacts.ai_manual_review_items),
-            "skipped_items": len(review_artifacts.ai_review_input_skipped),
-            "llm_candidates_included": sum(
-                len(item.candidates) for item in review_artifacts.ai_review_inputs
-            ),
-            "manual_candidates_included": sum(
-                len(item.candidates)
-                for item in review_artifacts.ai_manual_review_items
-            ),
-            "similarity_groups_used": sum(
-                1 for item in review_artifacts.ai_review_inputs if item.group_id is not None
-            ),
-            "ungrouped_llm_batches": sum(
-                1 for item in review_artifacts.ai_review_inputs if item.group_id is None
-            ),
-        }
+        summary = _build_ai_review_input_summary(
+            review_inputs=review_artifacts.ai_review_inputs,
+            manual_review_items=review_artifacts.ai_manual_review_items,
+            skipped_items=review_artifacts.ai_review_input_skipped,
+        )
         (output_dir / "ai_review_input_summary.json").write_text(
             json.dumps(summary, ensure_ascii=False, indent=2),
             encoding="utf-8",

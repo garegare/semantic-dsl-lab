@@ -134,7 +134,214 @@ def test_build_ai_review_input_cli_outputs_json(
     assert (output_dir / "ai_review_inputs.json").exists()
     assert (output_dir / "ai_manual_review_items.json").exists()
     assert (output_dir / "ai_review_input_skipped.json").exists()
-    assert json.loads((output_dir / "ai_review_input_summary.json").read_text(encoding="utf-8"))
+    summary = json.loads((output_dir / "ai_review_input_summary.json").read_text(encoding="utf-8"))
+    assert "unique_skipped_candidates" in summary
+    assert "skipped_reason_counts" in summary
+    assert "unique_skipped_reason_counts" in summary
+    assert "manual_reason_counts" in summary
+
+
+def test_build_ai_review_input_summary_counts_unique_skipped_candidates(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    bootstrap_dir = tmp_path / "bootstrap"
+    output_dir = tmp_path / "ai-review"
+    _write_bootstrap_review_files(bootstrap_dir)
+    (bootstrap_dir / "concept_candidates.json").write_text(
+        json.dumps(
+            [
+                {
+                    "candidate_id": "CC-001",
+                    "surface": "token",
+                    "suggested_concept_id": "C_TOKEN",
+                    "suggested_type": "entity",
+                    "aliases": ["トークン"],
+                    "source_fragment_ids": ["AF-001"],
+                    "source_block_ids": ["B-001"],
+                    "evidence": ["AF-001:token を共有しないでください。"],
+                    "confidence": 0.8,
+                    "review_priority": 9,
+                    "warnings": [],
+                },
+                {
+                    "candidate_id": "CC-002",
+                    "surface": "access token",
+                    "suggested_concept_id": "C_TOKEN",
+                    "suggested_type": "entity",
+                    "aliases": [],
+                    "source_fragment_ids": ["AF-001"],
+                    "source_block_ids": ["B-001"],
+                    "evidence": ["AF-001:access token を保護してください。"],
+                    "confidence": 0.75,
+                    "review_priority": 8,
+                    "parent_candidate_id": "CC-001",
+                    "candidate_relation": "part_of",
+                    "warnings": [],
+                },
+                {
+                    "candidate_id": "CC-003",
+                    "surface": "認証資格情報を安全に保管する",
+                    "suggested_concept_id": "C_HEADING",
+                    "suggested_type": "entity",
+                    "aliases": [],
+                    "source_fragment_ids": ["AF-001"],
+                    "source_block_ids": ["B-001"],
+                    "evidence": ["AF-001:認証資格情報を安全に保管する"],
+                    "confidence": 0.5,
+                    "review_priority": 0,
+                    "warnings": [
+                        {
+                            "warning_id": "W-003",
+                            "candidate_id": "CC-003",
+                            "fragment_id": "AF-001",
+                            "warning_label": "heading_sentence_candidate",
+                            "message": "heading",
+                        }
+                    ],
+                },
+                {
+                    "candidate_id": "CC-004",
+                    "surface": "secret",
+                    "suggested_concept_id": "C_SECRET",
+                    "suggested_type": "entity",
+                    "aliases": [],
+                    "source_fragment_ids": ["AF-004"],
+                    "source_block_ids": ["B-001"],
+                    "evidence": ["AF-004:secret を保護してください。"],
+                    "confidence": 0.6,
+                    "review_priority": 7,
+                    "warnings": [],
+                },
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (bootstrap_dir / "bootstrap_review_items.json").write_text(
+        json.dumps(
+            [
+                {
+                    "review_id": "BR-001",
+                    "candidate_type": "concept",
+                    "candidate_id": "CC-001",
+                    "source_text": "token",
+                    "suggestion": "token -> C_TOKEN",
+                    "review_priority": 9,
+                    "warnings": [],
+                },
+                {
+                    "review_id": "BR-002",
+                    "candidate_type": "concept",
+                    "candidate_id": "CC-002",
+                    "source_text": "access token",
+                    "suggestion": "access token -> C_TOKEN",
+                    "review_priority": 8,
+                    "warnings": [],
+                },
+                {
+                    "review_id": "BR-003",
+                    "candidate_type": "concept",
+                    "candidate_id": "CC-003",
+                    "source_text": "認証資格情報を安全に保管する",
+                    "suggestion": "heading",
+                    "review_priority": 0,
+                    "warnings": [
+                        {
+                            "warning_id": "W-003",
+                            "candidate_id": "CC-003",
+                            "fragment_id": "AF-001",
+                            "warning_label": "heading_sentence_candidate",
+                            "message": "heading",
+                        }
+                    ],
+                },
+                {
+                    "review_id": "BR-004",
+                    "candidate_type": "concept",
+                    "candidate_id": "CC-004",
+                    "source_text": "secret",
+                    "suggestion": "secret -> C_SECRET",
+                    "review_priority": 7,
+                    "warnings": [],
+                },
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (bootstrap_dir / "candidate_similarities.json").write_text(
+        json.dumps(
+            [
+                {
+                    "similarity_id": "CS-001",
+                    "left_candidate_id": "CC-001",
+                    "right_candidate_id": "CC-002",
+                    "relation_type": "parent_child_candidate",
+                    "score": 0.91,
+                    "reasons": ["token_family"],
+                    "evidence": [],
+                    "confidence": 0.8,
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (bootstrap_dir / "candidate_similarity_groups.json").write_text(
+        json.dumps(
+            [
+                {
+                    "group_id": "CSG-001",
+                    "candidate_ids": ["CC-001", "CC-002"],
+                    "representative_candidate_id": "CC-001",
+                    "group_type": "parent_child_candidate",
+                    "score": 0.91,
+                    "reasons": ["token_family"],
+                    "warnings": [],
+                },
+                {
+                    "group_id": "CSG-002",
+                    "candidate_ids": ["CC-003", "CC-004"],
+                    "representative_candidate_id": "CC-004",
+                    "group_type": "needs_review",
+                    "score": 0.3,
+                    "reasons": ["weak_group"],
+                    "warnings": [],
+                },
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "build-ai-review-input",
+            "--bootstrap-dir",
+            str(bootstrap_dir),
+            "--output-dir",
+            str(output_dir),
+            "--max-candidates-per-input",
+            "10",
+        ],
+    )
+
+    main()
+
+    summary = json.loads((output_dir / "ai_review_input_summary.json").read_text(encoding="utf-8"))
+    assert summary["unique_skipped_candidates"] == 2
+    assert summary["skipped_reason_counts"]["context_hint_only"] >= 1
+    assert summary["skipped_reason_counts"]["single_candidate_manual_review"] == 1
+    assert summary["unique_skipped_reason_counts"]["context_hint_only"] == 1
+    assert summary["unique_skipped_reason_counts"]["single_candidate_manual_review"] == 1
+    assert summary["manual_reason_counts"]["single_candidate_manual_review"] == 1
 
 
 def test_validate_ai_suggestions_cli_outputs_json(
