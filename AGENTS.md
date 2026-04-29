@@ -66,7 +66,12 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - 類似候補の整理結果を approved resource へ直接反映しない
 - AI整理案から approved resource へ自動反映しない
 - LLM出力は必ず schema validation する
+- AI候補整理 prompt は JSON only を守る
+- AI候補整理 prompt では `source_candidate_ids` に入力候補以外の ID を使わせない
+- AI候補整理の `review_notes` は日本語で書かせる
 - LLMが `approved` を返しても `needs_review` として扱う
+- LLM出力を正本扱いしない
+- LLM出力は `validate-ai-suggestions` を必ず通す
 - `representative_concept_id` を必須にする
 - `source_candidate_ids` を必ず保持する
 - 人間確認ではスキーマを変えず、`status` / fields を更新する
@@ -122,6 +127,9 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - profile rule は人間承認なしで自動適用しない
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - bootstrap candidate は人間承認前提の draft として扱う
+- AI候補整理の出力は JSON only に限定し、Markdown やコードフェンスを混ぜさせない
+- AI候補整理の `source_candidate_ids` は入力 `candidates[*].candidate_id` のみに限定する
+- AI候補整理の `review_notes` は日本語で残し、判断理由を evidence と切り分ける
 - 類似候補の機械判定は AI補助・人間確認の前段であり、自動統合や正本更新を行わない
 - generated temporary resource は approved resource と区別し、検証後に明示的な人間判断なしで正本扱いしない
 - candidate の role / score / warning は evidence を残したまま downstream に渡す

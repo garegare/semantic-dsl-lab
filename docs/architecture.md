@@ -133,6 +133,7 @@ bootstrap candidates
 - `AICandidateReviewInput` は similarity group 単位を基本に、小さな候補集合だけを LLM へ渡す
 - `AICandidateSuggestion` / `AICandidateSuggestionBatch` は AI整理案であり、正本 resource ではない
 - AI整理案は必ず schema validation し、そのまま信用しない
+- AI候補整理 prompt は `prompts/ai_candidate_review_prompt.md` を正本テンプレートとし、JSON only 出力を強制する
 - 人間確認ではスキーマ自体は変えず、`status` と必要 field を更新する
 - `approved` / `edited` になった suggestion だけが後段反映の対象になる
 - `representative_concept_id` は将来の正本 `Concept.concept_id` 候補として必須にする
@@ -208,6 +209,7 @@ bootstrap candidates
 - bootstrap candidate は人間承認前提で扱い、approved concept / template / profile を直接更新しない。
 - candidate similarity は機械判定の整理層であり、approved resource へ直接反映しない。類似理由と evidence を保持したまま AI補助・人間確認へ渡す。
 - bootstrap 語彙候補向けに AI 整理を入れる場合も、文書全体ではなく候補語・短い周辺文・見出し程度の局所 payload だけを扱う。
+- AI候補整理の手動実行では、`ai_review_inputs.json` から 1 input を選び、`prompts/ai_candidate_review_prompt.md` に貼り付け、返却 JSON を `validate-ai-suggestions` に通してから人間確認へ回す。
 - heuristic ParseService は lightweight backend のまま、述語正規化・複合名詞 chunk・助詞パターン shallow role で bootstrap 前段の候補品質を上げる。Sudachi は必須化しない。
 - candidate の `role` / `review_priority` / warning は evidence を保持したまま downstream に渡す。warning は自動除外ではなく `BootstrapReviewItem` と LLM 補助の優先付け材料として使う。
 - bootstrap 品質改善では、base heuristic は「汎用な検出機構と feature 抽出」を担当し、domain 固有の語彙意味づけや alias 収束は normalization / profile / resource で吸収する。必要に応じて technical document 向けの最低限の検出パターンは入れてよいが、正規化 canonical や policy 的な意味は base heuristic に埋め込まない。
@@ -218,6 +220,36 @@ bootstrap candidates
 - bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
 - `resources/normalization/*.json` は surface 置換ではなく cross-layer 名寄せ cluster として扱い、action / result の bridge はここで管理する。
 - `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。
+
+## AI候補整理の手動実行フロー
+
+手動フローでは LLM runner を実装せず、JSON ファイルの入出力を固定して検証する。
+
+1. bootstrap を実行して candidate / similarity / review item を出力する
+2. `build-ai-review-input` を実行して `ai_review_inputs.json` を生成する
+3. `ai_review_inputs.json` から 1 件の `AICandidateReviewInput` を取り出す
+4. `prompts/ai_candidate_review_prompt.md` の `{{INPUT_JSON}}` にその JSON を貼り付けて LLM へ渡す
+5. LLM の JSON only 出力を `ai_suggestions.json` として保存する
+6. `validate-ai-suggestions` を実行して schema と `source_candidate_ids` を検証する
+7. `ai_suggestions_validated.json` を確認する
+8. suggestion の `status=needs_review` を維持したまま人間確認へ回す
+
+CLI 例:
+
+```bash
+python3 -m semantic_dsl_lab.interfaces.cli.main build-ai-review-input \
+  --bootstrap-dir /tmp/semantic-dsl-bootstrap-no-seed-rerun \
+  --output-dir /tmp/semantic-dsl-ai-review-input \
+  --max-candidates-per-input 10 \
+  --max-inputs 5
+
+python3 -m semantic_dsl_lab.interfaces.cli.main validate-ai-suggestions \
+  --input-file /tmp/semantic-dsl-ai-review-input/ai_suggestions.json \
+  --review-input-file /tmp/semantic-dsl-ai-review-input/ai_review_inputs.json \
+  --output-dir /tmp/semantic-dsl-ai-review-validated
+```
+
+この段階では local runner / external runner は未実装とし、validator を通った suggestion だけを人間確認の入力に使う。
 - `SET / CLEAR` は予約ノードとして維持する。default template はまだこれらを emit しないが、DSL / 再生成 / Link では将来利用に備えた下流対応を入れている。
 
 Python 実装のモジュール分割やディレクトリ構成は [python-architecture.md](python-architecture.md) に分けてある。

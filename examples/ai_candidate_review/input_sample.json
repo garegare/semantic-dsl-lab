@@ -1,0 +1,219 @@
+{
+  "input_id": "AIRI-CREDENTIAL-001",
+  "group_id": "CSG-CREDENTIAL-001",
+  "task": "類似候補を整理し、人間確認用の AI整理案を作成する",
+  "candidates": [
+    {
+      "candidate_id": "CC-001",
+      "surface": "認証資格情報",
+      "suggested_concept_id": "C_AUTH_CREDENTIAL",
+      "suggested_type": "entity",
+      "aliases": [
+        "認証情報"
+      ],
+      "roles": [
+        "object"
+      ],
+      "review_priority": 9,
+      "warnings": [],
+      "evidence_texts": [
+        "認証資格情報を安全に保管する。",
+        "認証情報の共有を禁止する。"
+      ],
+      "source_fragment_ids": [
+        "AF-101"
+      ],
+      "heading_paths": [
+        [
+          "認証",
+          "資格情報管理"
+        ]
+      ]
+    },
+    {
+      "candidate_id": "CC-002",
+      "surface": "資格情報",
+      "suggested_concept_id": "C_CREDENTIAL",
+      "suggested_type": "entity",
+      "aliases": [],
+      "roles": [
+        "object"
+      ],
+      "review_priority": 6,
+      "warnings": [
+        "too_generic_term"
+      ],
+      "evidence_texts": [
+        "資格情報の保護を行う。"
+      ],
+      "source_fragment_ids": [
+        "AF-102"
+      ],
+      "heading_paths": [
+        [
+          "認証",
+          "資格情報管理"
+        ]
+      ]
+    },
+    {
+      "candidate_id": "CC-003",
+      "surface": "API 資格情報",
+      "suggested_concept_id": "C_API_CREDENTIAL",
+      "suggested_type": "entity",
+      "aliases": [
+        "API credential"
+      ],
+      "roles": [
+        "object"
+      ],
+      "review_priority": 8,
+      "parent_candidate_id": "CC-001",
+      "candidate_relation": "child",
+      "warnings": [],
+      "evidence_texts": [
+        "API 資格情報は定期的にローテーションする。"
+      ],
+      "source_fragment_ids": [
+        "AF-103"
+      ],
+      "heading_paths": [
+        [
+          "API",
+          "認証"
+        ]
+      ]
+    },
+    {
+      "candidate_id": "CC-004",
+      "surface": "token",
+      "suggested_concept_id": "C_TOKEN",
+      "suggested_type": "entity",
+      "aliases": [
+        "トークン"
+      ],
+      "roles": [
+        "object"
+      ],
+      "review_priority": 7,
+      "warnings": [
+        "ambiguous_surface"
+      ],
+      "evidence_texts": [
+        "token を平文で保存しない。"
+      ],
+      "source_fragment_ids": [
+        "AF-104"
+      ],
+      "heading_paths": [
+        [
+          "API",
+          "トークン管理"
+        ]
+      ]
+    },
+    {
+      "candidate_id": "CC-005",
+      "surface": "personal access token",
+      "suggested_concept_id": "C_PERSONAL_ACCESS_TOKEN",
+      "suggested_type": "entity",
+      "aliases": [
+        "PAT"
+      ],
+      "roles": [
+        "object"
+      ],
+      "review_priority": 8,
+      "parent_candidate_id": "CC-004",
+      "candidate_relation": "child",
+      "warnings": [],
+      "evidence_texts": [
+        "personal access token は個人単位で発行する。"
+      ],
+      "source_fragment_ids": [
+        "AF-105"
+      ],
+      "heading_paths": [
+        [
+          "API",
+          "個人トークン"
+        ]
+      ]
+    },
+    {
+      "candidate_id": "CC-006",
+      "surface": "secret",
+      "suggested_concept_id": "C_SECRET",
+      "suggested_type": "entity",
+      "aliases": [],
+      "roles": [
+        "object"
+      ],
+      "review_priority": 7,
+      "warnings": [
+        "ambiguous_surface"
+      ],
+      "evidence_texts": [
+        "secret は安全な保管領域に置く。"
+      ],
+      "source_fragment_ids": [
+        "AF-106"
+      ],
+      "heading_paths": [
+        [
+          "秘密情報",
+          "保管"
+        ]
+      ]
+    }
+  ],
+  "similarities": [
+    {
+      "left_candidate_id": "CC-001",
+      "right_candidate_id": "CC-002",
+      "relation_type": "granularity_candidate",
+      "score": 0.82,
+      "reasons": [
+        "shared_head_noun",
+        "same_heading_context"
+      ]
+    },
+    {
+      "left_candidate_id": "CC-001",
+      "right_candidate_id": "CC-003",
+      "relation_type": "parent_child_candidate",
+      "score": 0.88,
+      "reasons": [
+        "explicit_subtype_surface",
+        "shared_credential_term"
+      ]
+    },
+    {
+      "left_candidate_id": "CC-004",
+      "right_candidate_id": "CC-005",
+      "relation_type": "parent_child_candidate",
+      "score": 0.91,
+      "reasons": [
+        "surface_contains_parent",
+        "shared_token_term"
+      ]
+    },
+    {
+      "left_candidate_id": "CC-004",
+      "right_candidate_id": "CC-006",
+      "relation_type": "related_candidate",
+      "score": 0.63,
+      "reasons": [
+        "same_security_domain"
+      ]
+    }
+  ],
+  "constraints": {
+    "output_json_only": true,
+    "do_not_auto_approve": true,
+    "use_representative_concept_id": true,
+    "max_aliases": 10,
+    "max_review_notes": 5
+  },
+  "source_summary": "認証・API トークン・秘密情報に関する候補が混在している。粒度差と別概念の切り分けを優先したい。"
+}

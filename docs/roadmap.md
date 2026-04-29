@@ -95,7 +95,8 @@ seed なし bootstrap では、`Xに Yする` / `Xは対象外` / `Xから Yす�
 長い heading 候補の低優先化、弱い単独文脈語の低優先化、部分候補への `parent_candidate_id` / `candidate_relation` 付与も入り、人間確認前の一覧を見やすくしている。
 さらに「候補類似度・名寄せ候補生成」を機械判定層として追加し、`CandidateSimilarityService` が `same/alias/parent-child/subspan/granularity/related/review` を evidence 付きで返すようになった。これは最終系にかなり近い整理層だが、自動統合や approved resource 更新は行わず、AI補助と人間確認の前段に留める。
 加えて、similarity group 単位の `AICandidateReviewInput` 生成、`AICandidateSuggestion` / `AICandidateSuggestionBatch` スキーマ、schema validation 前提の suggestion validator を追加し、LLM runner を差し替え可能な入出力 JSON までを先に固める。
-今回のスコープには LLM API 呼び出しは含めず、次工程でローカルLLM / 外部LLM runner を接続できる状態を目指す。
+さらに AI候補整理 prompt template、サンプル input / suggestion、手動LLM実行フローを追加し、`validate-ai-suggestions` を通す運用を明文化する。
+今回のスコープには LLM API 呼び出しは含めず、次工程で local runner / external runner を接続できる状態を目指す。runner 自体は未実装のまま維持する。
 一方で、人間確認結果の編集反映や候補統合の運用は継続する。
 
 ## profile_improvement_candidates
@@ -125,8 +126,8 @@ profile rule は自動適用しない。
 優先順は次の通り。
 
 1. `★ 語彙・表現の洗い出し` を「元文書のみ」で動くようにする
-2. `★ AIによる候補整理` として bootstrap 語彙候補向けの AI候補整理入力生成、AI整理案スキーマ、AI整理案 validation を追加する
-3. 今回は LLM API 呼び出し自体は対象外とし、ローカルLLM / 外部LLM runner は次工程で追加可能にする
+2. `★ AIによる候補整理` として bootstrap 語彙候補向けの prompt template と手動LLM実行フローを整え、runner 追加前でも validator 前提で検証できる状態にする
+3. LLM API 呼び出し、local runner、external runner は次工程で追加する
 4. `★ 候補類似度・名寄せ候補生成` は機械判定層として最終系に近いので、以後は rule 追加より review UX と AI入力整形を優先する
 5. `★ 人間確認` の後段として `BootstrapReviewItem` の承認 / 修正 / 却下結果を draft candidate に反映する
 6. approved apply の conflict 解消や編集フローを整え、review から正本反映までを滑らかにする

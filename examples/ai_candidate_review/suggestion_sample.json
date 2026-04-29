@@ -1,0 +1,168 @@
+{
+  "batch_id": "AISB-CREDENTIAL-001",
+  "input_id": "AIRI-CREDENTIAL-001",
+  "group_id": "CSG-CREDENTIAL-001",
+  "suggestions": [
+    {
+      "suggestion_id": "AIS-001",
+      "suggestion_type": "concept_group",
+      "representative_concept_id": "C_AUTH_CREDENTIAL",
+      "canonical_name": "認証資格情報",
+      "type": "entity",
+      "aliases": [
+        "認証情報"
+      ],
+      "source_candidate_ids": [
+        "CC-001",
+        "CC-002"
+      ],
+      "merge_candidate_ids": [
+        "CC-002"
+      ],
+      "merge_candidates": [
+        "資格情報"
+      ],
+      "separate_candidate_ids": [
+        "CC-003"
+      ],
+      "separate_candidates": [
+        "API 資格情報"
+      ],
+      "review_notes": [
+        "認証資格情報を代表名にし、資格情報は広すぎる語として同義ではなく粒度差を意識して確認する。",
+        "資格情報には warning があるため、自動統合ではなく人間確認前提で扱う。"
+      ],
+      "evidence": [
+        "認証資格情報/資格情報は credential 系で見出し文脈が近い",
+        "資格情報には too_generic_term warning がある"
+      ],
+      "confidence": 0.72,
+      "status": "needs_review"
+    },
+    {
+      "suggestion_id": "AIS-002",
+      "suggestion_type": "concept_split",
+      "representative_concept_id": "C_API_CREDENTIAL",
+      "canonical_name": "API 資格情報",
+      "type": "entity",
+      "aliases": [
+        "API credential"
+      ],
+      "source_candidate_ids": [
+        "CC-003"
+      ],
+      "merge_candidate_ids": [],
+      "merge_candidates": [],
+      "separate_candidate_ids": [
+        "CC-001",
+        "CC-002"
+      ],
+      "separate_candidates": [
+        "認証資格情報",
+        "資格情報"
+      ],
+      "review_notes": [
+        "API 資格情報は認証資格情報の下位概念の可能性が高く、同一概念としてはまとめない。",
+        "親子関係や粒度差の扱いは人間確認で決める。"
+      ],
+      "evidence": [
+        "candidate_relation=child",
+        "surface に API が付いており適用範囲が狭い"
+      ],
+      "confidence": 0.87,
+      "status": "needs_review"
+    },
+    {
+      "suggestion_id": "AIS-003",
+      "suggestion_type": "concept_split",
+      "representative_concept_id": "C_PERSONAL_ACCESS_TOKEN",
+      "canonical_name": "personal access token",
+      "type": "entity",
+      "aliases": [
+        "PAT"
+      ],
+      "source_candidate_ids": [
+        "CC-005"
+      ],
+      "merge_candidate_ids": [],
+      "merge_candidates": [],
+      "separate_candidate_ids": [
+        "CC-004"
+      ],
+      "separate_candidates": [
+        "token"
+      ],
+      "review_notes": [
+        "personal access token は token の具体的な下位概念として扱い、同一概念へ自動統合しない。"
+      ],
+      "evidence": [
+        "candidate_relation=child",
+        "surface_contains_parent"
+      ],
+      "confidence": 0.9,
+      "status": "needs_review"
+    },
+    {
+      "suggestion_id": "AIS-004",
+      "suggestion_type": "needs_human_review",
+      "representative_concept_id": "C_TOKEN",
+      "canonical_name": "token",
+      "type": "entity",
+      "aliases": [
+        "トークン"
+      ],
+      "source_candidate_ids": [
+        "CC-004"
+      ],
+      "merge_candidate_ids": [],
+      "merge_candidates": [],
+      "separate_candidate_ids": [
+        "CC-006"
+      ],
+      "separate_candidates": [
+        "secret"
+      ],
+      "review_notes": [
+        "token は曖昧で、secret と近い運用文脈でも別概念になり得るため分離寄りで保留する。"
+      ],
+      "evidence": [
+        "ambiguous_surface warning",
+        "same_security_domain"
+      ],
+      "confidence": 0.64,
+      "status": "needs_review"
+    },
+    {
+      "suggestion_id": "AIS-005",
+      "suggestion_type": "needs_human_review",
+      "representative_concept_id": "C_SECRET",
+      "canonical_name": "secret",
+      "type": "entity",
+      "aliases": [],
+      "source_candidate_ids": [
+        "CC-006"
+      ],
+      "merge_candidate_ids": [],
+      "merge_candidates": [],
+      "separate_candidate_ids": [
+        "CC-004",
+        "CC-005"
+      ],
+      "separate_candidates": [
+        "token",
+        "personal access token"
+      ],
+      "review_notes": [
+        "secret は token 系と関連するが、秘匿値全般を指す可能性があり別概念として確認したい。"
+      ],
+      "evidence": [
+        "ambiguous_surface warning",
+        "same_security_domain"
+      ],
+      "confidence": 0.66,
+      "status": "needs_review"
+    }
+  ],
+  "invalid_items": [],
+  "status": "valid"
+}
