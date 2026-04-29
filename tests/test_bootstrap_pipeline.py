@@ -558,7 +558,7 @@ def test_concept_candidate_extractor_prioritizes_role_candidates_over_reference_
 
     assert (
         candidate_by_surface["token"].review_priority
-        > candidate_by_surface["Token 管理"].review_priority
+        < candidate_by_surface["Token 管理"].review_priority
     )
 
 
@@ -696,7 +696,7 @@ def test_concept_candidate_extractor_boosts_heading_reappeared_candidates() -> N
 
     assert (
         candidate_by_surface["token"].review_priority
-        > candidate_by_surface["Token 管理"].review_priority
+        < candidate_by_surface["Token 管理"].review_priority
     )
 
 
@@ -727,6 +727,7 @@ def test_concept_candidate_extractor_deprioritizes_weak_context_words_but_keeps_
         candidate_by_surface["API"].review_priority
         < candidate_by_surface["API 資格情報"].review_priority
     )
+    assert candidate_by_surface["API"].review_priority <= 48
     assert (
         candidate_by_surface["GitHub"].review_priority
         < candidate_by_surface["GitHub App"].review_priority
@@ -735,6 +736,7 @@ def test_concept_candidate_extractor_deprioritizes_weak_context_words_but_keeps_
         candidate_by_surface["セキュリティ"].review_priority
         < candidate_by_surface["GitHub Actions ワークフロー"].review_priority
     )
+    assert 35 <= candidate_by_surface["セキュリティ"].review_priority <= 40
     assert candidate_by_surface["GitHub App"].review_priority > 0
     assert candidate_by_surface["GitHub Actions ワークフロー"].review_priority > 0
     assert candidate_by_surface["GITHUB_TOKEN"].review_priority > 0
@@ -791,9 +793,130 @@ def test_concept_candidate_extractor_marks_partial_candidates_with_relations() -
         < candidate_by_surface["GitHub App"].review_priority
     )
     assert (
+        candidate_by_surface["App"].review_priority
+        <= candidate_by_surface["GitHub App"].review_priority - 10
+    )
+    assert candidate_by_surface["App"].review_priority <= 50
+    assert (
+        candidate_by_surface["ワークフロー"].review_priority
+        <= candidate_by_surface["GitHub Actions ワークフロー"].review_priority - 10
+    )
+    assert candidate_by_surface["ワークフロー"].review_priority <= 50
+    assert (
         candidate_by_surface["資格情報"].review_priority
         < candidate_by_surface["認証資格情報"].review_priority
     )
+    assert (
+        candidate_by_surface["資格情報"].review_priority
+        <= candidate_by_surface["認証資格情報"].review_priority - 10
+    )
+    assert candidate_by_surface["資格情報"].review_priority <= 50
+    assert (
+        candidate_by_surface["access token"].review_priority
+        <= candidate_by_surface["personal access token"].review_priority - 10
+    )
+    assert candidate_by_surface["access token"].review_priority <= 58
+
+
+def test_concept_candidate_extractor_deprioritizes_structural_granularity_without_surface_list(
+) -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "新しい 資格情報 と 資格情報 を保管する。"
+        "拡張 設定 と 設定 を確認する。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert candidate_by_surface["資格情報"].candidate_relation == "granularity_of"
+    assert (
+        candidate_by_surface["資格情報"].parent_candidate_id
+        == candidate_by_surface["新しい 資格情報"].candidate_id
+    )
+    assert candidate_by_surface["資格情報"].review_priority <= 50
+    assert (
+        candidate_by_surface["資格情報"].review_priority
+        < candidate_by_surface["新しい 資格情報"].review_priority
+    )
+
+    assert candidate_by_surface["設定"].candidate_relation == "granularity_of"
+    assert (
+        candidate_by_surface["設定"].parent_candidate_id
+        == candidate_by_surface["拡張 設定"].candidate_id
+    )
+    assert candidate_by_surface["設定"].review_priority <= 50
+    assert (
+        candidate_by_surface["設定"].review_priority
+        < candidate_by_surface["拡張 設定"].review_priority
+    )
+
+
+def test_seedless_bootstrap_review_items_deprioritize_weak_and_partial_concepts() -> None:
+    result = ResourceBootstrapPipeline().bootstrap(
+        source_ref="S1",
+        source_text=(
+            "# 適切な認証方法を選択する\n\n"
+            "API 資格情報と API を確認する。\n"
+            "セキュリティ 設定とセキュリティ を確認する。\n"
+            "認証資格情報をメール システムで共有する。\n"
+            "GitHub App を作成する。\n"
+            "GitHub Actions ワークフローで GITHUB_TOKEN と access token を使用する。\n"
+            "personal access token で認証する。\n"
+            "資格情報を保管する。\n"
+        ),
+    )
+
+    review_rank_by_id = {
+        item.candidate_id: index
+        for index, item in enumerate(
+            [item for item in result.review_items if item.candidate_type == "concept"]
+        )
+    }
+    candidate_by_surface = {candidate.surface: candidate for candidate in result.concept_candidates}
+
+    assert 34 <= candidate_by_surface["API"].review_priority <= 40
+    assert (
+        candidate_by_surface["API"].parent_candidate_id
+        == candidate_by_surface["API 資格情報"].candidate_id
+    )
+    assert (
+        candidate_by_surface["セキュリティ"].parent_candidate_id
+        == candidate_by_surface["セキュリティ 設定"].candidate_id
+    )
+    assert candidate_by_surface["セキュリティ"].review_priority <= 38
+    assert (
+        candidate_by_surface["資格情報"].review_priority
+        <= candidate_by_surface["認証資格情報"].review_priority - 10
+    )
+    assert candidate_by_surface["資格情報"].review_priority <= 50
+    assert (
+        candidate_by_surface["App"].review_priority
+        <= candidate_by_surface["GitHub App"].review_priority - 10
+    )
+    assert (
+        candidate_by_surface["access token"].review_priority
+        <= candidate_by_surface["personal access token"].review_priority - 10
+    )
+    assert review_rank_by_id[candidate_by_surface["API"].candidate_id] > review_rank_by_id[
+        candidate_by_surface["認証資格情報"].candidate_id
+    ]
+    assert review_rank_by_id[candidate_by_surface["セキュリティ"].candidate_id] > review_rank_by_id[
+        candidate_by_surface["セキュリティ 設定"].candidate_id
+    ]
+    assert review_rank_by_id[candidate_by_surface["App"].candidate_id] > review_rank_by_id[
+        candidate_by_surface["GitHub App"].candidate_id
+    ]
+    assert review_rank_by_id[candidate_by_surface["資格情報"].candidate_id] > review_rank_by_id[
+        candidate_by_surface["認証資格情報"].candidate_id
+    ]
+    assert review_rank_by_id[candidate_by_surface["access token"].candidate_id] > review_rank_by_id[
+        candidate_by_surface["personal access token"].candidate_id
+    ]
 
 
 def test_seedless_bootstrap_keeps_major_candidates_and_review_items() -> None:

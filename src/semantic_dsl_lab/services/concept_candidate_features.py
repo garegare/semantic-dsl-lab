@@ -49,6 +49,11 @@ class ConceptCandidateFeatures:
         "event_source",
         "result",
     }
+    WEAK_CONTEXT_PRIORITY_CAP = 48
+    WEAK_CONTEXT_STANDALONE_PRIORITY_CAP = 40
+    SUBSPAN_PRIORITY_CAP = 50
+    GRANULARITY_PRIORITY_CAP = 58
+    WEAK_PARTIAL_PRIORITY_CAP = 38
 
     @staticmethod
     def normalize_surface(text: str) -> str:
@@ -245,6 +250,7 @@ class ConceptCandidateFeatures:
         feature_tags: list[str],
         warning_count: int,
         warning_labels: list[str],
+        parent_candidate_id: str | None = None,
     ) -> int:
         priority = int(confidence * 45)
         if roles:
@@ -290,7 +296,46 @@ class ConceptCandidateFeatures:
         ):
             priority -= 16
         if warning_count:
-            priority -= min(10, warning_count * 3)
+            priority -= min(18, warning_count * 5)
         for label in warning_labels:
             priority -= cls.PRIORITY_DOWN_WARNING_LABELS.get(label, 0)
-        return max(0, min(priority, 100))
+        return max(
+            0,
+            min(
+                cls._apply_warning_priority_caps(
+                    priority,
+                    occurrence_count=occurrence_count,
+                    warning_labels=warning_labels,
+                    parent_candidate_id=parent_candidate_id,
+                ),
+                100,
+            ),
+        )
+
+    @classmethod
+    def _apply_warning_priority_caps(
+        cls,
+        priority: int,
+        *,
+        occurrence_count: int,
+        warning_labels: list[str],
+        parent_candidate_id: str | None,
+    ) -> int:
+        labels = set(warning_labels)
+        has_weak_context = "weak_context_word" in labels
+        has_subspan = "subspan_candidate" in labels
+        has_granularity = "granularity_candidate" in labels
+
+        if has_weak_context and (has_subspan or has_granularity):
+            priority = min(priority, cls.WEAK_PARTIAL_PRIORITY_CAP)
+        elif has_weak_context:
+            if parent_candidate_id is None and occurrence_count <= 1:
+                priority = min(priority, cls.WEAK_CONTEXT_STANDALONE_PRIORITY_CAP)
+            else:
+                priority = min(priority, cls.WEAK_CONTEXT_PRIORITY_CAP)
+
+        if has_subspan:
+            priority = min(priority, cls.SUBSPAN_PRIORITY_CAP)
+        if has_granularity:
+            priority = min(priority, cls.GRANULARITY_PRIORITY_CAP)
+        return priority

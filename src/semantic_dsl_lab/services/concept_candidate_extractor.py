@@ -790,6 +790,13 @@ class ConceptCandidateExtractor:
         )
 
     @classmethod
+    def _candidate_can_be_relation_parent(cls, candidate: ConceptCandidate) -> bool:
+        return not (
+            cls._candidate_is_heading_sentence_like(candidate)
+            or cls._candidate_is_long_heading_candidate(candidate)
+        )
+
+    @classmethod
     def _assign_candidate_relations(cls, candidates: list[ConceptCandidate]) -> None:
         for candidate in candidates:
             best_parent: ConceptCandidate | None = None
@@ -798,6 +805,8 @@ class ConceptCandidateExtractor:
                 if candidate.candidate_id == other.candidate_id:
                     continue
                 if not cls._candidates_share_local_context(candidate, other):
+                    continue
+                if not cls._candidate_can_be_relation_parent(other):
                     continue
                 relation = cls._relation_to_parent(candidate, other)
                 if relation is None:
@@ -1588,5 +1597,110 @@ class ConceptCandidateExtractor:
                 feature_tags=feature_tags,
                 warning_count=len(candidate.warnings),
                 warning_labels=[warning.warning_label for warning in candidate.warnings],
+                parent_candidate_id=candidate.parent_candidate_id,
             )
+        self._deprioritize_structural_granularity_candidates(candidates)
+        self._deprioritize_child_candidates(candidates)
         return candidates
+
+    @classmethod
+    def _deprioritize_structural_granularity_candidates(
+        cls, candidates: list[ConceptCandidate]
+    ) -> None:
+        candidate_by_id = {candidate.candidate_id: candidate for candidate in candidates}
+
+        for candidate in candidates:
+            if candidate.candidate_relation != "granularity_of":
+                continue
+            parent_id = candidate.parent_candidate_id
+            if parent_id is None:
+                continue
+            parent = candidate_by_id.get(parent_id)
+            if parent is None:
+                continue
+            if not cls._candidate_looks_structurally_generic_against_parent(candidate, parent):
+                continue
+            candidate.review_priority = min(candidate.review_priority, 50)
+
+    @classmethod
+    def _candidate_looks_structurally_generic_against_parent(
+        cls,
+        candidate: ConceptCandidate,
+        parent: ConceptCandidate,
+    ) -> bool:
+        child_surface = cls._normalize_surface(candidate.surface)
+        parent_surface = cls._normalize_surface(parent.surface)
+        child_feature_tags = set(cls._feature_tags_from_evidence(candidate.evidence))
+        parent_feature_tags = set(cls._feature_tags_from_evidence(parent.evidence))
+        child_token_count = cls._surface_token_count(candidate.surface)
+        parent_token_count = cls._surface_token_count(parent.surface)
+        broad_roles = {"object", "context", "topic", "tool"}
+        parent_specific_features = {
+            "feature:mixed_english_phrase",
+            "feature:code_span",
+            "feature:file_token",
+            "feature:constant_token",
+            "source:compound_token",
+        }
+
+        signals = 0
+        if len(parent_surface) > len(child_surface):
+            signals += 1
+        if parent_token_count > child_token_count:
+            signals += 1
+        if child_surface and child_surface in parent_surface and child_surface != parent_surface:
+            signals += 1
+        if (
+            parent_specific_features.intersection(parent_feature_tags)
+            and not parent_specific_features.intersection(child_feature_tags)
+        ):
+            signals += 1
+        if (
+            "source:token" in child_feature_tags
+            and (
+                "source:compound_token" in parent_feature_tags
+                or "source:chunk" in parent_feature_tags
+            )
+        ):
+            signals += 1
+        if candidate.roles and set(candidate.roles).issubset(broad_roles):
+            if not parent.roles or len(parent.roles) >= len(candidate.roles):
+                signals += 1
+        if (
+            parent.occurrence_count >= candidate.occurrence_count
+            and parent.confidence >= candidate.confidence
+        ):
+            signals += 1
+
+        return signals >= 3
+
+    @staticmethod
+    def _surface_token_count(surface: str) -> int:
+        tokens = [token for token in surface.strip().split() if token]
+        return len(tokens) if tokens else 1
+
+    @classmethod
+    def _deprioritize_child_candidates(cls, candidates: list[ConceptCandidate]) -> None:
+        candidate_by_id = {candidate.candidate_id: candidate for candidate in candidates}
+        visiting: set[str] = set()
+
+        def enforce(candidate: ConceptCandidate) -> int:
+            parent_id = candidate.parent_candidate_id
+            if parent_id is None:
+                return candidate.review_priority
+            if candidate.candidate_id in visiting:
+                return candidate.review_priority
+            parent = candidate_by_id.get(parent_id)
+            if parent is None:
+                return candidate.review_priority
+            visiting.add(candidate.candidate_id)
+            parent_priority = enforce(parent)
+            candidate.review_priority = min(
+                candidate.review_priority,
+                max(0, parent_priority - 10),
+            )
+            visiting.remove(candidate.candidate_id)
+            return candidate.review_priority
+
+        for candidate in candidates:
+            enforce(candidate)
