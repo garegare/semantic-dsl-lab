@@ -134,8 +134,12 @@ def test_build_ai_review_input_cli_outputs_json(
     main()
 
     assert (output_dir / "ai_review_inputs.json").exists()
+    assert (output_dir / "ai_merge_review_inputs.json").exists()
+    assert (output_dir / "ai_split_review_inputs.json").exists()
+    assert (output_dir / "ai_context_review_items.json").exists()
     assert (output_dir / "ai_manual_review_items.json").exists()
     assert (output_dir / "ai_review_input_skipped.json").exists()
+    assert (output_dir / "ai_review_queue_summary.json").exists()
     summary = json.loads((output_dir / "ai_review_input_summary.json").read_text(encoding="utf-8"))
     assert "unique_skipped_candidates" in summary
     assert "skipped_reason_counts" in summary
@@ -344,6 +348,11 @@ def test_build_ai_review_input_summary_counts_unique_skipped_candidates(
     assert summary["unique_skipped_reason_counts"]["context_hint_only"] == 1
     assert summary["unique_skipped_reason_counts"]["single_candidate_manual_review"] == 1
     assert summary["manual_reason_counts"]["single_candidate_manual_review"] == 1
+    queue_summary = json.loads(
+        (output_dir / "ai_review_queue_summary.json").read_text(encoding="utf-8")
+    )
+    assert "merge_inputs" in queue_summary
+    assert "queue_reason_counts" in queue_summary
 
 
 def test_validate_ai_suggestions_cli_outputs_json(
@@ -490,6 +499,168 @@ def test_run_ai_candidate_review_cli_with_mock_backend_outputs_json(
     assert summary["semantic_guard_applied_suggestions"] == 0
     assert validation_summary["semantic_guard_applied_suggestions"] == 0
     assert validation_summary["machine_notes_generated"] == 1
+
+
+def test_run_ai_candidate_review_cli_filters_default_to_merge_and_split(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "queue_type": "merge",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "token",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        },
+                        {
+                            "candidate_id": "CC-002",
+                            "surface": "トークン",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        },
+                    ],
+                },
+                {
+                    "input_id": "AIRI-002",
+                    "group_id": "CSG-002",
+                    "task": "task",
+                    "queue_type": "context",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-003",
+                            "surface": "コード",
+                            "suggested_concept_id": "C_CODE",
+                            "suggested_type": "entity",
+                        },
+                        {
+                            "candidate_id": "CC-004",
+                            "surface": "使用",
+                            "suggested_concept_id": "C_USAGE",
+                            "suggested_type": "entity",
+                        },
+                    ],
+                },
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+        ],
+    )
+
+    main()
+
+    summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
+    assert summary["inputs_requested"] == 1
+
+
+def test_run_ai_candidate_review_cli_filters_by_queue_option(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "queue_type": "merge",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "token",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        },
+                        {
+                            "candidate_id": "CC-002",
+                            "surface": "トークン",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        },
+                    ],
+                },
+                {
+                    "input_id": "AIRI-002",
+                    "group_id": "CSG-002",
+                    "task": "task",
+                    "queue_type": "split",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-003",
+                            "surface": "REST API",
+                            "suggested_concept_id": "C_REST_API",
+                            "suggested_type": "entity",
+                        },
+                        {
+                            "candidate_id": "CC-004",
+                            "surface": "REST",
+                            "suggested_concept_id": "C_REST",
+                            "suggested_type": "entity",
+                        },
+                    ],
+                },
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+            "--queue",
+            "split",
+        ],
+    )
+
+    main()
+
+    summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
+    assert summary["inputs_requested"] == 1
 
 
 def test_run_ai_candidate_review_cli_marks_empty_suggestions_partial(

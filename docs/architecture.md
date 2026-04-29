@@ -157,7 +157,7 @@ bootstrap candidates
 - `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
 - `CandidateSimilarityService`: seed なし bootstrap で分散した concept candidate に対して、正規化一致・部分包含・構成語一致・role 一致・evidence 近接から `CandidateSimilarity` / `CandidateSimilarityGroup` を作る。自動統合はせず、AI補助と人間確認の前段整理だけを担当する
-- `AICandidateReviewInputBuilder`: `ConceptCandidate` / `BootstrapReviewItem` / `CandidateSimilarity` / `CandidateSimilarityGroup` から LLM 向けの `AICandidateReviewInput` を作る。warning は `warning_label` に圧縮し、evidence は短く切って渡す
+- `AICandidateReviewInputBuilder`: `ConceptCandidate` / `BootstrapReviewItem` / `CandidateSimilarity` / `CandidateSimilarityGroup` から LLM 向けの `AICandidateReviewInput` を作る。warning は `warning_label` に圧縮し、evidence は短く切って渡す。さらに `queue_type=merge/split/context/manual` を付けて、同義 merge、粒度差 split、文脈語、曖昧候補を事前分離する
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
 - `AICandidateSuggestionValidator`: LLM 出力 JSON を `AICandidateSuggestionBatch` として検証し、未知 `source_candidate_ids`、空の `representative_concept_id`、不正 JSON、`approved` status の丸めを扱う
 - `ApprovedResourceApplyService`: `status=approved` の candidate だけを正本 resource へ反映する。既存 ID は上書きせず、dry-run を既定にする
@@ -209,7 +209,7 @@ bootstrap candidates
 - bootstrap candidate は人間承認前提で扱い、approved concept / template / profile を直接更新しない。
 - candidate similarity は機械判定の整理層であり、approved resource へ直接反映しない。類似理由と evidence を保持したまま AI補助・人間確認へ渡す。
 - bootstrap 語彙候補向けに AI 整理を入れる場合も、文書全体ではなく候補語・短い周辺文・見出し程度の局所 payload だけを扱う。
-- AI候補整理の手動実行では、`ai_review_inputs.json` を LLM 対象、`ai_manual_review_items.json` を人間確認対象、`ai_review_input_skipped.json` を監査ログとして分ける。
+- AI候補整理の手動実行では、互換用の `ai_review_inputs.json` に加えて `ai_merge_review_inputs.json` / `ai_split_review_inputs.json` を LLM 対象、`ai_context_review_items.json` / `ai_manual_review_items.json` を人間確認対象、`ai_review_input_skipped.json` を監査ログとして分ける。
 - heuristic ParseService は lightweight backend のまま、述語正規化・複合名詞 chunk・助詞パターン shallow role で bootstrap 前段の候補品質を上げる。Sudachi は必須化しない。
 - candidate の `role` / `review_priority` / warning は evidence を保持したまま downstream に渡す。warning は自動除外ではなく `BootstrapReviewItem` と LLM 補助の優先付け材料として使う。
 - bootstrap 品質改善では、base heuristic は「汎用な検出機構と feature 抽出」を担当し、domain 固有の語彙意味づけや alias 収束は normalization / profile / resource で吸収する。必要に応じて technical document 向けの最低限の検出パターンは入れてよいが、正規化 canonical や policy 的な意味は base heuristic に埋め込まない。
@@ -226,13 +226,13 @@ bootstrap candidates
 手動フローでは LLM runner を実装せず、JSON ファイルの入出力を固定して検証する。
 
 1. bootstrap を実行して candidate / similarity / review item を出力する
-2. `build-ai-review-input` を実行して `ai_review_inputs.json` / `ai_manual_review_items.json` / `ai_review_input_skipped.json` を生成する
-3. `ai_review_inputs.json` から 1 件の `AICandidateReviewInput` を取り出す
+2. `build-ai-review-input` を実行して `ai_merge_review_inputs.json` / `ai_split_review_inputs.json` / `ai_context_review_items.json` / `ai_manual_review_items.json` / `ai_review_queue_summary.json` を生成する。`ai_review_inputs.json` は互換用に残す
+3. `ai_merge_review_inputs.json` または `ai_split_review_inputs.json` から 1 件の `AICandidateReviewInput` を取り出す
 4. `prompts/ai_candidate_review_prompt.md` の `{{INPUT_JSON}}` にその JSON を貼り付けて LLM へ渡す
 5. 整理効果が見えやすい input を 1〜2 件選び、各 input の `input_id` / `group_id` を維持したまま LLM の JSON only 出力を `ai_suggestions.json` として保存する
 6. `validate-ai-suggestions` を実行して schema と `source_candidate_ids` を検証する
 7. `ai_suggestions_validated.json` を確認する
-8. suggestion の `status=needs_review` を維持したまま人間確認へ回す。validator を通っても正本ではなく、単独候補や weak relation のみの候補は `ai_manual_review_items.json` を使って直接人間確認へ回す
+8. suggestion の `status=needs_review` を維持したまま人間確認へ回す。validator を通っても正本ではなく、context 候補は `ai_context_review_items.json`、単独候補や weak relation のみの候補は `ai_manual_review_items.json` を使って直接人間確認へ回す
 
 運用上の注意:
 
@@ -245,7 +245,7 @@ bootstrap candidates
 
 ## AI候補整理 runner
 
-`run-ai-candidate-review` は `ai_review_inputs.json` を LLM backend に流し、raw 保存 → repair/normalize → validate までを一括で行う。validated suggestion でも正本ではなく、approved resource 反映は別工程の人間確認後に限る。
+`run-ai-candidate-review` は review input JSON を LLM backend に流し、raw 保存 → repair/normalize → validate までを一括で行う。default は `queue_type=merge/split` のみ実行し、`context/manual` は `--queue all` または明示指定しない限り流さない。validated suggestion でも正本ではなく、approved resource 反映は別工程の人間確認後に限る。
 
 軽い再試行:
 
@@ -260,6 +260,7 @@ bootstrap candidates
 - `ai_suggestions_validated.json`: validator 通過後の batch。`raw_review_notes` は残すが `_semantic_guard_flags` のような内部 field は残さない
 - `ai_suggestion_validation_summary.json`: valid / partial / invalid 集計。guard 件数も含む
 - `ai_llm_run_summary.json`: backend / model / raw error 数に加え、semantic guard の適用件数を含む実行集計
+- `ai_review_queue_summary.json`: merge / split / context / manual の input 件数、candidate 件数、queue reason 集計
 
 empty batch の扱い:
 
@@ -271,9 +272,10 @@ mock backend 例:
 
 ```bash
 python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
-  --review-input-file /tmp/semantic-dsl-ai-review-input/ai_review_inputs.json \
+  --review-input-file /tmp/semantic-dsl-ai-review-input/ai_merge_review_inputs.json \
   --prompt-file prompts/ai_candidate_review_prompt.md \
   --backend mock \
+  --queue merge \
   --max-retries 1 \
   --output-dir /tmp/semantic-dsl-ai-review-run \
   --max-inputs 2
@@ -283,10 +285,11 @@ Ollama backend 例:
 
 ```bash
 python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
-  --review-input-file /tmp/semantic-dsl-ai-review-input/ai_review_inputs.json \
+  --review-input-file /tmp/semantic-dsl-ai-review-input/ai_split_review_inputs.json \
   --prompt-file prompts/ai_candidate_review_prompt.md \
   --backend ollama \
   --model qwen3.5:4b \
+  --queue split \
   --ollama-url http://localhost:11434/api/generate \
   --timeout 120 \
   --max-retries 1 \

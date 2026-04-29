@@ -27,8 +27,23 @@
 - `merge_candidate_ids` / `separate_candidate_ids` には入力 `candidates[*].candidate_id` だけを使う
 - 判断できない場合は無理に統合せず `suggestion_type=needs_human_review` を使う
 - `review_notes` は日本語で書く
+- `queue_type` を読み、queue の目的から外れる判断をしない
 
 ## 判断ルール
+
+- `queue_type=merge`:
+  - 同義・表記ゆれ・alias として merge できるかだけを判断する
+  - context 候補、subspan、granularity、parent/child は merge しない
+  - merge できない場合は `concept_split` または `needs_human_review` に倒す
+- `queue_type=split`:
+  - merge しない前提で、上位語 / 下位語 / 固有語 / 粒度差として整理する
+  - `merge_candidate_ids` は原則空にする
+  - `separate_candidate_ids` を中心に返す
+- `queue_type=context`:
+  - concept merge 対象ではない
+  - 使う場合でも `concept_reject` または `needs_human_review` を優先する
+- `queue_type=manual`:
+  - 判断が曖昧な入力として扱い、無理に統合しない
 
 - `warning` がある候補は、単独概念として弱い可能性を考慮する
 - `parent` / `child` / `granularity` は、まず粒度差として扱う。無理に統合しない

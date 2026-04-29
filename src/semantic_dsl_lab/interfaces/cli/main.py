@@ -1,7 +1,7 @@
 import argparse
 import json
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -146,7 +146,7 @@ def _print_ai_review_input_summary(summary: Mapping[str, object]) -> None:
     print(f"- ungrouped_llm_batches: {summary.get('ungrouped_llm_batches', 0)}")
 
 
-def _reason_counts(items: list[str]) -> dict[str, int]:
+def _reason_counts(items: Iterable[str]) -> dict[str, int]:
     return dict(sorted(Counter(items).items()))
 
 
@@ -192,6 +192,10 @@ def _build_ai_review_input_summary(
     manual_review_items: list[AICandidateManualReviewItem],
     skipped_items: list[AICandidateReviewSkippedItem],
 ) -> dict[str, int | dict[str, int]]:
+    queue_counts = _reason_counts(
+        [item.queue_type or "unknown" for item in review_inputs]
+        + [item.queue_type for item in manual_review_items]
+    )
     return {
         "llm_inputs": len(review_inputs),
         "manual_review_items": len(manual_review_items),
@@ -211,6 +215,7 @@ def _build_ai_review_input_summary(
             [item.reason_code for item in manual_review_items]
         ),
         "llm_relation_counts": _llm_relation_counts(review_inputs),
+        "queue_type_counts": queue_counts,
     }
 
 
@@ -284,6 +289,13 @@ def main() -> None:
     parser.add_argument("--max-retries", type=int, default=1)
     parser.add_argument("--max-candidates-per-input", type=int, default=10)
     parser.add_argument("--max-inputs", type=int)
+    parser.add_argument("--queue", choices=["merge", "split", "context", "manual", "all"])
+    parser.add_argument(
+        "--exclude-queue",
+        action="append",
+        choices=["merge", "split", "context", "manual"],
+        default=[],
+    )
     parser.add_argument("--include-candidates", action="store_true")
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
@@ -399,6 +411,39 @@ def main() -> None:
             ),
             encoding="utf-8",
         )
+        (output_dir / "ai_merge_review_inputs.json").write_text(
+            json.dumps(
+                [
+                    item.model_dump(mode="json")
+                    for item in review_artifacts.ai_merge_review_inputs
+                ],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "ai_split_review_inputs.json").write_text(
+            json.dumps(
+                [
+                    item.model_dump(mode="json")
+                    for item in review_artifacts.ai_split_review_inputs
+                ],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "ai_context_review_items.json").write_text(
+            json.dumps(
+                [
+                    item.model_dump(mode="json")
+                    for item in review_artifacts.ai_context_review_items
+                ],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
         (output_dir / "ai_review_input_skipped.json").write_text(
             json.dumps(
                 [
@@ -412,11 +457,18 @@ def main() -> None:
         )
         summary = _build_ai_review_input_summary(
             review_inputs=review_artifacts.ai_review_inputs,
-            manual_review_items=review_artifacts.ai_manual_review_items,
+            manual_review_items=(
+                review_artifacts.ai_context_review_items
+                + review_artifacts.ai_manual_review_items
+            ),
             skipped_items=review_artifacts.ai_review_input_skipped,
         )
         (output_dir / "ai_review_input_summary.json").write_text(
             json.dumps(summary, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        (output_dir / "ai_review_queue_summary.json").write_text(
+            json.dumps(review_artifacts.ai_review_queue_summary, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
         _print_ai_review_input_summary(summary)

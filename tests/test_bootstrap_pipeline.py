@@ -1311,7 +1311,7 @@ def test_resource_bootstrap_pipeline_returns_result() -> None:
     assert result.profile_rule_candidates
     assert result.candidate_similarities
     assert result.candidate_similarity_groups
-    assert result.ai_candidate_curation_inputs
+    assert result.ai_candidate_curation_inputs or result.ai_manual_review_items
     assert result.review_items
 
 

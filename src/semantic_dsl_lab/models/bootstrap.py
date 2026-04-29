@@ -183,6 +183,7 @@ class AICandidateInputCandidate(BaseModel):
     suggested_type: str | None = None
     aliases: list[str] = Field(default_factory=list)
     roles: list[str] = Field(default_factory=list)
+    confidence: float | None = None
     review_priority: int | None = None
     parent_candidate_id: str | None = None
     candidate_relation: str | None = None
@@ -190,6 +191,9 @@ class AICandidateInputCandidate(BaseModel):
     evidence_texts: list[str] = Field(default_factory=list)
     source_fragment_ids: list[str] = Field(default_factory=list)
     heading_paths: list[list[str]] = Field(default_factory=list)
+    queue_type: Literal["merge", "split", "context", "manual"] | None = None
+    queue_reason: str | None = None
+    queue_notes: list[str] = Field(default_factory=list)
 
 
 class AICandidateInputSimilarity(BaseModel):
@@ -221,6 +225,9 @@ class AICandidateReviewInput(BaseModel):
     candidates: list[AICandidateInputCandidate] = Field(default_factory=list)
     similarities: list[AICandidateInputSimilarity] = Field(default_factory=list)
     context_hints: list[str] = Field(default_factory=list)
+    queue_type: Literal["merge", "split", "context", "manual"] | None = None
+    queue_reason: str | None = None
+    queue_notes: list[str] = Field(default_factory=list)
     constraints: AICandidateReviewConstraints = Field(
         default_factory=AICandidateReviewConstraints
     )
@@ -236,6 +243,9 @@ class AICandidateManualReviewItem(BaseModel):
     candidates: list[AICandidateInputCandidate] = Field(default_factory=list)
     similarities: list[AICandidateInputSimilarity] = Field(default_factory=list)
     context_hints: list[str] = Field(default_factory=list)
+    queue_type: Literal["context", "manual"] = "manual"
+    queue_reason: str | None = None
+    queue_notes: list[str] = Field(default_factory=list)
     source_summary: str | None = None
     reason_code: str
     reason_message: str
@@ -251,6 +261,9 @@ class AICandidateReviewSkippedItem(BaseModel):
     group_id: str | None = None
     candidate_ids: list[str] = Field(default_factory=list)
     candidate_surfaces: list[str] = Field(default_factory=list)
+    queue_type: Literal["merge", "split", "context", "manual"] | None = None
+    queue_reason: str | None = None
+    queue_notes: list[str] = Field(default_factory=list)
     reason_code: str
     reason_message: str
     suggested_types: list[str] = Field(default_factory=list)
@@ -264,10 +277,14 @@ class AICandidateReviewBuildResult(BaseModel):
     """AI候補整理入力の振り分け結果。"""
 
     ai_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
+    ai_merge_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
+    ai_split_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
+    ai_context_review_items: list[AICandidateManualReviewItem] = Field(default_factory=list)
     ai_manual_review_items: list[AICandidateManualReviewItem] = Field(default_factory=list)
     ai_review_input_skipped: list[AICandidateReviewSkippedItem] = Field(
         default_factory=list
     )
+    ai_review_queue_summary: dict[str, Any] = Field(default_factory=dict)
 
 
 class AICandidateSuggestion(BaseModel):

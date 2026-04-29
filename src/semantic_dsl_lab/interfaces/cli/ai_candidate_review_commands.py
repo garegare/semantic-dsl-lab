@@ -19,6 +19,11 @@ def run_ai_candidate_review_command(args: object) -> None:
     prompt_path = Path(_required_arg(args, "prompt_file"))
     output_dir = Path(_required_arg(args, "output_dir"))
     review_inputs = _load_review_inputs(review_input_path)
+    review_inputs = _filter_review_inputs_by_queue(
+        review_inputs,
+        queue=getattr(args, "queue", None),
+        exclude_queues=list(getattr(args, "exclude_queue", []) or []),
+    )
     max_inputs = getattr(args, "max_inputs", None)
     if max_inputs is not None:
         review_inputs = review_inputs[:max_inputs]
@@ -153,6 +158,27 @@ def _required_arg(args: object, name: str) -> str:
 def _load_review_inputs(path: Path) -> list[AICandidateReviewInput]:
     data = json.loads(path.read_text(encoding="utf-8"))
     return [AICandidateReviewInput.model_validate(item) for item in data]
+
+
+def _filter_review_inputs_by_queue(
+    review_inputs: list[AICandidateReviewInput],
+    *,
+    queue: str | None,
+    exclude_queues: list[str],
+) -> list[AICandidateReviewInput]:
+    selected_queue = queue or "default"
+    if selected_queue == "all":
+        allowed = {"merge", "split", "context", "manual"}
+    elif selected_queue == "default":
+        allowed = {"merge", "split"}
+    else:
+        allowed = {selected_queue}
+    allowed -= set(exclude_queues)
+    return [
+        item
+        for item in review_inputs
+        if (item.queue_type or "merge") in allowed
+    ]
 
 
 def _write_json(path: Path, payload: object) -> None:

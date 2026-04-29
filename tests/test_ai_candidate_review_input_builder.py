@@ -17,8 +17,27 @@ def _candidate(
     surface: str,
     *,
     suggested_type: str = "entity",
+    suggested_concept_id: str | None = None,
     review_priority: int = 0,
+    confidence: float = 0.8,
     parent_candidate_id: str | None = None,
+    roles: list[
+        Literal[
+            "actor",
+            "object",
+            "target",
+            "source",
+            "destination",
+            "role_context",
+            "event_source",
+            "topic",
+            "tool",
+            "context",
+            "result",
+        ]
+    ]
+    | None = None,
+    heading_paths: list[list[str]] | None = None,
     candidate_relation: Literal[
         "part_of",
         "alias_of",
@@ -33,16 +52,16 @@ def _candidate(
     return ConceptCandidate(
         candidate_id=candidate_id,
         surface=surface,
-        suggested_concept_id=f"C_{candidate_id}",
+        suggested_concept_id=suggested_concept_id or f"C_{candidate_id}",
         suggested_type=suggested_type,
         aliases=[surface.upper()],
         source_fragment_ids=[f"AF-{candidate_id}"],
         source_block_ids=[f"B-{candidate_id}"],
         evidence=evidence or [f"{candidate_id}:prefix:{surface} を確認してください。"],
-        roles=["object"],
-        heading_paths=[["Security", surface]],
+        roles=roles or ["object"],
+        heading_paths=heading_paths or [["Security", surface]],
         occurrence_count=1,
-        confidence=0.8,
+        confidence=confidence,
         review_priority=review_priority,
         parent_candidate_id=parent_candidate_id,
         candidate_relation=candidate_relation,
@@ -644,3 +663,354 @@ def test_build_review_artifacts_splits_llm_manual_and_skipped() -> None:
     skipped_reason_codes = {item.reason_code for item in artifacts.ai_review_input_skipped}
     assert "single_candidate_manual_review" in skipped_reason_codes
     assert "context_hint_only" in skipped_reason_codes
+
+
+def test_merge_queue_includes_alias_candidates_only() -> None:
+    candidates = [
+        _candidate("CC-001", "token", suggested_concept_id="C_TOKEN", review_priority=9),
+        _candidate("CC-002", "tokens", suggested_concept_id="C_TOKEN", review_priority=8),
+        _candidate(
+            "CC-003",
+            "トークン",
+            suggested_concept_id="C_TOKEN",
+            review_priority=7,
+        ),
+    ]
+    review_items = [_review_item("CC-001", 9), _review_item("CC-002", 8), _review_item("CC-003", 7)]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="alias_candidate",
+            score=0.95,
+            reasons=["same_normalization_cluster"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-002",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-003",
+            relation_type="alias_candidate",
+            score=0.95,
+            reasons=["same_normalization_cluster"],
+        ),
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002", "CC-003"],
+            representative_candidate_id="CC-001",
+            group_type="alias_candidate",
+            score=0.95,
+        )
+    ]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert len(artifacts.ai_merge_review_inputs) == 1
+    assert artifacts.ai_merge_review_inputs[0].queue_type == "merge"
+    assert artifacts.ai_merge_review_inputs[0].queue_reason in {
+        "alias_relation",
+        "same_suggested_concept_id",
+    }
+    assert len(artifacts.ai_split_review_inputs) == 0
+    assert len(artifacts.ai_context_review_items) == 0
+
+
+def test_split_queue_includes_rest_api_and_token_granularity_cases() -> None:
+    candidates = [
+        _candidate("CC-001", "REST API", review_priority=9),
+        _candidate(
+            "CC-002",
+            "REST",
+            review_priority=8,
+            parent_candidate_id="CC-001",
+            candidate_relation="subspan_of",
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-002",
+                    candidate_id="CC-002",
+                    fragment_id="AF-002",
+                    warning_label="subspan_candidate",
+                    message="subspan",
+                )
+            ],
+        ),
+        _candidate("CC-003", "personal access token", review_priority=7),
+        _candidate(
+            "CC-004",
+            "access token",
+            review_priority=6,
+            parent_candidate_id="CC-003",
+            candidate_relation="granularity_of",
+        ),
+        _candidate(
+            "CC-005",
+            "token",
+            review_priority=5,
+            parent_candidate_id="CC-004",
+            candidate_relation="granularity_of",
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-005",
+                    candidate_id="CC-005",
+                    fragment_id="AF-005",
+                    warning_label="granularity_candidate",
+                    message="granularity",
+                )
+            ],
+        ),
+        _candidate(
+            "CC-006",
+            "GITHUB_TOKEN",
+            review_priority=4,
+            parent_candidate_id="CC-004",
+            candidate_relation="part_of",
+        ),
+    ]
+    review_items = [_review_item(f"CC-00{i}", 10 - i) for i in range(1, 7)]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="subspan_candidate",
+            score=0.9,
+            reasons=["rest_subspan"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-002",
+            left_candidate_id="CC-003",
+            right_candidate_id="CC-004",
+            relation_type="parent_child_candidate",
+            score=0.88,
+            reasons=["token_family"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-003",
+            left_candidate_id="CC-004",
+            right_candidate_id="CC-005",
+            relation_type="granularity_candidate",
+            score=0.86,
+            reasons=["token_family"],
+        ),
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.9,
+        ),
+        CandidateSimilarityGroup(
+            group_id="CSG-002",
+            candidate_ids=["CC-003", "CC-004", "CC-005", "CC-006"],
+            representative_candidate_id="CC-003",
+            group_type="needs_review",
+            score=0.88,
+        ),
+    ]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert len(artifacts.ai_split_review_inputs) == 2
+    assert all(item.queue_type == "split" for item in artifacts.ai_split_review_inputs)
+    split_surfaces = [
+        {candidate.surface for candidate in item.candidates}
+        for item in artifacts.ai_split_review_inputs
+    ]
+    assert {"REST API", "REST"} in split_surfaces
+    assert {"personal access token", "access token", "token", "GITHUB_TOKEN"} in split_surfaces
+    assert len(artifacts.ai_merge_review_inputs) == 0
+
+
+def test_context_queue_collects_context_words_and_excludes_llm_inputs() -> None:
+    candidates = [
+        _candidate("CC-001", "コード", review_priority=3, roles=["context"]),
+        _candidate("CC-002", "使用", review_priority=3, roles=["context"]),
+        _candidate("CC-003", "スクリプト", review_priority=3, roles=["tool"]),
+        _candidate("CC-004", "安全", review_priority=3, roles=["context"]),
+        _candidate("CC-005", "セキュリティ", review_priority=3, roles=["context"]),
+    ]
+    review_items = [_review_item(f"CC-00{i}", 3) for i in range(1, 6)]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002", "CC-003", "CC-004", "CC-005"],
+            representative_candidate_id="CC-001",
+            group_type="related_candidate",
+            score=0.6,
+        )
+    ]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="related_context_candidate",
+            score=0.6,
+            reasons=["same_heading"],
+        )
+    ]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert artifacts.ai_context_review_items
+    assert all(item.queue_type == "context" for item in artifacts.ai_context_review_items)
+    assert (
+        sum(len(item.candidates) for item in artifacts.ai_context_review_items) == 5
+    )
+    assert len(artifacts.ai_review_inputs) == 0
+
+
+def test_manual_queue_collects_low_confidence_weak_relation_candidates() -> None:
+    candidates = [
+        _candidate("CC-001", "credential-like", review_priority=1, confidence=0.3),
+        _candidate("CC-002", "secret-like", review_priority=1, confidence=0.35),
+    ]
+    review_items = [_review_item("CC-001", 1), _review_item("CC-002", 1)]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="needs_human_review",
+            score=0.4,
+            reasons=["weak_relation"],
+        )
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.4,
+        )
+    ]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert len(artifacts.ai_manual_review_items) == 1
+    assert artifacts.ai_manual_review_items[0].queue_type == "manual"
+    assert artifacts.ai_manual_review_items[0].queue_reason == "low_confidence"
+    assert len(artifacts.ai_review_inputs) == 0
+
+
+def test_queue_summary_counts_reasons_and_candidates() -> None:
+    candidates = [
+        _candidate("CC-001", "token", suggested_concept_id="C_TOKEN", review_priority=9),
+        _candidate("CC-002", "トークン", suggested_concept_id="C_TOKEN", review_priority=8),
+        _candidate(
+            "CC-003",
+            "REST",
+            review_priority=7,
+            parent_candidate_id="CC-004",
+            candidate_relation="subspan_of",
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-003",
+                    candidate_id="CC-003",
+                    fragment_id="AF-003",
+                    warning_label="subspan_candidate",
+                    message="subspan",
+                )
+            ],
+        ),
+        _candidate("CC-004", "REST API", review_priority=8),
+        _candidate("CC-005", "コード", review_priority=3, roles=["context"]),
+        _candidate("CC-006", "ambiguous", review_priority=1, confidence=0.2),
+    ]
+    review_items = [_review_item(f"CC-00{i}", 10 - i) for i in range(1, 7)]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="alias_candidate",
+            score=0.9,
+            reasons=["same_cluster"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-002",
+            left_candidate_id="CC-003",
+            right_candidate_id="CC-004",
+            relation_type="subspan_candidate",
+            score=0.88,
+            reasons=["rest_subspan"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-003",
+            left_candidate_id="CC-005",
+            right_candidate_id="CC-006",
+            relation_type="related_context_candidate",
+            score=0.5,
+            reasons=["same_heading"],
+        ),
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002"],
+            representative_candidate_id="CC-001",
+            group_type="alias_candidate",
+            score=0.9,
+        ),
+        CandidateSimilarityGroup(
+            group_id="CSG-002",
+            candidate_ids=["CC-003", "CC-004"],
+            representative_candidate_id="CC-004",
+            group_type="needs_review",
+            score=0.88,
+        ),
+        CandidateSimilarityGroup(
+            group_id="CSG-003",
+            candidate_ids=["CC-005"],
+            representative_candidate_id="CC-005",
+            group_type="related_candidate",
+            score=0.5,
+        ),
+        CandidateSimilarityGroup(
+            group_id="CSG-004",
+            candidate_ids=["CC-006"],
+            representative_candidate_id="CC-006",
+            group_type="needs_review",
+            score=0.2,
+        ),
+    ]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    summary = artifacts.ai_review_queue_summary
+    assert summary["merge_inputs"] == 1
+    assert summary["split_inputs"] == 1
+    assert summary["context_items"] >= 1
+    assert "queue_reason_counts" in summary
+    assert "merge" in summary["queue_reason_counts"]
+    assert "split" in summary["queue_reason_counts"]
