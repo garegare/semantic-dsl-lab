@@ -68,6 +68,7 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - LLM出力は必ず schema validation する
 - AI候補整理 prompt は JSON only を守る
 - AI候補整理 prompt では、LLM に `representative_candidate_id` / `merge_candidate_ids` / `separate_candidate_ids` の判断だけを返させ、`source_candidate_ids` は機械側で組み立てる
+- `subspan_candidate` / `granularity_candidate` / generic warning を持つ候補は AI整理案で merge しても自動統合せず、`needs_human_review` に倒す
 - 手動 LLM 出力サンプルでも `approved` は使わない
 - AI候補整理の `review_notes` は日本語で書かせる
 - LLMが `approved` を返しても `needs_review` として扱う

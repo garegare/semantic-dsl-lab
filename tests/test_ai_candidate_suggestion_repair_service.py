@@ -30,6 +30,15 @@ def _review_input() -> AICandidateReviewInput:
                 surface="access token",
                 suggested_concept_id="C_ACCESS_TOKEN",
                 suggested_type="entity",
+                candidate_relation="subspan_of",
+                warnings=["subspan_candidate"],
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-003",
+                surface="token",
+                suggested_concept_id="C_TOKEN_GENERIC",
+                suggested_type="entity",
+                warnings=["weak_context_word"],
             ),
         ],
     )
@@ -109,6 +118,7 @@ def test_repair_compiles_llm_decisions_into_full_suggestion_shape() -> None:
     assert suggestion["source_candidate_ids"] == ["CC-001", "CC-002"]
     assert suggestion["separate_candidates"] == ["access token"]
     assert suggestion["status"] == "needs_review"
+    assert suggestion["suggestion_type"] == "concept_split"
 
 
 def test_repair_preserves_unknown_source_candidate_ids_for_validator() -> None:
@@ -137,6 +147,34 @@ def test_repair_preserves_unknown_source_candidate_ids_for_validator() -> None:
 
     assert validated[0].status == "invalid"
     assert validated[0].invalid_items[0]["kind"] == "unknown_source_candidate_ids"
+
+
+def test_repair_downgrades_risky_group_merge_to_needs_human_review() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_group",
+                "representative_candidate_id": "CC-001",
+                "merge_candidate_ids": ["CC-002", "CC-003"],
+                "separate_candidate_ids": [],
+                "review_notes": ["initial"],
+                "confidence": 0.8,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["suggestion_type"] == "needs_human_review"
+    assert suggestion["merge_candidate_ids"] == []
+    assert suggestion["separate_candidate_ids"] == ["CC-002", "CC-003"]
+    assert "access token" in suggestion["separate_candidates"]
+    assert "token" in suggestion["separate_candidates"]
+    assert any("自動統合を抑止" in note for note in suggestion["review_notes"])
 
 
 def test_repair_unparsed_raw_text_becomes_invalid_batch() -> None:
