@@ -15,6 +15,24 @@ from semantic_dsl_lab.models.bootstrap import (
 class AICandidateReviewInputBuilder:
     """bootstrap 候補から AI整理案用の入力 JSON を組み立てる。"""
 
+    EXCLUDED_WARNING_LABELS = {
+        "heading_sentence_candidate",
+        "section_title_candidate",
+        "long_heading_candidate",
+        "long_phrase_candidate",
+    }
+    STRONG_RELATION_WEIGHTS = {
+        "same_surface": 6.0,
+        "alias_candidate": 5.0,
+        "parent_child_candidate": 4.5,
+        "subspan_candidate": 4.0,
+        "granularity_candidate": 3.5,
+        "needs_ai_review": 2.0,
+        "needs_human_review": 1.5,
+        "related_context_candidate": 0.5,
+    }
+    TOPIC_AFFINITY_THRESHOLD = 3.0
+
     TASK = (
         "以下の候補を整理し、同じ概念としてまとめてよい候補、別概念として分けるべき候補、"
         "代表concept_id案、代表名、type、aliases、確認メモをJSONで返してください。"
@@ -44,8 +62,17 @@ class AICandidateReviewInputBuilder:
             item.candidate_id: item for item in review_items if item.candidate_type == "concept"
         }
         similarities_by_candidate_id = self._similarities_by_candidate_id(similarities)
+        similarity_by_candidate_pair = self._similarity_by_candidate_pair(similarities)
         assigned: set[str] = set()
         inputs: list[AICandidateReviewInput] = []
+        excluded_candidate_ids = {
+            candidate.candidate_id
+            for candidate in concept_candidates
+            if self._is_excluded_candidate(
+                candidate,
+                review_item_by_candidate_id.get(candidate.candidate_id),
+            )
+        }
 
         for group in sorted(
             similarity_groups,
@@ -63,8 +90,13 @@ class AICandidateReviewInputBuilder:
             batches = self._partition_candidate_ids(
                 candidate_ids=candidate_ids,
                 candidate_by_id=candidate_by_id,
+                review_item_by_candidate_id=review_item_by_candidate_id,
+                similarity_by_candidate_pair=similarity_by_candidate_pair,
             )
-            for batch_index, batch_candidate_ids in enumerate(batches, start=1):
+            for batch_index, batch in enumerate(batches, start=1):
+                batch_candidate_ids = batch["candidate_ids"]
+                if not batch_candidate_ids:
+                    continue
                 inputs.append(
                     self._build_input(
                         input_id=f"AIRI-{len(inputs) + 1:03d}",
@@ -77,6 +109,7 @@ class AICandidateReviewInputBuilder:
                         candidate_by_id=candidate_by_id,
                         review_item_by_candidate_id=review_item_by_candidate_id,
                         similarities_by_candidate_id=similarities_by_candidate_id,
+                        context_hints=batch["context_hints"],
                     )
                 )
                 assigned.update(batch_candidate_ids)
@@ -97,12 +130,18 @@ class AICandidateReviewInputBuilder:
                 reverse=True,
             )
             if candidate.candidate_id not in assigned
+            and candidate.candidate_id not in excluded_candidate_ids
         ]
-        for batch_candidate_ids in self._build_ungrouped_batches(
+        for batch in self._build_ungrouped_batches(
             ungrouped,
             assigned,
             candidate_by_id,
+            review_item_by_candidate_id,
+            similarity_by_candidate_pair,
         ):
+            batch_candidate_ids = batch["candidate_ids"]
+            if not batch_candidate_ids:
+                continue
             inputs.append(
                 self._build_input(
                     input_id=f"AIRI-{len(inputs) + 1:03d}",
@@ -111,6 +150,7 @@ class AICandidateReviewInputBuilder:
                     candidate_by_id=candidate_by_id,
                     review_item_by_candidate_id=review_item_by_candidate_id,
                     similarities_by_candidate_id=similarities_by_candidate_id,
+                    context_hints=batch["context_hints"],
                 )
             )
             assigned.update(batch_candidate_ids)
@@ -123,7 +163,9 @@ class AICandidateReviewInputBuilder:
         candidates: list[ConceptCandidate],
         assigned: set[str],
         candidate_by_id: dict[str, ConceptCandidate],
-    ) -> list[list[str]]:
+        review_item_by_candidate_id: dict[str, BootstrapReviewItem],
+        similarity_by_candidate_pair: dict[frozenset[str], CandidateSimilarity],
+    ) -> list[dict[str, list[str]]]:
         candidate_ids = [
             candidate.candidate_id
             for candidate in candidates
@@ -132,6 +174,8 @@ class AICandidateReviewInputBuilder:
         return self._partition_candidate_ids(
             candidate_ids=candidate_ids,
             candidate_by_id=candidate_by_id,
+            review_item_by_candidate_id=review_item_by_candidate_id,
+            similarity_by_candidate_pair=similarity_by_candidate_pair,
         )
 
     def _build_input(
@@ -143,6 +187,7 @@ class AICandidateReviewInputBuilder:
         candidate_by_id: dict[str, ConceptCandidate],
         review_item_by_candidate_id: dict[str, BootstrapReviewItem],
         similarities_by_candidate_id: dict[frozenset[str], CandidateSimilarity],
+        context_hints: list[str],
     ) -> AICandidateReviewInput:
         candidates = [candidate_by_id[candidate_id] for candidate_id in candidate_ids]
         return AICandidateReviewInput(
@@ -160,9 +205,11 @@ class AICandidateReviewInputBuilder:
                 candidate_ids=candidate_ids,
                 similarities_by_candidate_id=similarities_by_candidate_id,
             ),
+            context_hints=context_hints[:5],
             source_summary=self._build_source_summary(
                 candidates,
                 candidate_by_id=candidate_by_id,
+                context_hints=context_hints,
             ),
         )
 
@@ -196,6 +243,7 @@ class AICandidateReviewInputBuilder:
         candidates: list[ConceptCandidate],
         *,
         candidate_by_id: dict[str, ConceptCandidate],
+        context_hints: list[str],
     ) -> str | None:
         heading_labels = self._dedupe(
             " > ".join(path)
@@ -224,6 +272,8 @@ class AICandidateReviewInputBuilder:
         )
         if parent_summaries:
             parts.append("parents: " + " / ".join(parent_summaries[:3]))
+        if context_hints:
+            parts.append("context: " + " / ".join(context_hints[:3]))
         return " | ".join(parts) if parts else None
 
     def _parent_summary(
@@ -290,51 +340,94 @@ class AICandidateReviewInputBuilder:
         *,
         candidate_ids: list[str],
         candidate_by_id: dict[str, ConceptCandidate],
-    ) -> list[list[str]]:
+        review_item_by_candidate_id: dict[str, BootstrapReviewItem],
+        similarity_by_candidate_pair: dict[frozenset[str], CandidateSimilarity],
+    ) -> list[dict[str, list[str]]]:
         if not candidate_ids:
             return []
-        components = self._parent_child_components(candidate_ids, candidate_by_id)
-        batches: list[list[str]] = []
-        current: list[str] = []
-        for component in components:
-            if len(component) > self.max_candidates_per_input:
-                if current:
-                    batches.append(self._sort_candidate_ids(current, candidate_by_id))
-                    current = []
+        included_candidate_ids, excluded_candidate_ids = self._split_included_candidate_ids(
+            candidate_ids,
+            candidate_by_id,
+            review_item_by_candidate_id,
+        )
+        if not included_candidate_ids:
+            return []
+        batches: list[dict[str, list[str]]] = []
+        for type_key, typed_candidate_ids in self._group_candidate_ids_by_type(
+            included_candidate_ids,
+            candidate_by_id,
+        ).items():
+            del type_key
+            components = self._topic_components(
+                candidate_ids=typed_candidate_ids,
+                candidate_by_id=candidate_by_id,
+                similarity_by_candidate_pair=similarity_by_candidate_pair,
+            )
+            for component in components:
                 batches.extend(
-                    self._split_oversized_component(
+                    self._split_topic_component(
                         component=component,
                         candidate_by_id=candidate_by_id,
+                        excluded_candidate_ids=excluded_candidate_ids,
+                        similarity_by_candidate_pair=similarity_by_candidate_pair,
                     )
                 )
-                continue
-            if current and len(current) + len(component) > self.max_candidates_per_input:
-                batches.append(self._sort_candidate_ids(current, candidate_by_id))
-                current = []
-            current.extend(component)
-            if len(current) >= self.max_candidates_per_input:
-                batches.append(self._sort_candidate_ids(current, candidate_by_id))
-                current = []
-        if current:
-            batches.append(self._sort_candidate_ids(current, candidate_by_id))
         return batches
 
-    def _split_oversized_component(
+    def _split_topic_component(
         self,
         *,
         component: list[str],
         candidate_by_id: dict[str, ConceptCandidate],
-    ) -> list[list[str]]:
+        excluded_candidate_ids: set[str],
+        similarity_by_candidate_pair: dict[frozenset[str], CandidateSimilarity],
+    ) -> list[dict[str, list[str]]]:
         sorted_component = self._sort_candidate_ids(component, candidate_by_id)
-        return [
-            sorted_component[index : index + self.max_candidates_per_input]
-            for index in range(0, len(sorted_component), self.max_candidates_per_input)
-        ]
+        if len(sorted_component) <= self.max_candidates_per_input:
+            return [
+                self._make_batch(
+                    candidate_ids=sorted_component,
+                    excluded_candidate_ids=excluded_candidate_ids,
+                    candidate_by_id=candidate_by_id,
+                )
+            ]
+        clusters: list[list[str]] = []
+        for candidate_id in sorted_component:
+            best_cluster: list[str] | None = None
+            best_score = 0.0
+            for cluster in clusters:
+                if len(cluster) >= self.max_candidates_per_input:
+                    continue
+                score = self._cluster_affinity(
+                    candidate_id=candidate_id,
+                    cluster=cluster,
+                    candidate_by_id=candidate_by_id,
+                    similarity_by_candidate_pair=similarity_by_candidate_pair,
+                )
+                if score > best_score:
+                    best_score = score
+                    best_cluster = cluster
+            if best_cluster is not None and best_score >= self.TOPIC_AFFINITY_THRESHOLD:
+                best_cluster.append(candidate_id)
+                continue
+            clusters.append([candidate_id])
+        batches: list[dict[str, list[str]]] = []
+        for cluster in clusters:
+            batches.append(
+                self._make_batch(
+                    candidate_ids=cluster,
+                    excluded_candidate_ids=excluded_candidate_ids,
+                    candidate_by_id=candidate_by_id,
+                )
+            )
+        return batches
 
-    def _parent_child_components(
+    def _topic_components(
         self,
+        *,
         candidate_ids: list[str],
         candidate_by_id: dict[str, ConceptCandidate],
+        similarity_by_candidate_pair: dict[frozenset[str], CandidateSimilarity],
     ) -> list[list[str]]:
         remaining = set(candidate_ids)
         components: list[list[str]] = []
@@ -350,11 +443,36 @@ class AICandidateReviewInputBuilder:
                 component.append(current)
                 stack.extend(
                     neighbor
-                    for neighbor in self._expand_with_parent_child(current, candidate_by_id)
+                    for neighbor in self._topic_neighbors(
+                        candidate_id=current,
+                        candidates=remaining,
+                        candidate_by_id=candidate_by_id,
+                        similarity_by_candidate_pair=similarity_by_candidate_pair,
+                    )
                     if neighbor in remaining
                 )
             components.append(self._sort_candidate_ids(component, candidate_by_id))
         return sorted(components, key=len, reverse=True)
+
+    def _topic_neighbors(
+        self,
+        *,
+        candidate_id: str,
+        candidates: set[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+        similarity_by_candidate_pair: dict[frozenset[str], CandidateSimilarity],
+    ) -> list[str]:
+        return [
+            other_id
+            for other_id in candidates
+            if other_id != candidate_id
+            and self._candidate_affinity(
+                candidate_by_id[candidate_id],
+                candidate_by_id[other_id],
+                similarity_by_candidate_pair.get(frozenset((candidate_id, other_id))),
+            )
+            >= self.TOPIC_AFFINITY_THRESHOLD
+        ]
 
     @staticmethod
     def _expand_with_parent_child(
@@ -380,6 +498,15 @@ class AICandidateReviewInputBuilder:
 
     @staticmethod
     def _similarities_by_candidate_id(
+        similarities: list[CandidateSimilarity],
+    ) -> dict[frozenset[str], CandidateSimilarity]:
+        return {
+            frozenset((item.left_candidate_id, item.right_candidate_id)): item
+            for item in similarities
+        }
+
+    @staticmethod
+    def _similarity_by_candidate_pair(
         similarities: list[CandidateSimilarity],
     ) -> dict[frozenset[str], CandidateSimilarity]:
         return {
@@ -429,6 +556,173 @@ class AICandidateReviewInputBuilder:
                 text = text[: self.max_evidence_text_length - 1].rstrip() + "…"
             texts.append(text)
         return self._dedupe(texts)
+
+    def _split_included_candidate_ids(
+        self,
+        candidate_ids: list[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+        review_item_by_candidate_id: dict[str, BootstrapReviewItem],
+    ) -> tuple[list[str], set[str]]:
+        included: list[str] = []
+        excluded: set[str] = set()
+        for candidate_id in candidate_ids:
+            candidate = candidate_by_id[candidate_id]
+            review_item = review_item_by_candidate_id.get(candidate_id)
+            if self._is_excluded_candidate(candidate, review_item):
+                excluded.add(candidate_id)
+                continue
+            included.append(candidate_id)
+        return included, excluded
+
+    def _group_candidate_ids_by_type(
+        self,
+        candidate_ids: list[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+    ) -> dict[str, list[str]]:
+        grouped: dict[str, list[str]] = {}
+        for candidate_id in self._sort_candidate_ids(candidate_ids, candidate_by_id):
+            candidate = candidate_by_id[candidate_id]
+            type_key = self._effective_type(candidate, candidate_by_id)
+            grouped.setdefault(type_key, []).append(candidate_id)
+        return grouped
+
+    def _effective_type(
+        self,
+        candidate: ConceptCandidate,
+        candidate_by_id: dict[str, ConceptCandidate],
+    ) -> str:
+        suggested_type = (candidate.suggested_type or "").strip()
+        if suggested_type:
+            return suggested_type
+        if candidate.parent_candidate_id and candidate.parent_candidate_id in candidate_by_id:
+            parent = candidate_by_id[candidate.parent_candidate_id]
+            parent_type = (parent.suggested_type or "").strip()
+            if parent_type:
+                return parent_type
+        return "unknown"
+
+    def _candidate_affinity(
+        self,
+        left: ConceptCandidate,
+        right: ConceptCandidate,
+        similarity: CandidateSimilarity | None,
+    ) -> float:
+        score = 0.0
+        if left.suggested_concept_id == right.suggested_concept_id:
+            score += 3.0
+        if left.parent_candidate_id and left.parent_candidate_id == right.parent_candidate_id:
+            score += 3.0
+        if (
+            left.parent_candidate_id == right.candidate_id
+            or right.parent_candidate_id == left.candidate_id
+        ):
+            score += 4.0
+        if similarity is not None:
+            score += self.STRONG_RELATION_WEIGHTS.get(similarity.relation_type, 0.0)
+        if set(left.source_fragment_ids) & set(right.source_fragment_ids):
+            score += 2.0
+        if self._shared_heading_prefix(left.heading_paths, right.heading_paths):
+            score += 2.0
+        if self._surface_token_overlap(left.surface, right.surface):
+            score += 1.5
+        return score
+
+    def _cluster_affinity(
+        self,
+        *,
+        candidate_id: str,
+        cluster: list[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+        similarity_by_candidate_pair: dict[frozenset[str], CandidateSimilarity],
+    ) -> float:
+        candidate = candidate_by_id[candidate_id]
+        return max(
+            self._candidate_affinity(
+                candidate,
+                candidate_by_id[member_id],
+                similarity_by_candidate_pair.get(frozenset((candidate_id, member_id))),
+            )
+            for member_id in cluster
+        )
+
+    @staticmethod
+    def _surface_token_overlap(left_surface: str, right_surface: str) -> bool:
+        left_tokens = set(left_surface.lower().split())
+        right_tokens = set(right_surface.lower().split())
+        return bool(left_tokens & right_tokens)
+
+    @staticmethod
+    def _shared_heading_prefix(
+        left_paths: list[list[str]],
+        right_paths: list[list[str]],
+    ) -> bool:
+        for left in left_paths:
+            for right in right_paths:
+                if left and right and left[0] == right[0]:
+                    return True
+        return False
+
+    def _make_batch(
+        self,
+        *,
+        candidate_ids: list[str],
+        excluded_candidate_ids: set[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+    ) -> dict[str, list[str]]:
+        return {
+            "candidate_ids": self._sort_candidate_ids(candidate_ids, candidate_by_id),
+            "context_hints": self._context_hints_for_batch(
+                candidate_ids=candidate_ids,
+                excluded_candidate_ids=excluded_candidate_ids,
+                candidate_by_id=candidate_by_id,
+            ),
+        }
+
+    def _context_hints_for_batch(
+        self,
+        *,
+        candidate_ids: list[str],
+        excluded_candidate_ids: set[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+    ) -> list[str]:
+        batch_candidates = [candidate_by_id[candidate_id] for candidate_id in candidate_ids]
+        batch_fragment_ids = {
+            fragment_id
+            for candidate in batch_candidates
+            for fragment_id in candidate.source_fragment_ids
+        }
+        batch_heading_roots = {
+            path[0]
+            for candidate in batch_candidates
+            for path in candidate.heading_paths
+            if path
+        }
+        hints: list[str] = []
+        for candidate_id in excluded_candidate_ids:
+            candidate = candidate_by_id[candidate_id]
+            shares_fragment = bool(batch_fragment_ids & set(candidate.source_fragment_ids))
+            shares_heading = any(
+                path and path[0] in batch_heading_roots
+                for path in candidate.heading_paths
+            )
+            if not shares_fragment and not shares_heading:
+                continue
+            hint = candidate.surface
+            warning_labels = self._warning_labels(candidate, None)
+            if warning_labels:
+                hint += f" ({warning_labels[0]})"
+            hints.append(hint)
+        return self._dedupe(hints)[:5]
+
+    def _is_excluded_candidate(
+        self,
+        candidate: ConceptCandidate,
+        review_item: BootstrapReviewItem | None,
+    ) -> bool:
+        return any(
+            label in self.EXCLUDED_WARNING_LABELS
+            for label in self._warning_labels(candidate, review_item)
+        )
 
     @staticmethod
     def _group_priority(

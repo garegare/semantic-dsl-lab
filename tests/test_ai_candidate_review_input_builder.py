@@ -16,6 +16,7 @@ def _candidate(
     candidate_id: str,
     surface: str,
     *,
+    suggested_type: str = "entity",
     review_priority: int = 0,
     parent_candidate_id: str | None = None,
     candidate_relation: Literal[
@@ -33,7 +34,7 @@ def _candidate(
         candidate_id=candidate_id,
         surface=surface,
         suggested_concept_id=f"C_{candidate_id}",
-        suggested_type="entity",
+        suggested_type=suggested_type,
         aliases=[surface.upper()],
         source_fragment_ids=[f"AF-{candidate_id}"],
         source_block_ids=[f"B-{candidate_id}"],
@@ -346,3 +347,205 @@ def test_ungrouped_batches_never_exceed_max_candidates_per_input() -> None:
 
     assert inputs
     assert all(len(item.candidates) <= 2 for item in inputs)
+
+
+def test_builder_splits_entity_and_action_candidates() -> None:
+    candidates = [
+        _candidate("CC-001", "token", suggested_type="entity", review_priority=9),
+        _candidate("CC-002", "access token", suggested_type="entity", review_priority=8),
+        _candidate("CC-003", "使用する", suggested_type="action", review_priority=7),
+        _candidate("CC-004", "実行する", suggested_type="action", review_priority=6),
+    ]
+    review_items = [
+        _review_item("CC-001", 9),
+        _review_item("CC-002", 8),
+        _review_item("CC-003", 7),
+        _review_item("CC-004", 6),
+    ]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="alias_candidate",
+            score=0.9,
+            reasons=["same_cluster"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-002",
+            left_candidate_id="CC-003",
+            right_candidate_id="CC-004",
+            relation_type="parent_child_candidate",
+            score=0.8,
+            reasons=["same_action_family"],
+        ),
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002", "CC-003", "CC-004"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.9,
+        )
+    ]
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=10).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert len(inputs) == 2
+    assert {candidate.suggested_type for candidate in inputs[0].candidates} in (
+        {"entity"},
+        {"action"},
+    )
+    assert {candidate.suggested_type for candidate in inputs[1].candidates} in (
+        {"entity"},
+        {"action"},
+    )
+    assert {candidate.suggested_type for candidate in inputs[0].candidates} != {
+        candidate.suggested_type for candidate in inputs[1].candidates
+    }
+
+
+def test_heading_sentence_candidates_are_excluded_but_kept_as_context_hints() -> None:
+    candidates = [
+        _candidate("CC-001", "認証資格情報", review_priority=9),
+        _candidate(
+            "CC-002",
+            "認証資格情報を安全に保管する",
+            review_priority=0,
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-002",
+                    candidate_id="CC-002",
+                    fragment_id="AF-CC-002",
+                    warning_label="heading_sentence_candidate",
+                    message="heading",
+                )
+            ],
+        ),
+    ]
+    review_items = [_review_item("CC-001", 9), _review_item("CC-002", 0)]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.7,
+        )
+    ]
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=10).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=groups,
+    )
+
+    assert len(inputs) == 1
+    assert [candidate.candidate_id for candidate in inputs[0].candidates] == ["CC-001"]
+    assert inputs[0].context_hints
+    assert any("認証資格情報を安全に保管する" in hint for hint in inputs[0].context_hints)
+    assert inputs[0].source_summary is not None
+    assert "context:" in inputs[0].source_summary
+
+
+def test_large_similarity_group_is_split_by_topic_not_input_order() -> None:
+    candidates = [
+        _candidate("CC-001", "token", review_priority=10),
+        _candidate("CC-002", "personal access token", review_priority=9),
+        _candidate("CC-003", "GitHub Actions", review_priority=8),
+        _candidate("CC-004", "Actions ワークフロー", review_priority=7),
+        _candidate("CC-005", "認証資格情報", review_priority=6),
+        _candidate("CC-006", "機密資格情報", review_priority=5),
+    ]
+    review_items = [_review_item(f"CC-00{i}", 11 - i) for i in range(1, 7)]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="parent_child_candidate",
+            score=0.9,
+            reasons=["token_family"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-002",
+            left_candidate_id="CC-003",
+            right_candidate_id="CC-004",
+            relation_type="parent_child_candidate",
+            score=0.9,
+            reasons=["actions_family"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-003",
+            left_candidate_id="CC-005",
+            right_candidate_id="CC-006",
+            relation_type="granularity_candidate",
+            score=0.8,
+            reasons=["credential_family"],
+        ),
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002", "CC-003", "CC-004", "CC-005", "CC-006"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.9,
+        )
+    ]
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=3).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    surfaces_by_input = [{candidate.surface for candidate in item.candidates} for item in inputs]
+    assert {"token", "personal access token"} in surfaces_by_input
+    assert {"GitHub Actions", "Actions ワークフロー"} in surfaces_by_input
+    assert {"認証資格情報", "機密資格情報"} in surfaces_by_input
+
+
+def test_related_context_candidate_alone_does_not_force_same_input() -> None:
+    candidates = [
+        _candidate("CC-001", "メール システム", review_priority=9),
+        _candidate("CC-002", "古い資格情報", review_priority=8),
+    ]
+    review_items = [_review_item("CC-001", 9), _review_item("CC-002", 8)]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="related_context_candidate",
+            score=0.7,
+            reasons=["same_heading_only"],
+        )
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002"],
+            representative_candidate_id="CC-001",
+            group_type="related_candidate",
+            score=0.7,
+        )
+    ]
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=10).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert len(inputs) == 2
+    assert all(len(item.candidates) == 1 for item in inputs)

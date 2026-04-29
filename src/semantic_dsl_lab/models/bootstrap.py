@@ -220,6 +220,7 @@ class AICandidateReviewInput(BaseModel):
     task: str
     candidates: list[AICandidateInputCandidate] = Field(default_factory=list)
     similarities: list[AICandidateInputSimilarity] = Field(default_factory=list)
+    context_hints: list[str] = Field(default_factory=list)
     constraints: AICandidateReviewConstraints = Field(
         default_factory=AICandidateReviewConstraints
     )
