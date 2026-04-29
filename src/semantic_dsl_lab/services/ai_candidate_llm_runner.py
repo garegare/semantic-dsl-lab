@@ -41,45 +41,21 @@ class MockAICandidateLLMBackend:
         prompt_hash: str,
     ) -> AICandidateLLMRawResponse:
         del prompt
-        source_candidate_ids = [
-            candidate.candidate_id for candidate in review_input.candidates[:2]
+        representative_candidate_id = (
+            review_input.candidates[0].candidate_id if review_input.candidates else "CC-MOCK-001"
+        )
+        merge_candidate_ids = [
+            candidate.candidate_id for candidate in review_input.candidates[1:2]
         ]
-        canonical_name = (
-            review_input.candidates[0].surface
-            if review_input.candidates
-            else "mock candidate group"
-        )
-        representative_concept_id = (
-            review_input.candidates[0].suggested_concept_id
-            if review_input.candidates and review_input.candidates[0].suggested_concept_id
-            else f"C_AUTO_{review_input.input_id}"
-        )
-        candidate_type = (
-            review_input.candidates[0].suggested_type
-            if review_input.candidates and review_input.candidates[0].suggested_type
-            else "entity"
-        )
         payload = {
-            "batch_id": f"AISB-{review_input.input_id}",
-            "input_id": review_input.input_id,
-            "group_id": review_input.group_id,
-            "suggestions": [
+            "decisions": [
                 {
-                    "suggestion_id": f"{review_input.input_id}-S001",
                     "suggestion_type": "concept_group",
-                    "representative_concept_id": representative_concept_id,
-                    "canonical_name": canonical_name,
-                    "type": candidate_type,
-                    "aliases": [],
-                    "source_candidate_ids": source_candidate_ids,
-                    "merge_candidate_ids": [],
-                    "merge_candidates": [],
+                    "representative_candidate_id": representative_candidate_id,
+                    "merge_candidate_ids": merge_candidate_ids,
                     "separate_candidate_ids": [],
-                    "separate_candidates": [],
-                    "review_notes": ["mock backend が生成した draft suggestion"],
-                    "evidence": ["mock backend"],
+                    "review_notes": ["mock backend が生成した draft decision"],
                     "confidence": 0.5,
-                    "status": "needs_review",
                 }
             ],
         }

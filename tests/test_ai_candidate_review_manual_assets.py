@@ -65,7 +65,9 @@ def test_prompt_template_includes_manual_llm_constraints() -> None:
     prompt = PROMPT_TEMPLATE_PATH.read_text(encoding="utf-8")
 
     assert "JSON only" in prompt
-    assert "`needs_review`" in prompt
+    assert "`representative_candidate_id`" in prompt
+    assert "`merge_candidate_ids`" in prompt
+    assert "`separate_candidate_ids`" in prompt
     assert "`source_candidate_ids`" in prompt
     assert "approved" in prompt
     assert "review_notes" in prompt

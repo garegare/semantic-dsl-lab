@@ -237,7 +237,7 @@ bootstrap candidates
 運用上の注意:
 
 - 手動 LLM 出力でも `approved` は使わず、valid な suggestion でも正本反映しない
-- `source_candidate_ids` は元 input の `candidates[*].candidate_id` だけに限定し、`context_hints` 由来の文言を candidate_id なしで入れない
+- `source_candidate_ids` は機械側で `representative_candidate_id` / `merge_candidate_ids` / `separate_candidate_ids` から組み立て、`context_hints` 由来の文言を candidate_id なしで入れない
 - `token` / `secret` / `credential` のような近接概念は安易に統合せず、粒度差や product 固有語なら `concept_split` または `needs_human_review` を優先する
 - warning がある候補は削除根拠ではなく review 補助として `review_notes` に残す
 
@@ -248,7 +248,7 @@ bootstrap candidates
 出力ファイル:
 
 - `ai_llm_raw_responses.json`: backend ごとの raw response。失敗時も error response として保存する
-- `ai_suggestions_repaired.json`: repair/normalize 後の draft suggestion。構文寄せが目的で、意味判断はここで行わない
+- `ai_suggestions_repaired.json`: repair/normalize と compile 後の draft suggestion。LLM の簡略 decision を既存 suggestion schema へ寄せる
 - `ai_suggestions_validated.json`: validator 通過後の batch
 - `ai_suggestion_validation_summary.json`: valid / partial / invalid 集計
 - `ai_llm_run_summary.json`: backend / model / raw error 数を含む実行集計
@@ -281,9 +281,21 @@ python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
 repair/normalize の役割:
 
 - 単体 object や field ぶれを validator に渡しやすい shape へ寄せる
+- `representative_candidate_id` / `merge_candidate_ids` / `separate_candidate_ids` から `source_candidate_ids`、`representative_concept_id`、`canonical_name`、`type`、surface list を機械補完する
 - `approved` は `needs_review` に丸める
 - `review_notes` / `evidence` / candidate ref の型ずれだけを補正する
 - concept の採否や統合可否の意味判断は自動確定しない
+
+LLM に期待する最小出力:
+
+- `suggestion_type`
+- `representative_candidate_id`
+- `merge_candidate_ids`
+- `separate_candidate_ids`
+- `review_notes`
+- `confidence`
+
+`batch_id` / `input_id` / `group_id` / `status` / `source_candidate_ids` / `representative_concept_id` / `canonical_name` / `type` は機械側で付与または補完する。
 
 CLI 例:
 

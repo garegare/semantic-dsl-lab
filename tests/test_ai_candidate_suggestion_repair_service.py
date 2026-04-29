@@ -82,6 +82,35 @@ def test_repair_wraps_single_object_and_normalizes_fields() -> None:
     assert suggestion["separate_candidates"] == ["access token"]
 
 
+def test_repair_compiles_llm_decisions_into_full_suggestion_shape() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_split",
+                "representative_candidate_id": "CC-001",
+                "merge_candidate_ids": [],
+                "separate_candidate_ids": ["CC-002"],
+                "review_notes": "粒度差があるため分ける",
+                "confidence": 0.7,
+            }
+        ]
+    }
+
+    repaired = AICandidateSuggestionRepairService().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert repaired["input_id"] == "AIRI-001"
+    assert suggestion["representative_concept_id"] == "C_TOKEN"
+    assert suggestion["canonical_name"] == "token"
+    assert suggestion["type"] == "entity"
+    assert suggestion["source_candidate_ids"] == ["CC-001", "CC-002"]
+    assert suggestion["separate_candidates"] == ["access token"]
+    assert suggestion["status"] == "needs_review"
+
+
 def test_repair_preserves_unknown_source_candidate_ids_for_validator() -> None:
     payload = {
         "suggestions": [

@@ -48,6 +48,10 @@ def test_mock_runner_generates_validated_artifacts() -> None:
     assert artifacts.raw_responses[0].backend == "mock"
     assert len(artifacts.repaired_payloads) == 1
     assert artifacts.validated_batches[0].status == "valid"
+    assert (
+        artifacts.validated_batches[0].suggestions[0].source_candidate_ids
+        == ["CC-001", "CC-002"]
+    )
     assert artifacts.summary["validation_valid_batches"] == 1
 
 

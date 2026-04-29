@@ -75,7 +75,10 @@ class AICandidateSuggestionRepairService:
         *,
         review_input: AICandidateReviewInput,
     ) -> dict[str, Any]:
-        normalized = self._coerce_to_batch_like(payload)
+        candidate_by_id = {
+            candidate.candidate_id: candidate for candidate in review_input.candidates
+        }
+        normalized = self._coerce_to_batch_like(payload, review_input=review_input)
         suggestions_payload = normalized.get("suggestions", [])
         if not isinstance(suggestions_payload, list):
             return {
@@ -85,9 +88,6 @@ class AICandidateSuggestionRepairService:
                 "suggestions": suggestions_payload,
             }
 
-        candidate_by_id = {
-            candidate.candidate_id: candidate for candidate in review_input.candidates
-        }
         batch: dict[str, Any] = {
             "batch_id": str(normalized.get("batch_id") or f"AISB-{review_input.input_id}"),
             "input_id": review_input.input_id,
@@ -102,35 +102,128 @@ class AICandidateSuggestionRepairService:
                 self._repair_suggestion_payload(
                     suggestion_payload,
                     suggestion_index=index,
-                    review_input=review_input,
+                    input_id=review_input.input_id,
                     candidate_by_id=candidate_by_id,
                 )
             )
         return batch
 
-    def _coerce_to_batch_like(self, payload: Any) -> dict[str, Any]:
+    def _coerce_to_batch_like(
+        self,
+        payload: Any,
+        *,
+        review_input: AICandidateReviewInput,
+    ) -> dict[str, Any]:
         if isinstance(payload, list):
             if not payload:
                 return {"suggestions": []}
+            if all(
+                isinstance(item, dict) and "representative_candidate_id" in item
+                for item in payload
+            ):
+                return {
+                    "suggestions": [
+                        self._compile_decision_to_suggestion(item, review_input=review_input)
+                        for item in payload
+                    ]
+                }
             if all(isinstance(item, dict) and "suggestion_id" in item for item in payload):
                 return {"suggestions": payload}
             if len(payload) == 1 and isinstance(payload[0], dict):
-                return payload[0]
+                return self._coerce_to_batch_like(payload[0], review_input=review_input)
             return {"suggestions": payload}
         if isinstance(payload, dict):
+            if "decisions" in payload and isinstance(payload["decisions"], list):
+                return {
+                    "batch_id": payload.get("batch_id"),
+                    "suggestions": [
+                        self._compile_decision_to_suggestion(item, review_input=review_input)
+                        if isinstance(item, dict)
+                        else item
+                        for item in payload["decisions"]
+                    ],
+                }
             if "suggestions" in payload:
                 return payload
+            if "representative_candidate_id" in payload:
+                return {
+                    "suggestions": [
+                        self._compile_decision_to_suggestion(payload, review_input=review_input)
+                    ]
+                }
             if "suggestion_id" in payload or "canonical_name" in payload:
                 return {"suggestions": [payload]}
             return payload
         return {"suggestions": payload}
+
+    def _compile_decision_to_suggestion(
+        self,
+        decision_payload: dict[str, Any],
+        *,
+        review_input: AICandidateReviewInput,
+    ) -> dict[str, Any]:
+        representative_candidate_id = decision_payload.get("representative_candidate_id")
+        representative_candidate = None
+        if isinstance(representative_candidate_id, str):
+            representative_candidate = next(
+                (
+                    candidate
+                    for candidate in review_input.candidates
+                    if candidate.candidate_id == representative_candidate_id
+                ),
+                None,
+            )
+
+        merge_ids = self._normalize_candidate_id_list(decision_payload.get("merge_candidate_ids"))
+        separate_ids = self._normalize_candidate_id_list(
+            decision_payload.get("separate_candidate_ids")
+        )
+        source_candidate_ids = self._dedupe(
+            [
+                candidate_id
+                for candidate_id in [representative_candidate_id, *merge_ids, *separate_ids]
+                if isinstance(candidate_id, str) and candidate_id.strip()
+            ]
+        )
+        suggestion_type = decision_payload.get("suggestion_type")
+        if not isinstance(suggestion_type, str) or suggestion_type not in self._SUGGESTION_TYPES:
+            suggestion_type = "needs_human_review"
+
+        return {
+            "suggestion_type": suggestion_type,
+            "representative_concept_id": (
+                representative_candidate.suggested_concept_id
+                if representative_candidate and representative_candidate.suggested_concept_id
+                else decision_payload.get("representative_concept_id")
+            ),
+            "canonical_name": (
+                representative_candidate.surface
+                if representative_candidate is not None
+                else decision_payload.get("canonical_name")
+            ),
+            "type": (
+                representative_candidate.suggested_type
+                if representative_candidate and representative_candidate.suggested_type
+                else decision_payload.get("type")
+            ),
+            "aliases": self._normalize_text_list(decision_payload.get("aliases")),
+            "source_candidate_ids": source_candidate_ids,
+            "merge_candidate_ids": merge_ids,
+            "merge_candidates": [],
+            "separate_candidate_ids": separate_ids,
+            "separate_candidates": [],
+            "review_notes": self._normalize_text_list(decision_payload.get("review_notes")),
+            "evidence": self._normalize_evidence(decision_payload.get("evidence")),
+            "confidence": decision_payload.get("confidence", 0.0),
+            "status": self._normalize_status(decision_payload.get("status")),
+        }
 
     def _repair_suggestion_payload(
         self,
         suggestion_payload: dict[str, Any],
         *,
         suggestion_index: int,
-        review_input: AICandidateReviewInput,
+        input_id: str,
         candidate_by_id: dict[str, AICandidateInputCandidate],
     ) -> dict[str, Any]:
         repaired = dict(suggestion_payload)
@@ -141,7 +234,7 @@ class AICandidateSuggestionRepairService:
         if repaired.get("suggestion_type") in self._SUGGESTION_TYPES and (
             raw_type is None or raw_type in self._SUGGESTION_TYPES
         ):
-            repaired["type"] = self._infer_candidate_type(repaired, review_input, candidate_by_id)
+            repaired["type"] = self._infer_candidate_type(repaired, candidate_by_id)
 
         if "review_notes" in repaired:
             repaired["review_notes"] = self._normalize_text_list(repaired["review_notes"])
@@ -150,7 +243,7 @@ class AICandidateSuggestionRepairService:
 
         repaired["status"] = self._normalize_status(repaired.get("status"))
         repaired["suggestion_id"] = str(
-            repaired.get("suggestion_id") or f"{review_input.input_id}-S{suggestion_index:03d}"
+            repaired.get("suggestion_id") or f"{input_id}-S{suggestion_index:03d}"
         )
 
         merge_ids, merge_surfaces = self._normalize_candidate_refs(
@@ -172,7 +265,6 @@ class AICandidateSuggestionRepairService:
     def _infer_candidate_type(
         self,
         suggestion_payload: Mapping[str, Any],
-        review_input: AICandidateReviewInput,
         candidate_by_id: dict[str, AICandidateInputCandidate],
     ) -> str:
         source_ids = suggestion_payload.get("source_candidate_ids")
@@ -183,13 +275,13 @@ class AICandidateSuggestionRepairService:
                     return candidate.suggested_type
         representative_concept_id = suggestion_payload.get("representative_concept_id")
         if isinstance(representative_concept_id, str):
-            for candidate in review_input.candidates:
+            for candidate in candidate_by_id.values():
                 if (
                     candidate.suggested_concept_id == representative_concept_id
                     and candidate.suggested_type
                 ):
                     return candidate.suggested_type
-        for candidate in review_input.candidates:
+        for candidate in candidate_by_id.values():
             if candidate.suggested_type:
                 return candidate.suggested_type
         return "entity"
@@ -228,6 +320,13 @@ class AICandidateSuggestionRepairService:
         if value in {"needs_review", "edited", "rejected", "invalid"}:
             return str(value)
         return "needs_review"
+
+    def _normalize_candidate_id_list(self, value: Any) -> list[str]:
+        if isinstance(value, str):
+            return [value]
+        if not isinstance(value, list):
+            return []
+        return [str(item) for item in value if str(item).strip()]
 
     def _normalize_candidate_refs(
         self,
