@@ -290,6 +290,7 @@ class AICandidateSuggestion(BaseModel):
     merge_candidates: list[str] = Field(default_factory=list)
     separate_candidate_ids: list[str] = Field(default_factory=list)
     separate_candidates: list[str] = Field(default_factory=list)
+    raw_review_notes: list[str] = Field(default_factory=list)
     review_notes: list[str] = Field(default_factory=list)
     evidence: list[str] = Field(default_factory=list)
     confidence: float

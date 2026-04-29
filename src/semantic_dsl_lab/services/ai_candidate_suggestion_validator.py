@@ -176,6 +176,9 @@ class AICandidateSuggestionValidator:
                 {
                     "kind": "empty_suggestions",
                     "reason_code": "empty_suggestions",
+                    "retry_attempted": bool(batch_payload.get("retry_attempted", False)),
+                    "retry_recovered": False,
+                    "recommended_action": "manual_review_input",
                     "message": self.EMPTY_SUGGESTIONS_MESSAGE,
                 }
             )

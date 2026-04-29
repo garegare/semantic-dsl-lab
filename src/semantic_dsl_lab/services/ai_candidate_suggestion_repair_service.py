@@ -224,6 +224,7 @@ class AICandidateSuggestionRepairService:
             "merge_candidates": [],
             "separate_candidate_ids": separate_ids,
             "separate_candidates": [],
+            "raw_review_notes": [],
             "review_notes": self._normalize_text_list(decision_payload.get("review_notes")),
             "evidence": self._normalize_evidence(decision_payload.get("evidence")),
             "confidence": decision_payload.get("confidence", 0.0),
@@ -250,6 +251,10 @@ class AICandidateSuggestionRepairService:
 
         if "review_notes" in repaired:
             repaired["review_notes"] = self._normalize_text_list(repaired["review_notes"])
+        if "raw_review_notes" in repaired:
+            repaired["raw_review_notes"] = self._normalize_text_list(
+                repaired["raw_review_notes"]
+            )
         if "evidence" in repaired:
             repaired["evidence"] = self._normalize_evidence(repaired["evidence"])
 

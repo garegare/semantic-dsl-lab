@@ -119,6 +119,7 @@ def test_runner_marks_empty_suggestion_batches_for_manual_review() -> None:
 
     assert artifacts.validated_batches[0].status == "partial"
     assert artifacts.validated_batches[0].invalid_items[0]["reason_code"] == "empty_suggestions"
+    assert artifacts.validated_batches[0].invalid_items[0]["retry_attempted"] is True
     assert artifacts.summary["validation_partial_batches"] == 1
     assert artifacts.summary["empty_suggestion_batches"] == 1
     assert artifacts.summary["needs_manual_review_batches"] == 1
@@ -232,6 +233,53 @@ def test_runner_counts_semantic_guard_rewrites() -> None:
     assert artifacts.summary["alias_to_split_rewrites"] == 1
     assert artifacts.summary["risky_merge_rewrites"] == 1
     assert artifacts.summary["note_consistency_warnings"] == 1
+    assert artifacts.summary["raw_notes_preserved"] == 1
+    assert artifacts.summary["machine_notes_generated"] == 1
+    assert artifacts.summary["note_rewrites"] == 1
+
+
+def test_runner_reports_context_merge_rewrite_in_summary() -> None:
+    class _ContextMergeBackend:
+        def generate(
+            self,
+            prompt: str,
+            *,
+            review_input: AICandidateReviewInput,
+            prompt_hash: str,
+        ) -> AICandidateLLMRawResponse:
+            del prompt, prompt_hash
+            return AICandidateLLMRawResponse(
+                backend="mock",
+                model="mock-context",
+                input_id=review_input.input_id,
+                group_id=review_input.group_id,
+                prompt_hash="hash",
+                raw_text=json.dumps(
+                    {
+                        "decisions": [
+                            {
+                                "suggestion_type": "concept_group",
+                                "representative_candidate_id": "CC-001",
+                                "merge_candidate_ids": ["CC-003"],
+                                "separate_candidate_ids": [],
+                                "review_notes": ["token を含める"],
+                                "confidence": 0.8,
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                ),
+                created_at="2026-04-29T00:00:00+00:00",
+                status="ok",
+            )
+
+    runner = AICandidateLLMRunner(backend=_ContextMergeBackend())
+    artifacts = runner.run(
+        review_inputs=[_review_input_with_semantic_guard_case()],
+        prompt_template="Prompt\n\n{{INPUT_JSON}}",
+    )
+
+    assert artifacts.summary["context_merge_rewrites"] == 1
 
 
 def test_render_prompt_appends_input_when_placeholder_missing() -> None:

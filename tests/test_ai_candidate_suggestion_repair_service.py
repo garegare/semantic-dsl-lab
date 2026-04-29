@@ -101,6 +101,7 @@ def _review_input() -> AICandidateReviewInput:
                 suggested_concept_id="C_CODE",
                 suggested_type="entity",
                 review_priority=3,
+                roles=["context"],
             ),
             AICandidateInputCandidate(
                 candidate_id="CC-011",
@@ -108,6 +109,7 @@ def _review_input() -> AICandidateReviewInput:
                 suggested_concept_id="C_USAGE",
                 suggested_type="entity",
                 review_priority=3,
+                roles=["context"],
             ),
             AICandidateInputCandidate(
                 candidate_id="CC-012",
@@ -115,6 +117,7 @@ def _review_input() -> AICandidateReviewInput:
                 suggested_concept_id="C_SCRIPT",
                 suggested_type="entity",
                 review_priority=3,
+                roles=["context"],
             ),
         ],
     )
@@ -158,7 +161,8 @@ def test_repair_wraps_single_object_and_normalizes_fields() -> None:
     assert suggestion["suggestion_id"] == "AIRI-001-S001"
     assert suggestion["suggestion_type"] == "concept_split"
     assert suggestion["type"] == "entity"
-    assert suggestion["review_notes"] == ["note"]
+    assert suggestion["raw_review_notes"] == []
+    assert suggestion["review_notes"][0] == "代表候補は 認証資格情報 です。"
     assert suggestion["evidence"] == ["surface: 認証資格情報", "reason: contained"]
     assert suggestion["status"] == "needs_review"
     assert suggestion["merge_candidate_ids"] == []
@@ -194,6 +198,7 @@ def test_repair_compiles_llm_decisions_into_full_suggestion_shape() -> None:
     assert suggestion["separate_candidates"] == ["暗号化されていない認証資格情報"]
     assert suggestion["status"] == "needs_review"
     assert suggestion["suggestion_type"] == "concept_split"
+    assert any("subspan/granularity 候補" in note for note in suggestion["review_notes"])
 
 
 def test_repair_concept_alias_with_separate_becomes_split() -> None:
@@ -218,7 +223,8 @@ def test_repair_concept_alias_with_separate_becomes_split() -> None:
     suggestion = repaired["suggestions"][0]
     assert suggestion["suggestion_type"] == "concept_split"
     assert any(
-        "concept_alias ではなく concept_split" in note for note in suggestion["review_notes"]
+        "concept_alias ではなく concept_split" in note
+        for note in suggestion["review_notes"]
     )
 
 
@@ -244,7 +250,8 @@ def test_repair_concept_group_with_separate_becomes_split() -> None:
     suggestion = repaired["suggestions"][0]
     assert suggestion["suggestion_type"] == "concept_split"
     assert any(
-        "concept_group ではなく concept_split" in note for note in suggestion["review_notes"]
+        "concept_group ではなく concept_split" in note
+        for note in suggestion["review_notes"]
     )
 
 
@@ -269,10 +276,7 @@ def test_repair_empty_merge_with_separate_only_becomes_split() -> None:
 
     suggestion = repaired["suggestions"][0]
     assert suggestion["suggestion_type"] == "concept_split"
-    assert any(
-        "merge_candidate_ids が空で separate_candidate_ids のみ" in note
-        for note in suggestion["review_notes"]
-    )
+    assert any("暗号化されていない認証資格情報" in note for note in suggestion["review_notes"])
 
 
 def test_repair_moves_risky_merge_to_separate_and_keeps_safe_merge() -> None:
@@ -298,7 +302,8 @@ def test_repair_moves_risky_merge_to_separate_and_keeps_safe_merge() -> None:
     assert suggestion["suggestion_type"] == "concept_split"
     assert suggestion["merge_candidate_ids"] == ["CC-004"]
     assert suggestion["separate_candidate_ids"] == ["CC-006"]
-    assert any("merge から separate に移して扱う" in note for note in suggestion["review_notes"])
+    assert suggestion["raw_review_notes"] == ["統合候補"]
+    assert any("REST は subspan/granularity 候補" in note for note in suggestion["review_notes"])
 
 
 def test_repair_moves_contextual_merge_candidate_to_separate() -> None:
@@ -324,9 +329,7 @@ def test_repair_moves_contextual_merge_candidate_to_separate() -> None:
     assert suggestion["suggestion_type"] == "concept_split"
     assert suggestion["merge_candidate_ids"] == []
     assert suggestion["separate_candidate_ids"] == ["CC-010"]
-    assert any(
-        "separate" in note and "移して扱う" in note for note in suggestion["review_notes"]
-    )
+    assert any("文脈語または利用文脈候補" in note for note in suggestion["review_notes"])
 
 
 def test_repair_moves_all_risky_merge_to_separate_without_forcing_human_review() -> None:
@@ -351,7 +354,7 @@ def test_repair_moves_all_risky_merge_to_separate_without_forcing_human_review()
     suggestion = repaired["suggestions"][0]
     assert suggestion["suggestion_type"] == "concept_split"
     assert suggestion["merge_candidate_ids"] == []
-    assert suggestion["separate_candidate_ids"] == ["CC-002", "CC-003"]
+    assert sorted(suggestion["separate_candidate_ids"]) == ["CC-002", "CC-003"]
 
 
 def test_repair_rewrites_risky_representative_to_safer_candidate() -> None:
@@ -378,7 +381,7 @@ def test_repair_rewrites_risky_representative_to_safer_candidate() -> None:
     assert suggestion["representative_concept_id"] == "C_PERSONAL_ACCESS_TOKEN"
     assert suggestion["canonical_name"] == "personal access token"
     assert suggestion["type"] == "entity"
-    assert any("より安全な候補へ差し替えた" in note for note in suggestion["review_notes"])
+    assert any("safer candidate に補正" in note for note in suggestion["review_notes"])
 
 
 def test_repair_removes_rewritten_representative_from_merge_refs() -> None:
@@ -425,7 +428,8 @@ def test_repair_adds_note_consistency_warning_for_representative_mismatch() -> N
     )
 
     suggestion = repaired["suggestions"][0]
-    assert any("補正後の fields を優先" in note for note in suggestion["review_notes"])
+    assert suggestion["raw_review_notes"] == ["CC-009 を代表とする"]
+    assert any("raw_review_notes に退避" in note for note in suggestion["review_notes"])
 
 
 def test_repair_adds_warning_when_needs_human_review_keeps_merge_like_note() -> None:
@@ -449,10 +453,8 @@ def test_repair_adds_warning_when_needs_human_review_keeps_merge_like_note() -> 
 
     suggestion = repaired["suggestions"][0]
     assert suggestion["suggestion_type"] == "needs_human_review"
-    assert any(
-        "統合断定ではなく補正後の fields を優先" in note
-        for note in suggestion["review_notes"]
-    )
+    assert suggestion["raw_review_notes"] == ["代表概念として統合する。"]
+    assert any("人間確認が必要" in note for note in suggestion["review_notes"])
 
 
 def test_repair_rewrites_verb_like_entity_alias_to_split() -> None:
@@ -479,6 +481,69 @@ def test_repair_rewrites_verb_like_entity_alias_to_split() -> None:
     assert suggestion["merge_candidate_ids"] == []
     assert suggestion["separate_candidate_ids"] == ["CC-007"]
     assert any("動詞活用形に見える候補" in note for note in suggestion["review_notes"])
+
+
+def test_repair_preserves_raw_review_notes_and_rewrites_display_notes_for_airi_007() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_group",
+                "representative_candidate_id": "CC-001",
+                "merge_candidate_ids": ["CC-002", "CC-003", "CC-004"],
+                "separate_candidate_ids": [],
+                "review_notes": ["access token と token を含める"],
+                "confidence": 0.8,
+            }
+        ]
+    }
+
+    repaired = _repair_service().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["merge_candidate_ids"] == ["CC-004"]
+    assert sorted(suggestion["separate_candidate_ids"]) == ["CC-002", "CC-003"]
+    assert suggestion["raw_review_notes"] == ["access token と token を含める"]
+    assert any(
+        "access token は subspan/granularity 候補" in note
+        for note in suggestion["review_notes"]
+    )
+    assert any("token は 文脈語または利用文脈候補" in note for note in suggestion["review_notes"])
+    assert "_semantic_guard_flags" in suggestion
+    assert "note_rewrites" in suggestion["_semantic_guard_flags"]
+    assert "raw_notes_preserved" in suggestion["_semantic_guard_flags"]
+
+
+def test_repair_generates_machine_notes_for_separate_only_case() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_split",
+                "representative_candidate_id": "CC-008",
+                "merge_candidate_ids": [],
+                "separate_candidate_ids": ["CC-009"],
+                "review_notes": [],
+                "confidence": 0.7,
+            }
+        ]
+    }
+
+    repaired = _repair_service().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["raw_review_notes"] == []
+    assert suggestion["review_notes"] == [
+        "代表候補は 認証資格情報 です。",
+        (
+            "暗号化されていない認証資格情報 は subspan/granularity 候補のため、"
+            "merge ではなく separate として扱います。"
+        ),
+    ]
 
 
 def test_repair_preserves_unknown_source_candidate_ids_for_validator() -> None:

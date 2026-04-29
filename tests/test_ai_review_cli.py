@@ -489,6 +489,7 @@ def test_run_ai_candidate_review_cli_with_mock_backend_outputs_json(
     assert summary["validation_valid_batches"] == 1
     assert summary["semantic_guard_applied_suggestions"] == 0
     assert validation_summary["semantic_guard_applied_suggestions"] == 0
+    assert validation_summary["machine_notes_generated"] == 1
 
 
 def test_run_ai_candidate_review_cli_marks_empty_suggestions_partial(
@@ -574,6 +575,8 @@ def test_run_ai_candidate_review_cli_marks_empty_suggestions_partial(
     run_summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
     assert validated[0]["status"] == "partial"
     assert validated[0]["invalid_items"][0]["reason_code"] == "empty_suggestions"
+    assert validated[0]["invalid_items"][0]["retry_attempted"] is True
+    assert validated[0]["invalid_items"][0]["recommended_action"] == "manual_review_input"
     assert validation_summary["partial_batches"] == 1
     assert validation_summary["empty_suggestion_batches"] == 1
     assert run_summary["empty_suggestion_batches"] == 1
@@ -816,7 +819,16 @@ def test_run_ai_candidate_review_cli_uses_profile_contextual_merge_blocklist(
     validated = json.loads(
         (output_dir / "ai_suggestions_validated.json").read_text(encoding="utf-8")
     )
+    validation_summary = json.loads(
+        (output_dir / "ai_suggestion_validation_summary.json").read_text(encoding="utf-8")
+    )
     suggestion = validated[0]["suggestions"][0]
     assert suggestion["suggestion_type"] == "concept_split"
     assert suggestion["merge_candidate_ids"] == []
     assert suggestion["separate_candidate_ids"] == ["CC-002"]
+    assert suggestion["raw_review_notes"] == [
+        "コードは文脈として関連するが、別の概念となる可能性がある。"
+    ]
+    assert "_semantic_guard_flags" not in suggestion
+    assert validation_summary["context_merge_rewrites"] == 1
+    assert validation_summary["raw_notes_preserved"] == 1

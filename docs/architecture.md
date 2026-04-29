@@ -257,7 +257,7 @@ bootstrap candidates
 
 - `ai_llm_raw_responses.json`: backend ごとの raw response。失敗時も error response として保存する
 - `ai_suggestions_repaired.json`: repair/normalize と compile 後の draft suggestion。LLM の簡略 decision を既存 suggestion schema へ寄せ、semantic consistency guard もここで適用する
-- `ai_suggestions_validated.json`: validator 通過後の batch
+- `ai_suggestions_validated.json`: validator 通過後の batch。`raw_review_notes` は残すが `_semantic_guard_flags` のような内部 field は残さない
 - `ai_suggestion_validation_summary.json`: valid / partial / invalid 集計。guard 件数も含む
 - `ai_llm_run_summary.json`: backend / model / raw error 数に加え、semantic guard の適用件数を含む実行集計
 
@@ -300,8 +300,8 @@ repair/normalize の役割:
 - `representative_candidate_id` / `merge_candidate_ids` / `separate_candidate_ids` から `source_candidate_ids`、`representative_concept_id`、`canonical_name`、`type`、surface list を機械補完する
 - `approved` は `needs_review` に丸める
 - `review_notes` / `evidence` / candidate ref の型ずれだけでなく、`concept_alias` / `concept_group` / representative / review_notes の明らかな不整合も補正する
-- risky / generic / subspan / granularity 候補は merge から separate へ移し、代表候補が危険なら safer candidate へ差し替える
-- review_notes が補正後の fields と食い違うときは、warning note を追加して補正後の fields を優先する
+- risky / generic / subspan / granularity / context-role 候補は merge から separate へ移し、代表候補が危険なら safer candidate へ差し替える
+- review_notes は補正後の fields から machine-generated note を組み立て、矛盾する LLM note は `raw_review_notes` に退避する
 - concept の採否や統合可否の意味判断は自動確定しない
 
 LLM に期待する最小出力:

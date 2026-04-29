@@ -315,6 +315,7 @@ class AICandidateLLMRunner:
                 raw_response.retry_triggered_by = first_retry_reason
             raw_responses.append(raw_response)
             repaired_payload = self.repair_service.repair(raw_response, review_input=review_input)
+            repaired_payload["retry_attempted"] = attempt > 1 or retries_attempted > 0
             validated_batch = self.validator.validate_payload(
                 repaired_payload,
                 review_inputs=[review_input],
@@ -361,7 +362,11 @@ class AICandidateLLMRunner:
             "alias_to_split_rewrites": 0,
             "group_to_split_rewrites": 0,
             "risky_merge_rewrites": 0,
+            "context_merge_rewrites": 0,
             "representative_rewrites": 0,
+            "raw_notes_preserved": 0,
+            "machine_notes_generated": 0,
+            "note_rewrites": 0,
             "note_consistency_warnings": 0,
             "verb_like_entity_warnings": 0,
         }
@@ -375,7 +380,8 @@ class AICandidateLLMRunner:
                 flags = suggestion.get("_semantic_guard_flags")
                 if not isinstance(flags, list) or not flags:
                     continue
-                counters["semantic_guard_applied_suggestions"] += 1
+                if any(flag != "machine_notes_generated" for flag in flags):
+                    counters["semantic_guard_applied_suggestions"] += 1
                 for flag in flags:
                     if flag in counters:
                         counters[flag] += 1

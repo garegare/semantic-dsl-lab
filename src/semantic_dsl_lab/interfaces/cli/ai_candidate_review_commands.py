@@ -93,7 +93,11 @@ def run_ai_candidate_review_command(args: object) -> None:
         "alias_to_split_rewrites": artifacts.summary.get("alias_to_split_rewrites", 0),
         "group_to_split_rewrites": artifacts.summary.get("group_to_split_rewrites", 0),
         "risky_merge_rewrites": artifacts.summary.get("risky_merge_rewrites", 0),
+        "context_merge_rewrites": artifacts.summary.get("context_merge_rewrites", 0),
         "representative_rewrites": artifacts.summary.get("representative_rewrites", 0),
+        "raw_notes_preserved": artifacts.summary.get("raw_notes_preserved", 0),
+        "machine_notes_generated": artifacts.summary.get("machine_notes_generated", 0),
+        "note_rewrites": artifacts.summary.get("note_rewrites", 0),
         "note_consistency_warnings": artifacts.summary.get("note_consistency_warnings", 0),
         "verb_like_entity_warnings": artifacts.summary.get("verb_like_entity_warnings", 0),
     }

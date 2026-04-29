@@ -127,10 +127,12 @@ def test_valid_suggestion_batch_can_be_saved(tmp_path: Path) -> None:
                     "type": "entity",
                     "aliases": ["トークン"],
                     "source_candidate_ids": ["CC-001", "CC-002"],
+                    "raw_review_notes": ["同義語候補"],
                     "review_notes": ["同義語候補"],
                     "evidence": ["表記ゆれ"],
                     "confidence": 0.9,
                     "status": "needs_review",
+                    "_semantic_guard_flags": ["note_rewrites"],
                 }
             ],
         },
@@ -150,6 +152,8 @@ def test_valid_suggestion_batch_can_be_saved(tmp_path: Path) -> None:
     saved = json.loads(output_path.read_text(encoding="utf-8"))
     assert batches[0].status == "valid"
     assert saved[0]["suggestions"][0]["representative_concept_id"] == "C_TOKEN"
+    assert saved[0]["suggestions"][0]["raw_review_notes"] == ["同義語候補"]
+    assert "_semantic_guard_flags" not in saved[0]["suggestions"][0]
 
 
 def test_validator_marks_empty_suggestions_partial_for_human_review() -> None:
@@ -166,3 +170,6 @@ def test_validator_marks_empty_suggestions_partial_for_human_review() -> None:
     assert batches[0].status == "partial"
     assert batches[0].suggestions == []
     assert batches[0].invalid_items[0]["reason_code"] == "empty_suggestions"
+    assert batches[0].invalid_items[0]["retry_attempted"] is False
+    assert batches[0].invalid_items[0]["retry_recovered"] is False
+    assert batches[0].invalid_items[0]["recommended_action"] == "manual_review_input"

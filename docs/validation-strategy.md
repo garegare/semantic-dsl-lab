@@ -66,9 +66,10 @@
 `run-ai-candidate-review` の repair/normalize では、schema 通過だけでなく suggestion の整合性も確認する。
 
 - `concept_alias` / `concept_group` が separate 候補を持つときは `concept_split` へ補正する
+- context / role 寄り候補や `related_context_candidate` は merge から separate へ移す
 - risky / generic / subspan / granularity 候補は merge から separate へ移す
 - representative が risky または動詞活用形寄りなら、より安全な candidate へ差し替える
-- review_notes が補正後の fields と矛盾するときは warning note を追加する
+- review_notes は補正後 fields を正として機械生成し、矛盾した LLM note は `raw_review_notes` へ退避する
 - 文脈語の blocklist は `document_profile.ai_candidate_review.contextual_merge_blocklist` から読み、domain ごとの差分は profile で吸収する
 
 validation summary と run summary では、上記 guard の適用件数も監視対象にする。
