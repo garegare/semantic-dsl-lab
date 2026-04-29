@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -174,13 +174,102 @@ class CandidateSimilarityGroup(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
-class AiCandidateCurationInput(BaseModel):
-    """AI候補整理入力。"""
+class AICandidateInputCandidate(BaseModel):
+    """AI候補整理へ渡す concept candidate の圧縮表現。"""
 
-    group_id: str
-    candidates: list[ConceptCandidate] = Field(default_factory=list)
-    similarities: list[CandidateSimilarity] = Field(default_factory=list)
-    instruction: str
+    candidate_id: str
+    surface: str
+    suggested_concept_id: str | None = None
+    suggested_type: str | None = None
+    aliases: list[str] = Field(default_factory=list)
+    roles: list[str] = Field(default_factory=list)
+    review_priority: int | None = None
+    parent_candidate_id: str | None = None
+    candidate_relation: str | None = None
+    warnings: list[str] = Field(default_factory=list)
+    evidence_texts: list[str] = Field(default_factory=list)
+    source_fragment_ids: list[str] = Field(default_factory=list)
+    heading_paths: list[list[str]] = Field(default_factory=list)
+
+
+class AICandidateInputSimilarity(BaseModel):
+    """AI候補整理へ渡す candidate similarity。"""
+
+    left_candidate_id: str
+    right_candidate_id: str
+    relation_type: str
+    score: float
+    reasons: list[str] = Field(default_factory=list)
+
+
+class AICandidateReviewConstraints(BaseModel):
+    """AI候補整理時の固定制約。"""
+
+    output_json_only: bool = True
+    do_not_auto_approve: bool = True
+    use_representative_concept_id: bool = True
+    max_aliases: int = 10
+    max_review_notes: int = 5
+
+
+class AICandidateReviewInput(BaseModel):
+    """LLM に渡す AI候補整理入力。"""
+
+    input_id: str
+    group_id: str | None = None
+    task: str
+    candidates: list[AICandidateInputCandidate] = Field(default_factory=list)
+    similarities: list[AICandidateInputSimilarity] = Field(default_factory=list)
+    constraints: AICandidateReviewConstraints = Field(
+        default_factory=AICandidateReviewConstraints
+    )
+    source_summary: str | None = None
+
+
+class AICandidateSuggestion(BaseModel):
+    """LLM が返す AI整理案。"""
+
+    suggestion_id: str
+    suggestion_type: Literal[
+        "concept_group",
+        "concept_alias",
+        "concept_split",
+        "concept_reject",
+        "needs_human_review",
+    ]
+    representative_concept_id: str
+    canonical_name: str
+    type: str
+    aliases: list[str] = Field(default_factory=list)
+    source_candidate_ids: list[str]
+    merge_candidate_ids: list[str] = Field(default_factory=list)
+    merge_candidates: list[str] = Field(default_factory=list)
+    separate_candidate_ids: list[str] = Field(default_factory=list)
+    separate_candidates: list[str] = Field(default_factory=list)
+    review_notes: list[str] = Field(default_factory=list)
+    evidence: list[str] = Field(default_factory=list)
+    confidence: float
+    status: Literal[
+        "needs_review",
+        "approved",
+        "edited",
+        "rejected",
+        "invalid",
+    ] = "needs_review"
+
+
+class AICandidateSuggestionBatch(BaseModel):
+    """複数 suggestion をまとめた AI整理案バッチ。"""
+
+    batch_id: str
+    input_id: str
+    group_id: str | None = None
+    suggestions: list[AICandidateSuggestion] = Field(default_factory=list)
+    invalid_items: list[dict[str, Any]] = Field(default_factory=list)
+    status: Literal["valid", "partial", "invalid"] = "valid"
+
+
+AiCandidateCurationInput = AICandidateReviewInput
 
 
 class ResourceBootstrapResult(BaseModel):
@@ -192,8 +281,12 @@ class ResourceBootstrapResult(BaseModel):
     profile_rule_candidates: list[ProfileRuleCandidate] = Field(default_factory=list)
     candidate_similarities: list[CandidateSimilarity] = Field(default_factory=list)
     candidate_similarity_groups: list[CandidateSimilarityGroup] = Field(default_factory=list)
-    ai_candidate_curation_inputs: list[AiCandidateCurationInput] = Field(default_factory=list)
+    ai_candidate_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
     review_items: list[BootstrapReviewItem] = Field(default_factory=list)
+
+    @property
+    def ai_candidate_curation_inputs(self) -> list[AICandidateReviewInput]:
+        return self.ai_candidate_review_inputs
 
 
 class ApplyResult(BaseModel):

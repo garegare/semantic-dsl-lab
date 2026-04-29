@@ -5,10 +5,13 @@ from itertools import combinations
 from typing import Literal
 
 from semantic_dsl_lab.models.bootstrap import (
-    AiCandidateCurationInput,
+    AICandidateReviewInput,
     CandidateSimilarity,
     CandidateSimilarityGroup,
     ConceptCandidate,
+)
+from semantic_dsl_lab.services.ai_candidate_review_input_builder import (
+    AICandidateReviewInputBuilder,
 )
 from semantic_dsl_lab.services.normalization_service import NormalizationService
 
@@ -55,6 +58,7 @@ class CandidateSimilarityService:
 
     def __init__(self, normalization_service: NormalizationService | None = None) -> None:
         self.normalization_service = normalization_service or NormalizationService()
+        self.ai_candidate_review_input_builder = AICandidateReviewInputBuilder()
 
     def analyze_concept_candidates(
         self,
@@ -62,15 +66,11 @@ class CandidateSimilarityService:
     ) -> tuple[
         list[CandidateSimilarity],
         list[CandidateSimilarityGroup],
-        list[AiCandidateCurationInput],
+        list[AICandidateReviewInput],
     ]:
         similarities = self.build_concept_similarities(concept_candidates)
         groups = self.build_similarity_groups(concept_candidates, similarities)
-        ai_inputs = self.build_ai_candidate_curation_inputs(
-            concept_candidates=concept_candidates,
-            similarities=similarities,
-            groups=groups,
-        )
+        ai_inputs: list[AICandidateReviewInput] = []
         return similarities, groups, ai_inputs
 
     def build_concept_similarities(
@@ -154,43 +154,6 @@ class CandidateSimilarityService:
                 )
             )
         return groups
-
-    def build_ai_candidate_curation_inputs(
-        self,
-        *,
-        concept_candidates: list[ConceptCandidate],
-        similarities: list[CandidateSimilarity],
-        groups: list[CandidateSimilarityGroup],
-    ) -> list[AiCandidateCurationInput]:
-        candidate_by_id = {candidate.candidate_id: candidate for candidate in concept_candidates}
-        similarities_by_candidate_ids: dict[frozenset[str], CandidateSimilarity] = {
-            frozenset((similarity.left_candidate_id, similarity.right_candidate_id)): similarity
-            for similarity in similarities
-        }
-        payloads: list[AiCandidateCurationInput] = []
-        for group in groups:
-            related_similarities = [
-                similarities_by_candidate_ids[pair_key]
-                for left_id, right_id in combinations(group.candidate_ids, 2)
-                if (pair_key := frozenset((left_id, right_id))) in similarities_by_candidate_ids
-            ]
-            payloads.append(
-                AiCandidateCurationInput(
-                    group_id=group.group_id,
-                    candidates=[
-                        candidate_by_id[candidate_id]
-                        for candidate_id in group.candidate_ids
-                        if candidate_id in candidate_by_id
-                    ],
-                    similarities=related_similarities,
-                    instruction=(
-                        "Review these mechanically related bootstrap candidates and propose "
-                        "merge, alias, parent-child, or keep-separate guidance without "
-                        "auto-approving resources."
-                    ),
-                )
-            )
-        return payloads
 
     def _score_candidate_pair(
         self,

@@ -40,7 +40,7 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 → △ AIによる候補整理
   拾った単語や言い回しを AI に整理させる
   文書全体は渡さず、候補語・短い周辺文・見出し程度だけを渡す
-  queue 側の LLM payload 設計はあるが、bootstrap 語彙候補向けの LLM 整理は未実装
+  queue 側の LLM payload 設計はあるが、bootstrap 語彙候補向けの LLM 整理は runner 未実装
 → ★ リソース候補の作成
   概念候補 / 結果語候補 / 文型候補 / 文書読み取りルール候補を draft として作る
   `ResourceBootstrapPipeline` は実装済みだが、語彙候補は seed 依存が残る
@@ -118,6 +118,26 @@ source_text
 → AST / Rule / Link / Review / QueueHandlingPlan
 ```
 
+AI候補整理の前段は次の JSON フローで扱う。
+
+```text
+bootstrap candidates
+→ candidate similarity groups
+→ AI review input
+→ LLM
+→ AI candidate suggestions
+→ human review
+→ approved resource reflection
+```
+
+- `AICandidateReviewInput` は similarity group 単位を基本に、小さな候補集合だけを LLM へ渡す
+- `AICandidateSuggestion` / `AICandidateSuggestionBatch` は AI整理案であり、正本 resource ではない
+- AI整理案は必ず schema validation し、そのまま信用しない
+- 人間確認ではスキーマ自体は変えず、`status` と必要 field を更新する
+- `approved` / `edited` になった suggestion だけが後段反映の対象になる
+- `representative_concept_id` は将来の正本 `Concept.concept_id` 候補として必須にする
+- LLM が `approved` を返しても自動承認とは見なさず、`needs_review` として扱う
+
 ## 主要コンポーネント責務
 
 - `DocumentParserService`: 文章を `DocumentBlock` 群へ分解する
@@ -136,7 +156,9 @@ source_text
 - `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
 - `CandidateSimilarityService`: seed なし bootstrap で分散した concept candidate に対して、正規化一致・部分包含・構成語一致・role 一致・evidence 近接から `CandidateSimilarity` / `CandidateSimilarityGroup` を作る。自動統合はせず、AI補助と人間確認の前段整理だけを担当する
+- `AICandidateReviewInputBuilder`: `ConceptCandidate` / `BootstrapReviewItem` / `CandidateSimilarity` / `CandidateSimilarityGroup` から LLM 向けの `AICandidateReviewInput` を作る。warning は `warning_label` に圧縮し、evidence は短く切って渡す
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
+- `AICandidateSuggestionValidator`: LLM 出力 JSON を `AICandidateSuggestionBatch` として検証し、未知 `source_candidate_ids`、空の `representative_concept_id`、不正 JSON、`approved` status の丸めを扱う
 - `ApprovedResourceApplyService`: `status=approved` の candidate だけを正本 resource へ反映する。既存 ID は上書きせず、dry-run を既定にする
 - `ResourceDraftWriter`: draft candidate を `resources/bootstrap/...` 配下へ JSON 出力する
 - `BootstrapDraftCompiler`: bootstrap candidate JSON と approved resource を merge し、approved resource を変更せず temporary resource を生成する

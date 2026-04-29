@@ -20,6 +20,7 @@ class ResourceDraftWriter:
             "profile_rule_candidates.json": result.profile_rule_candidates,
             "candidate_similarities.json": result.candidate_similarities,
             "candidate_similarity_groups.json": result.candidate_similarity_groups,
+            "ai_candidate_review_inputs.json": result.ai_candidate_review_inputs,
             "bootstrap_review_items.json": result.review_items,
         }
         for filename, payload in payloads.items():

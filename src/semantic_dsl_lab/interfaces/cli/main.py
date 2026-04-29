@@ -2,11 +2,27 @@ import argparse
 import json
 from pathlib import Path
 
+from pydantic import BaseModel
+
 from semantic_dsl_lab.config import RESOURCES_DIR
-from semantic_dsl_lab.models.bootstrap import ApplyResult, DraftEvaluationResult
+from semantic_dsl_lab.models.bootstrap import (
+    AICandidateReviewInput,
+    ApplyResult,
+    BootstrapReviewItem,
+    CandidateSimilarity,
+    CandidateSimilarityGroup,
+    ConceptCandidate,
+    DraftEvaluationResult,
+)
 from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
+from semantic_dsl_lab.services.ai_candidate_review_input_builder import (
+    AICandidateReviewInputBuilder,
+)
+from semantic_dsl_lab.services.ai_candidate_suggestion_validator import (
+    AICandidateSuggestionValidator,
+)
 from semantic_dsl_lab.services.approved_resource_apply_service import (
     ApprovedResourceApplyService,
 )
@@ -89,6 +105,46 @@ def _print_document_diff_summary(summary: dict[str, int]) -> None:
     print(f"- ast removed: {summary.get('ast_removed', 0)}")
 
 
+def _load_model_list[T: BaseModel](path: Path, model_class: type[T]) -> list[T]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [model_class.model_validate(item) for item in data]
+
+
+def _load_bootstrap_review_inputs(bootstrap_output_dir: Path) -> tuple[
+    list[ConceptCandidate],
+    list[BootstrapReviewItem],
+    list[CandidateSimilarity],
+    list[CandidateSimilarityGroup],
+]:
+    return (
+        _load_model_list(bootstrap_output_dir / "concept_candidates.json", ConceptCandidate),
+        _load_model_list(bootstrap_output_dir / "bootstrap_review_items.json", BootstrapReviewItem),
+        _load_model_list(bootstrap_output_dir / "candidate_similarities.json", CandidateSimilarity),
+        _load_model_list(
+            bootstrap_output_dir / "candidate_similarity_groups.json",
+            CandidateSimilarityGroup,
+        ),
+    )
+
+
+def _print_ai_review_input_summary(summary: dict[str, int]) -> None:
+    print("AI review input result:")
+    print(f"- inputs: {summary.get('inputs', 0)}")
+    print(f"- candidates_included: {summary.get('candidates_included', 0)}")
+    print(f"- similarity_groups_used: {summary.get('similarity_groups_used', 0)}")
+    print(f"- ungrouped_batches: {summary.get('ungrouped_batches', 0)}")
+
+
+def _print_ai_suggestion_validation_summary(summary: dict[str, int]) -> None:
+    print("AI suggestion validation result:")
+    print(f"- batches: {summary.get('batches', 0)}")
+    print(f"- valid_batches: {summary.get('valid_batches', 0)}")
+    print(f"- partial_batches: {summary.get('partial_batches', 0)}")
+    print(f"- invalid_batches: {summary.get('invalid_batches', 0)}")
+    print(f"- accepted_suggestions: {summary.get('accepted_suggestions', 0)}")
+    print(f"- invalid_items: {summary.get('invalid_items', 0)}")
+
+
 def main() -> None:
     """最小の手動確認用 CLI。"""
     parser = argparse.ArgumentParser()
@@ -100,6 +156,8 @@ def main() -> None:
             "compile-draft",
             "evaluate-draft",
             "apply-approved",
+            "build-ai-review-input",
+            "validate-ai-suggestions",
             "diff-documents",
         ],
     )
@@ -135,6 +193,10 @@ def main() -> None:
     parser.add_argument("--new")
     parser.add_argument("--old-resources")
     parser.add_argument("--new-resources")
+    parser.add_argument("--input-file")
+    parser.add_argument("--review-input-file")
+    parser.add_argument("--max-candidates-per-input", type=int, default=10)
+    parser.add_argument("--max-inputs", type=int)
     parser.add_argument("--include-candidates", action="store_true")
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
@@ -207,6 +269,82 @@ def main() -> None:
                 indent=2,
             )
         )
+        return
+
+    if args.command == "build-ai-review-input":
+        if args.bootstrap_dir is None or args.output_dir is None:
+            raise SystemExit(
+                "--bootstrap-dir and --output-dir are required for build-ai-review-input"
+            )
+        concept_candidates, review_items, candidate_similarities, candidate_similarity_groups = (
+            _load_bootstrap_review_inputs(Path(args.bootstrap_dir))
+        )
+        inputs = AICandidateReviewInputBuilder(
+            max_candidates_per_input=args.max_candidates_per_input
+        ).build_inputs(
+            concept_candidates=concept_candidates,
+            review_items=review_items,
+            similarities=candidate_similarities,
+            similarity_groups=candidate_similarity_groups,
+            max_inputs=args.max_inputs,
+        )
+        output_dir = Path(args.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "ai_review_inputs.json").write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in inputs],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        summary = {
+            "inputs": len(inputs),
+            "candidates_included": sum(len(item.candidates) for item in inputs),
+            "similarity_groups_used": sum(1 for item in inputs if item.group_id is not None),
+            "ungrouped_batches": sum(1 for item in inputs if item.group_id is None),
+        }
+        (output_dir / "ai_review_input_summary.json").write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        _print_ai_review_input_summary(summary)
+        return
+
+    if args.command == "validate-ai-suggestions":
+        if args.input_file is None or args.review_input_file is None or args.output_dir is None:
+            raise SystemExit(
+                "--input-file, --review-input-file and --output-dir are required for "
+                "validate-ai-suggestions"
+            )
+        review_inputs = _load_model_list(Path(args.review_input_file), AICandidateReviewInput)
+        validated = AICandidateSuggestionValidator().validate_json(
+            Path(args.input_file).read_text(encoding="utf-8"),
+            review_inputs=review_inputs,
+        )
+        output_dir = Path(args.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "ai_suggestions_validated.json").write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in validated],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        summary = {
+            "batches": len(validated),
+            "valid_batches": sum(1 for item in validated if item.status == "valid"),
+            "partial_batches": sum(1 for item in validated if item.status == "partial"),
+            "invalid_batches": sum(1 for item in validated if item.status == "invalid"),
+            "accepted_suggestions": sum(len(item.suggestions) for item in validated),
+            "invalid_items": sum(len(item.invalid_items) for item in validated),
+        }
+        (output_dir / "ai_suggestion_validation_summary.json").write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        _print_ai_suggestion_validation_summary(summary)
         return
 
     bootstrap_pipeline = ResourceBootstrapPipeline()

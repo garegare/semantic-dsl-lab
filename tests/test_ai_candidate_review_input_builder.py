@@ -1,0 +1,206 @@
+from typing import Literal
+
+from semantic_dsl_lab.models.bootstrap import (
+    BootstrapReviewItem,
+    CandidateSimilarity,
+    CandidateSimilarityGroup,
+    CandidateWarning,
+    ConceptCandidate,
+)
+from semantic_dsl_lab.services.ai_candidate_review_input_builder import (
+    AICandidateReviewInputBuilder,
+)
+
+
+def _candidate(
+    candidate_id: str,
+    surface: str,
+    *,
+    review_priority: int = 0,
+    parent_candidate_id: str | None = None,
+    candidate_relation: Literal[
+        "part_of",
+        "alias_of",
+        "alias_candidate",
+        "subspan_of",
+        "granularity_of",
+    ]
+    | None = None,
+    evidence: list[str] | None = None,
+    warnings: list[CandidateWarning] | None = None,
+) -> ConceptCandidate:
+    return ConceptCandidate(
+        candidate_id=candidate_id,
+        surface=surface,
+        suggested_concept_id=f"C_{candidate_id}",
+        suggested_type="entity",
+        aliases=[surface.upper()],
+        source_fragment_ids=[f"AF-{candidate_id}"],
+        source_block_ids=[f"B-{candidate_id}"],
+        evidence=evidence or [f"{candidate_id}:prefix:{surface} を確認してください。"],
+        roles=["object"],
+        heading_paths=[["Security", surface]],
+        occurrence_count=1,
+        confidence=0.8,
+        review_priority=review_priority,
+        parent_candidate_id=parent_candidate_id,
+        candidate_relation=candidate_relation,
+        warnings=warnings or [],
+    )
+
+
+def _review_item(
+    candidate_id: str,
+    priority: int,
+    warning_label: str | None = None,
+) -> BootstrapReviewItem:
+    return BootstrapReviewItem(
+        review_id=f"BR-{candidate_id}",
+        candidate_type="concept",
+        candidate_id=candidate_id,
+        source_text=candidate_id,
+        suggestion=candidate_id,
+        review_priority=priority,
+        warnings=(
+            [
+                CandidateWarning(
+                    warning_id=f"W-{candidate_id}",
+                    candidate_id=candidate_id,
+                    fragment_id="AF-001",
+                    warning_label=warning_label,
+                    message=warning_label,
+                )
+            ]
+            if warning_label is not None
+            else []
+        ),
+    )
+
+
+def test_build_inputs_uses_similarity_group() -> None:
+    candidates = [_candidate("CC-001", "token"), _candidate("CC-002", "トークン")]
+    review_items = [_review_item("CC-001", 9), _review_item("CC-002", 8)]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="alias_candidate",
+            score=0.91,
+            reasons=["same_normalization_cluster"],
+        )
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002"],
+            representative_candidate_id="CC-001",
+            group_type="alias_candidate",
+            score=0.91,
+        )
+    ]
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=10).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert len(inputs) == 1
+    assert inputs[0].group_id == "CSG-001"
+    assert {item.candidate_id for item in inputs[0].candidates} == {"CC-001", "CC-002"}
+
+
+def test_build_inputs_respects_max_candidates_per_input() -> None:
+    candidates = [
+        _candidate("CC-001", "token", review_priority=10),
+        _candidate(
+            "CC-002",
+            "access token",
+            review_priority=8,
+            parent_candidate_id="CC-001",
+            candidate_relation="part_of",
+        ),
+        _candidate("CC-003", "secret", review_priority=7),
+        _candidate("CC-004", "credential", review_priority=6),
+    ]
+    review_items = [
+        _review_item("CC-001", 10),
+        _review_item("CC-002", 8),
+        _review_item("CC-003", 7),
+        _review_item("CC-004", 6),
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002", "CC-003", "CC-004"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.7,
+        )
+    ]
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=2).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=groups,
+    )
+
+    assert inputs
+    assert all(len(item.candidates) <= 2 for item in inputs)
+
+
+def test_build_inputs_compresses_warning_labels_and_evidence_texts() -> None:
+    candidates = [
+        _candidate(
+            "CC-001",
+            "token",
+            evidence=["CC-001:very-long-prefix:" + ("a" * 200)],
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-001",
+                    candidate_id="CC-001",
+                    fragment_id="AF-001",
+                    warning_label="weak_candidate",
+                    message="weak",
+                )
+            ],
+        )
+    ]
+    review_items = [_review_item("CC-001", 9, warning_label="partial_candidate")]
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=10).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    candidate = inputs[0].candidates[0]
+    assert candidate.warnings == ["weak_candidate", "partial_candidate"]
+    assert candidate.evidence_texts
+    assert len(candidate.evidence_texts[0]) <= 120
+
+
+def test_build_inputs_keeps_parent_and_child_in_same_input() -> None:
+    parent = _candidate("CC-001", "token", review_priority=9)
+    child = _candidate(
+        "CC-002",
+        "access token",
+        review_priority=4,
+        parent_candidate_id="CC-001",
+        candidate_relation="part_of",
+    )
+    review_items = [_review_item("CC-001", 9), _review_item("CC-002", 4)]
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=2).build_inputs(
+        concept_candidates=[parent, child],
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert len(inputs) == 1
+    assert {item.candidate_id for item in inputs[0].candidates} == {"CC-001", "CC-002"}

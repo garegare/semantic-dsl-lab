@@ -64,6 +64,12 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - 類似候補は自動で統合しない
 - 類似候補の整理では理由と evidence を必ず残す
 - 類似候補の整理結果を approved resource へ直接反映しない
+- AI整理案から approved resource へ自動反映しない
+- LLM出力は必ず schema validation する
+- LLMが `approved` を返しても `needs_review` として扱う
+- `representative_concept_id` を必須にする
+- `source_candidate_ids` を必ず保持する
+- 人間確認ではスキーマを変えず、`status` / fields を更新する
 - `status=candidate` の draft を approved resource に反映しない
 - approved resource への書き込みは dry-run を基本にし、明示 write のときだけ実行する
 - bootstrap / extract を別系統として固定せず、`FullPipeline` の部分実行として整合させる
