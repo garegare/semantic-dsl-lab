@@ -13,6 +13,10 @@ from semantic_dsl_lab.models.bootstrap import (
 class AICandidateSuggestionValidator:
     """LLM が返した AI整理案 JSON を検証する。"""
 
+    EMPTY_SUGGESTIONS_MESSAGE = (
+        "LLM output produced no suggestions after repair; send input to human review."
+    )
+
     def validate_json(
         self,
         payload: str,
@@ -99,6 +103,7 @@ class AICandidateSuggestionValidator:
                 }
             )
             raw_suggestions = []
+        raw_suggestions_empty = len(raw_suggestions) == 0
         if input_id not in candidate_ids_by_input_id:
             invalid_items.append(
                 {
@@ -166,8 +171,19 @@ class AICandidateSuggestionValidator:
                 suggestion.status = "needs_review"
             suggestions.append(suggestion)
 
+        if raw_suggestions_empty:
+            invalid_items.append(
+                {
+                    "kind": "empty_suggestions",
+                    "reason_code": "empty_suggestions",
+                    "message": self.EMPTY_SUGGESTIONS_MESSAGE,
+                }
+            )
+
         status: Literal["valid", "partial", "invalid"] = "valid"
-        if invalid_items and suggestions:
+        if any(item.get("kind") == "empty_suggestions" for item in invalid_items):
+            status = "partial"
+        elif invalid_items and suggestions:
             status = "partial"
         elif invalid_items and not suggestions:
             status = "invalid"

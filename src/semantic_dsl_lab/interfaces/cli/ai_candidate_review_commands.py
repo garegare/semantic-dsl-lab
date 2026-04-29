@@ -34,7 +34,10 @@ def run_ai_candidate_review_command(args: object) -> None:
     else:
         raise SystemExit(f"unsupported backend: {backend_name}")
 
-    artifacts = AICandidateLLMRunner(backend=backend).run(
+    artifacts = AICandidateLLMRunner(
+        backend=backend,
+        max_retries=int(getattr(args, "max_retries", 1)),
+    ).run(
         review_inputs=review_inputs,
         prompt_template=prompt_template,
     )
@@ -62,6 +65,14 @@ def run_ai_candidate_review_command(args: object) -> None:
             len(item.suggestions) for item in artifacts.validated_batches
         ),
         "invalid_items": sum(len(item.invalid_items) for item in artifacts.validated_batches),
+        "empty_suggestion_batches": sum(
+            1
+            for item in artifacts.validated_batches
+            if any(
+                invalid_item.get("kind") == "empty_suggestions"
+                for invalid_item in item.invalid_items
+            )
+        ),
     }
     _write_json(
         output_dir / "ai_suggestion_validation_summary.json",
@@ -83,6 +94,19 @@ def run_ai_candidate_review_command(args: object) -> None:
     print(
         "- validation_invalid_batches: "
         f"{artifacts.summary.get('validation_invalid_batches', 0)}"
+    )
+    print(
+        "- empty_suggestion_batches: "
+        f"{artifacts.summary.get('empty_suggestion_batches', 0)}"
+    )
+    print(
+        "- needs_manual_review_batches: "
+        f"{artifacts.summary.get('needs_manual_review_batches', 0)}"
+    )
+    print(f"- retries_attempted: {artifacts.summary.get('retries_attempted', 0)}")
+    print(
+        "- retry_recovered_batches: "
+        f"{artifacts.summary.get('retry_recovered_batches', 0)}"
     )
     print(f"- backend: {artifacts.summary.get('backend')}")
     print(f"- model: {artifacts.summary.get('model')}")

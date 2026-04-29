@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from semantic_dsl_lab.interfaces.cli.main import main
+from semantic_dsl_lab.models.bootstrap import AICandidateLLMRawResponse, AICandidateReviewInput
 
 
 def _write_bootstrap_review_files(bootstrap_dir: Path) -> None:
@@ -482,3 +484,209 @@ def test_run_ai_candidate_review_cli_with_mock_backend_outputs_json(
     summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
     assert summary["backend"] == "mock"
     assert summary["validation_valid_batches"] == 1
+
+
+def test_run_ai_candidate_review_cli_marks_empty_suggestions_partial(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "token",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        }
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    def _empty_generate(
+        self: Any,
+        prompt: str,
+        *,
+        review_input: AICandidateReviewInput,
+        prompt_hash: str,
+    ) -> AICandidateLLMRawResponse:
+        del self, prompt, prompt_hash
+        return AICandidateLLMRawResponse(
+            backend="mock",
+            model="mock-empty",
+            input_id=review_input.input_id,
+            group_id=review_input.group_id,
+            prompt_hash="hash",
+            raw_text=json.dumps({"decisions": []}, ensure_ascii=False),
+            created_at="2026-04-29T00:00:00+00:00",
+            status="ok",
+        )
+
+    monkeypatch.setattr(
+        "semantic_dsl_lab.services.ai_candidate_llm_runner.MockAICandidateLLMBackend.generate",
+        _empty_generate,
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+            "--max-inputs",
+            "1",
+        ],
+    )
+
+    main()
+
+    validated = json.loads(
+        (output_dir / "ai_suggestions_validated.json").read_text(encoding="utf-8")
+    )
+    validation_summary = json.loads(
+        (output_dir / "ai_suggestion_validation_summary.json").read_text(encoding="utf-8")
+    )
+    run_summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
+    assert validated[0]["status"] == "partial"
+    assert validated[0]["invalid_items"][0]["reason_code"] == "empty_suggestions"
+    assert validation_summary["partial_batches"] == 1
+    assert validation_summary["empty_suggestion_batches"] == 1
+    assert run_summary["empty_suggestion_batches"] == 1
+    assert run_summary["needs_manual_review_batches"] == 1
+
+
+def test_run_ai_candidate_review_cli_retries_and_recovers(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "token",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        },
+                        {
+                            "candidate_id": "CC-002",
+                            "surface": "トークン",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        },
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+    call_count = {"value": 0}
+
+    def _retry_then_recover_generate(
+        self: Any,
+        prompt: str,
+        *,
+        review_input: AICandidateReviewInput,
+        prompt_hash: str,
+    ) -> AICandidateLLMRawResponse:
+        del self, prompt, prompt_hash
+        call_count["value"] += 1
+        raw_text = (
+            json.dumps({"decisions": []}, ensure_ascii=False)
+            if call_count["value"] == 1
+            else json.dumps(
+                {
+                    "decisions": [
+                        {
+                            "suggestion_type": "concept_group",
+                            "representative_candidate_id": "CC-001",
+                            "merge_candidate_ids": ["CC-002"],
+                            "separate_candidate_ids": [],
+                            "review_notes": ["retry recovered"],
+                            "confidence": 0.7,
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+            )
+        )
+        return AICandidateLLMRawResponse(
+            backend="mock",
+            model="mock-retry",
+            input_id=review_input.input_id,
+            group_id=review_input.group_id,
+            prompt_hash="hash",
+            raw_text=raw_text,
+            created_at="2026-04-29T00:00:00+00:00",
+            status="ok",
+        )
+
+    monkeypatch.setattr(
+        "semantic_dsl_lab.services.ai_candidate_llm_runner.MockAICandidateLLMBackend.generate",
+        _retry_then_recover_generate,
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+            "--max-inputs",
+            "1",
+            "--max-retries",
+            "1",
+        ],
+    )
+
+    main()
+
+    raw_responses = json.loads(
+        (output_dir / "ai_llm_raw_responses.json").read_text(encoding="utf-8")
+    )
+    run_summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
+    assert call_count["value"] == 2
+    assert len(raw_responses) == 2
+    assert raw_responses[0]["attempt"] == 1
+    assert raw_responses[1]["attempt"] == 2
+    assert raw_responses[1]["retry_triggered_by"] == "empty_suggestions"
+    assert run_summary["validation_valid_batches"] == 1
+    assert run_summary["retries_attempted"] == 1
+    assert run_summary["retry_recovered_batches"] == 1

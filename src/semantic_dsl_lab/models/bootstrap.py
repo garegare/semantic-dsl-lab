@@ -324,6 +324,8 @@ class AICandidateLLMRawResponse(BaseModel):
     raw_text: str
     raw_json: dict[str, Any] | list[Any] | None = None
     created_at: str
+    attempt: int = 1
+    retry_triggered_by: str | None = None
     status: Literal["ok", "error"] = "ok"
     error_message: str | None = None
 

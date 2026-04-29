@@ -149,5 +149,8 @@ def test_repair_unparsed_raw_text_becomes_invalid_batch() -> None:
         review_inputs=[_review_input()],
     )
 
-    assert validated[0].status == "invalid"
-    assert validated[0].invalid_items[0]["kind"] == "invalid_suggestions"
+    assert validated[0].status == "partial"
+    assert any(
+        item.get("reason_code") == "empty_suggestions"
+        for item in validated[0].invalid_items
+    )

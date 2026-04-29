@@ -220,6 +220,7 @@ def _print_ai_suggestion_validation_summary(summary: Mapping[str, object]) -> No
     print(f"- valid_batches: {summary.get('valid_batches', 0)}")
     print(f"- partial_batches: {summary.get('partial_batches', 0)}")
     print(f"- invalid_batches: {summary.get('invalid_batches', 0)}")
+    print(f"- empty_suggestion_batches: {summary.get('empty_suggestion_batches', 0)}")
     print(f"- accepted_suggestions: {summary.get('accepted_suggestions', 0)}")
     print(f"- invalid_items: {summary.get('invalid_items', 0)}")
 
@@ -280,6 +281,7 @@ def main() -> None:
     parser.add_argument("--model")
     parser.add_argument("--ollama-url")
     parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--max-retries", type=int, default=1)
     parser.add_argument("--max-candidates-per-input", type=int, default=10)
     parser.add_argument("--max-inputs", type=int)
     parser.add_argument("--include-candidates", action="store_true")
@@ -446,6 +448,14 @@ def main() -> None:
             "valid_batches": sum(1 for item in validated if item.status == "valid"),
             "partial_batches": sum(1 for item in validated if item.status == "partial"),
             "invalid_batches": sum(1 for item in validated if item.status == "invalid"),
+            "empty_suggestion_batches": sum(
+                1
+                for item in validated
+                if any(
+                    invalid_item.get("kind") == "empty_suggestions"
+                    for invalid_item in item.invalid_items
+                )
+            ),
             "accepted_suggestions": sum(len(item.suggestions) for item in validated),
             "invalid_items": sum(len(item.invalid_items) for item in validated),
         }

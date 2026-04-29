@@ -5,6 +5,7 @@ import pytest
 
 from semantic_dsl_lab.models.bootstrap import (
     AICandidateInputCandidate,
+    AICandidateLLMRawResponse,
     AICandidateReviewInput,
 )
 from semantic_dsl_lab.services.ai_candidate_llm_runner import (
@@ -53,6 +54,102 @@ def test_mock_runner_generates_validated_artifacts() -> None:
         == ["CC-001", "CC-002"]
     )
     assert artifacts.summary["validation_valid_batches"] == 1
+
+
+def test_runner_marks_empty_suggestion_batches_for_manual_review() -> None:
+    class _EmptyDecisionBackend:
+        def generate(
+            self,
+            prompt: str,
+            *,
+            review_input: AICandidateReviewInput,
+            prompt_hash: str,
+        ) -> AICandidateLLMRawResponse:
+            del prompt, prompt_hash
+            return AICandidateLLMRawResponse(
+                backend="mock",
+                model="mock-empty",
+                input_id=review_input.input_id,
+                group_id=review_input.group_id,
+                prompt_hash="hash",
+                raw_text=json.dumps({"decisions": []}, ensure_ascii=False),
+                created_at="2026-04-29T00:00:00+00:00",
+                status="ok",
+            )
+
+    runner = AICandidateLLMRunner(backend=_EmptyDecisionBackend())
+    artifacts = runner.run(
+        review_inputs=[_review_input()],
+        prompt_template="Prompt\n\n{{INPUT_JSON}}",
+    )
+
+    assert artifacts.validated_batches[0].status == "partial"
+    assert artifacts.validated_batches[0].invalid_items[0]["reason_code"] == "empty_suggestions"
+    assert artifacts.summary["validation_partial_batches"] == 1
+    assert artifacts.summary["empty_suggestion_batches"] == 1
+    assert artifacts.summary["needs_manual_review_batches"] == 1
+
+
+def test_runner_retries_once_and_recovers_from_empty_suggestions() -> None:
+    class _RetryThenRecoverBackend:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def generate(
+            self,
+            prompt: str,
+            *,
+            review_input: AICandidateReviewInput,
+            prompt_hash: str,
+        ) -> AICandidateLLMRawResponse:
+            del prompt, prompt_hash
+            self.calls += 1
+            raw_text = (
+                json.dumps({"decisions": []}, ensure_ascii=False)
+                if self.calls == 1
+                else json.dumps(
+                    {
+                        "decisions": [
+                            {
+                                "suggestion_type": "concept_group",
+                                "representative_candidate_id": "CC-001",
+                                "merge_candidate_ids": ["CC-002"],
+                                "separate_candidate_ids": [],
+                                "review_notes": ["retry recovered"],
+                                "confidence": 0.8,
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            return AICandidateLLMRawResponse(
+                backend="mock",
+                model="mock-retry",
+                input_id=review_input.input_id,
+                group_id=review_input.group_id,
+                prompt_hash="hash",
+                raw_text=raw_text,
+                created_at="2026-04-29T00:00:00+00:00",
+                status="ok",
+            )
+
+    backend = _RetryThenRecoverBackend()
+    runner = AICandidateLLMRunner(backend=backend, max_retries=1)
+    artifacts = runner.run(
+        review_inputs=[_review_input()],
+        prompt_template="Prompt\n\n{{INPUT_JSON}}",
+    )
+
+    assert backend.calls == 2
+    assert len(artifacts.raw_responses) == 2
+    assert artifacts.raw_responses[0].attempt == 1
+    assert artifacts.raw_responses[1].attempt == 2
+    assert artifacts.raw_responses[1].retry_triggered_by == "empty_suggestions"
+    assert artifacts.validated_batches[0].status == "valid"
+    assert artifacts.summary["retries_attempted"] == 1
+    assert artifacts.summary["retry_recovered_batches"] == 1
+    assert artifacts.summary["empty_suggestion_batches"] == 0
 
 
 def test_render_prompt_appends_input_when_placeholder_missing() -> None:

@@ -245,6 +245,12 @@ bootstrap candidates
 
 `run-ai-candidate-review` は `ai_review_inputs.json` を LLM backend に流し、raw 保存 → repair/normalize → validate までを一括で行う。validated suggestion でも正本ではなく、approved resource 反映は別工程の人間確認後に限る。
 
+軽い再試行:
+
+- backend error または `empty_suggestions` のときだけ `--max-retries` 回まで再試行する
+- 再試行しても改善しない batch は `partial` / `invalid` のまま人間確認へ回す
+- `ai_llm_raw_responses.json` には retry attempt も含めて保存する
+
 出力ファイル:
 
 - `ai_llm_raw_responses.json`: backend ごとの raw response。失敗時も error response として保存する
@@ -253,6 +259,12 @@ bootstrap candidates
 - `ai_suggestion_validation_summary.json`: valid / partial / invalid 集計
 - `ai_llm_run_summary.json`: backend / model / raw error 数を含む実行集計
 
+empty batch の扱い:
+
+- repair 後に `suggestions=[]` になった batch は `valid` にしない
+- validator は `reason_code=empty_suggestions` を付けて `partial` に倒す
+- `empty_suggestion_batches` / `needs_manual_review_batches` を summary に出し、人間確認へ回す
+
 mock backend 例:
 
 ```bash
@@ -260,6 +272,7 @@ python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
   --review-input-file /tmp/semantic-dsl-ai-review-input/ai_review_inputs.json \
   --prompt-file prompts/ai_candidate_review_prompt.md \
   --backend mock \
+  --max-retries 1 \
   --output-dir /tmp/semantic-dsl-ai-review-run \
   --max-inputs 2
 ```
@@ -274,6 +287,7 @@ python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
   --model qwen3.5:4b \
   --ollama-url http://localhost:11434/api/generate \
   --timeout 120 \
+  --max-retries 1 \
   --output-dir /tmp/semantic-dsl-ai-review-run \
   --max-inputs 2
 ```
