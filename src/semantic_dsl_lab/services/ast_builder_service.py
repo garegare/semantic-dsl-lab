@@ -18,6 +18,7 @@ from semantic_dsl_lab.models.ast import (
 )
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
 from semantic_dsl_lab.models.template import TemplateBinding, TemplateMatchResult
+from semantic_dsl_lab.services.ast_metadata_service import AstMetadataService
 
 
 class AstBuilderService:
@@ -51,6 +52,8 @@ class AstBuilderService:
         ]
         return AstNodeProvenance(
             source_fragment_id=fragment.fragment_id,
+            source_fragment_key=fragment.fragment_key,
+            source_fingerprint=fragment.source_fingerprint,
             source_block_id=fragment.source_block_ids[0] if fragment.source_block_ids else None,
             span=span,
             evidence_refs=list(dict.fromkeys(evidence_refs)),
@@ -212,26 +215,24 @@ class AstBuilderService:
             unresolved.extend(missing)
             if unresolved:
                 return None, list(dict.fromkeys(unresolved))
-            return (
-                ExceptNode(
-                    op="EXCEPT",
+            except_node = ExceptNode(
+                op="EXCEPT",
+                provenance=self._build_provenance(
+                    fragment,
+                    raw_fragments,
+                    [bindings["exception_target"]],
+                ),
+                target=TargetNode(
+                    op="TARGET",
                     provenance=self._build_provenance(
                         fragment,
                         raw_fragments,
                         [bindings["exception_target"]],
                     ),
-                    target=TargetNode(
-                        op="TARGET",
-                        provenance=self._build_provenance(
-                            fragment,
-                            raw_fragments,
-                            [bindings["exception_target"]],
-                        ),
-                        concept=bindings["exception_target"].value,
-                    ),
+                    concept=bindings["exception_target"].value,
                 ),
-                [],
             )
+            return AstMetadataService.assign_metadata(except_node, fragment), []
 
         if match_result.template_id in {"T001", "T004", "T005", "T006", "T008", "T009"}:
             required = {
@@ -275,15 +276,13 @@ class AstBuilderService:
             )
             rule_node = self._build_rule_node(rule_op, fragment, raw_fragments, bindings)
             when_bindings = list(bindings.values())
-            return (
-                WhenNode(
-                    op="WHEN",
-                    provenance=self._build_provenance(fragment, raw_fragments, when_bindings),
-                    condition=condition,
-                    rule=rule_node,
-                ),
-                [],
+            when_node = WhenNode(
+                op="WHEN",
+                provenance=self._build_provenance(fragment, raw_fragments, when_bindings),
+                condition=condition,
+                rule=rule_node,
             )
+            return AstMetadataService.assign_metadata(when_node, fragment), []
 
         if match_result.template_id in {"T002", "T007"}:
             rule_op = {"T002": "MAY", "T007": "SHOULD"}[match_result.template_id]
@@ -294,10 +293,8 @@ class AstBuilderService:
             unresolved.extend(missing)
             if unresolved:
                 return None, list(dict.fromkeys(unresolved))
-            return (
-                self._build_rule_node(rule_op, fragment, raw_fragments, bindings),
-                [],
-            )
+            rule_node = self._build_rule_node(rule_op, fragment, raw_fragments, bindings)
+            return AstMetadataService.assign_metadata(rule_node, fragment), []
 
         if match_result.template_id is not None and match_result.template_id.startswith(
             "T_DRAFT_"
@@ -317,19 +314,17 @@ class AstBuilderService:
                     if rule_op_binding is not None and rule_op_binding.value == "MUST_NOT"
                     else "SHALL"
                 )
-                return (
-                    WhenNode(
-                        op="WHEN",
-                        provenance=self._build_provenance(
-                            fragment,
-                            raw_fragments,
-                            list(bindings.values()),
-                        ),
-                        condition=condition,
-                        rule=self._build_rule_node(rule_op, fragment, raw_fragments, bindings),
+                when_node = WhenNode(
+                    op="WHEN",
+                    provenance=self._build_provenance(
+                        fragment,
+                        raw_fragments,
+                        list(bindings.values()),
                     ),
-                    [],
+                    condition=condition,
+                    rule=self._build_rule_node(rule_op, fragment, raw_fragments, bindings),
                 )
+                return AstMetadataService.assign_metadata(when_node, fragment), []
             if any(
                 marker in match_result.template_id
                 for marker in ("_SHALL_", "_MUST_NOT_", "_SHOULD_", "_MAY_")
@@ -348,9 +343,9 @@ class AstBuilderService:
                     ("_MAY_", "MAY"),
                 ):
                     if marker in match_result.template_id:
-                        return (
-                            self._build_rule_node(rule_op, fragment, raw_fragments, bindings),
-                            [],
+                        rule_node = self._build_rule_node(
+                            rule_op, fragment, raw_fragments, bindings
                         )
+                        return AstMetadataService.assign_metadata(rule_node, fragment), []
 
         return None, ["unsupported_template"]

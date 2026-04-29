@@ -15,6 +15,10 @@ class Rule(BaseModel):
     source_refs: list[str] = Field(default_factory=list)
     source_text: str
     fragment_id: str | None = None
+    fragment_key: str | None = None
+    source_fingerprint: str | None = None
+    ast_id: str | None = None
+    ast_key: str | None = None
     ast: AstNode
     dsl: str = ""
     confidence: float = 0.0

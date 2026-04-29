@@ -50,6 +50,11 @@ class Fragment(BaseModel):
     source_ref: str
     text: str
     status: str = "active"
+    sequence: int = 0
+    content_key: str = ""
+    location_key: str = ""
+    fragment_key: str = ""
+    source_fingerprint: str = ""
 
 
 class RawFragment(Fragment):
@@ -64,9 +69,6 @@ class RawFragment(Fragment):
     source_block_id: str | None = None
     heading_path: list[str] = Field(default_factory=list)
     parent_fragment_id: str | None = None
-    sequence: int
-
-
 class ContextWindow(BaseModel):
     """analysis_fragment の前後関係。"""
 

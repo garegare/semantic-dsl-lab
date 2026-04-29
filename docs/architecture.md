@@ -11,9 +11,11 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 
 - `DocumentBlock` 層で文書を正規化する
 - `Fragment` 層で分割と文脈付けを行う
+- `FragmentDiff` 層で文書表現差分を扱う
 - `Normalization` 層で concept / result / template / profile / extract をまたぐ名寄せ cluster を管理する
 - `CandidateGraph` 層で辞書一致と特徴量を集約する
 - `AST` 層で `WHEN / EVENT / STATE / COUNT / CONSECUTIVE / EXCEPT / TARGET / SHALL / MAY / MUST_NOT / SHOULD / UPDATE / SET / CLEAR` の正準構造に変換する
+- `AstDiff` 層で意味差分を扱う
 - `Rule` / `Link` 層で保存と追跡を可能にする
 - `Review` / `fallback` 層で人間確認へ流す
 - `ResourceBootstrap` 層で concept / result / template / profile の draft 候補を作る
@@ -76,11 +78,13 @@ source_text
 → DocumentParser
 → DocumentValidation
 → FragmentService
+→ DocumentDiffPipeline では `fragment_key` / `source_fingerprint` で旧新 Fragment を照合
 → FragmentValidation
 → ParseService
 → CandidateGraphService
 → TemplateMatchService
 → AstBuilderService
+→ DocumentDiffPipeline では `ast_key` で旧新 AST を照合
 → ConfidenceService
 → RuleService
 → DslRendererService / RegenerationService
@@ -119,6 +123,8 @@ source_text
 - `DocumentParserService`: 文章を `DocumentBlock` 群へ分解する
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
 - `FragmentService`: `base_profile` と `document_profile` から `RawFragment` / `AnalysisFragment` を作る
+  `fragment_id` は downstream 参照用 ID としつつ、`content_key` / `location_key` / `fragment_key` / `source_fingerprint` を同時に付与する
+  `fragment_key` は再照合用、`source_fingerprint` は本文完全一致判定用で、章移動だけでは変わらない
 - `ConceptCandidateExtractor`: 辞書未収載の概念候補を集約する
   見出し語、複合名詞 chunk、shallow role、warning を evidence ごとに集約し、`review_priority` を付ける
   `Xに Yする` / `Xは対象外` / `Xから Yする` / `Xへ Yする` / `Xとして Yする` のような助詞パターンも shallow role として拾う
@@ -142,6 +148,10 @@ source_text
 - `TemplateMatchService`: 既知テンプレートとの照合を行う
 - `TemplateMatchService`: 既知テンプレートとの照合を行う。`T009` は表意味解析の暫定 template として扱い、MVP では review 前提で使う
 - `AstBuilderService`: template binding から AST ノードを安定生成し、未解決 slot を `unresolved` として返す
+  root AST には `ast_id` / `ast_key` と source fragment metadata を持たせ、章移動や見出し変更だけでは `ast_key` が変わらないようにする
+- `FragmentDiffService`: 旧新 Fragment を比較し、`unchanged / moved / text_changed / added / removed / possibly_same` を返す
+- `AstDiffService`: 旧新 AST を比較し、`unchanged / modified / added / removed` と changed slot を返す
+- `DocumentDiffPipeline`: Fragment差分とAST差分を分離して `DocumentDiffResult` にまとめる
 - `ConfidenceService`: confidence と breakdown を算出する
 - `RuleService`: AST を `Rule` として確定し、`source_refs` / `confidence` / `unresolved` / `stage1_link_ids` を保持する
 - `DslRendererService`: AST から DSL を生成する

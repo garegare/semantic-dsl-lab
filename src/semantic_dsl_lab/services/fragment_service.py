@@ -9,6 +9,7 @@ from semantic_dsl_lab.models.fragment import (
     Span,
 )
 from semantic_dsl_lab.models.profile import BaseProfile, DocumentProfile, FragmentRule
+from semantic_dsl_lab.services.fragment_identity_service import FragmentIdentityService
 
 
 class FragmentService:
@@ -21,6 +22,9 @@ class FragmentService:
         "note",
         "unknown",
     }
+
+    def __init__(self) -> None:
+        self.identity_service = FragmentIdentityService()
 
     @staticmethod
     def _resolve_document_block_rules(
@@ -206,6 +210,7 @@ class FragmentService:
                         fragment_id=f"F-{raw_index:03d}",
                         source_ref=parse_result.source_ref,
                         text=part_text,
+                        sequence=raw_index,
                         span=Span(start=part_start, end=part_end),
                         document_profile_id=document_profile.profile_id,
                         base_profile_version=base_profile.version,
@@ -214,23 +219,47 @@ class FragmentService:
                         source_block_id=block.block_id,
                         heading_path=block.heading_path,
                         parent_fragment_id=parent_fragment_id,
-                        sequence=raw_index,
+                        content_key=self.identity_service.build_content_key(part_text),
+                        location_key=self.identity_service.build_location_key(
+                            block.heading_path,
+                            raw_index,
+                        ),
+                        source_fingerprint=self.identity_service.build_source_fingerprint(
+                            part_text
+                        ),
+                    )
+                    raw_fragment.fragment_key = self.identity_service.build_fragment_key(
+                        raw_fragment.fragment_kind,
+                        raw_fragment.content_key,
                     )
                     raw_fragments.append(raw_fragment)
                     group.append(raw_fragment)
                     raw_index += 1
 
-                analysis_fragments.append(
-                    AnalysisFragment(
-                        fragment_id=f"AF-{analysis_index:03d}",
-                        source_ref=parse_result.source_ref,
-                        text="".join(fragment.text for fragment in group),
-                        raw_fragment_ids=[fragment.fragment_id for fragment in group],
-                        source_block_ids=[block.block_id],
-                        heading_path=block.heading_path,
-                        context_window=ContextWindow(),
-                    )
+                analysis_text = "".join(fragment.text for fragment in group)
+                analysis_fragment = AnalysisFragment(
+                    fragment_id=f"AF-{analysis_index:03d}",
+                    source_ref=parse_result.source_ref,
+                    text=analysis_text,
+                    sequence=analysis_index,
+                    raw_fragment_ids=[fragment.fragment_id for fragment in group],
+                    source_block_ids=[block.block_id],
+                    heading_path=block.heading_path,
+                    context_window=ContextWindow(),
+                    content_key=self.identity_service.build_content_key(analysis_text),
+                    location_key=self.identity_service.build_location_key(
+                        block.heading_path,
+                        analysis_index,
+                    ),
+                    source_fingerprint=self.identity_service.build_source_fingerprint(
+                        analysis_text
+                    ),
                 )
+                analysis_fragment.fragment_key = self.identity_service.build_fragment_key(
+                    analysis_fragment.fragment_kind,
+                    analysis_fragment.content_key,
+                )
+                analysis_fragments.append(analysis_fragment)
                 analysis_index += 1
 
         for index, fragment in enumerate(analysis_fragments):

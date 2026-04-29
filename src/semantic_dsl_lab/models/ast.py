@@ -11,6 +11,8 @@ class AstNodeProvenance(BaseModel):
     """AST ノードがどの文脈から得られたかを表す。"""
 
     source_fragment_id: str | None = None
+    source_fragment_key: str | None = None
+    source_fingerprint: str | None = None
     source_block_id: str | None = None
     span: Span | None = None
     evidence_refs: list[str] = Field(default_factory=list)
@@ -20,6 +22,8 @@ class AstNodeBase(BaseModel):
     """全 AST ノードが共通で持つ基底情報。"""
 
     op: str
+    ast_id: str | None = None
+    ast_key: str | None = None
     provenance: AstNodeProvenance = Field(default_factory=AstNodeProvenance)
 
 

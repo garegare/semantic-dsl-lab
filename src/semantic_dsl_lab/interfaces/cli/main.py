@@ -4,6 +4,7 @@ from pathlib import Path
 
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.bootstrap import ApplyResult, DraftEvaluationResult
+from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
 from semantic_dsl_lab.services.approved_resource_apply_service import (
@@ -66,6 +67,27 @@ def _print_apply_result(result: ApplyResult) -> None:
             print(f"  - {value}")
 
 
+def _resolve_resource_root(root: str | None) -> Path:
+    return Path(root) if root else RESOURCES_DIR
+
+
+def _resource_file(root: Path, *relative: str) -> Path:
+    return root.joinpath(*relative)
+
+
+def _print_document_diff_summary(summary: dict[str, int]) -> None:
+    print("Document diff result:")
+    print(f"- fragments unchanged: {summary.get('fragments_unchanged', 0)}")
+    print(f"- fragments moved: {summary.get('fragments_moved', 0)}")
+    print(f"- fragments text_changed: {summary.get('fragments_text_changed', 0)}")
+    print(f"- fragments added: {summary.get('fragments_added', 0)}")
+    print(f"- fragments removed: {summary.get('fragments_removed', 0)}")
+    print(f"- ast unchanged: {summary.get('ast_unchanged', 0)}")
+    print(f"- ast modified: {summary.get('ast_modified', 0)}")
+    print(f"- ast added: {summary.get('ast_added', 0)}")
+    print(f"- ast removed: {summary.get('ast_removed', 0)}")
+
+
 def main() -> None:
     """最小の手動確認用 CLI。"""
     parser = argparse.ArgumentParser()
@@ -77,6 +99,7 @@ def main() -> None:
             "compile-draft",
             "evaluate-draft",
             "apply-approved",
+            "diff-documents",
         ],
     )
     parser.add_argument("text", nargs="?", default="")
@@ -107,10 +130,62 @@ def main() -> None:
     parser.add_argument("--bootstrap-dir")
     parser.add_argument("--output-dir")
     parser.add_argument("--tmp-resource-dir")
+    parser.add_argument("--old")
+    parser.add_argument("--new")
+    parser.add_argument("--old-resources")
+    parser.add_argument("--new-resources")
     parser.add_argument("--include-candidates", action="store_true")
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     source_ref, source_text = _load_source_text(args.text)
+
+    if args.command == "diff-documents":
+        if args.old is None or args.new is None or args.output_dir is None:
+            raise SystemExit("--old, --new and --output-dir are required for diff-documents")
+        old_source_ref, old_source_text = _load_source_text(args.old)
+        new_source_ref, new_source_text = _load_source_text(args.new)
+        old_root = _resolve_resource_root(args.old_resources)
+        new_root = _resolve_resource_root(args.new_resources)
+        result = DocumentDiffPipeline().diff(
+            old_source_ref=old_source_ref,
+            old_source_text=old_source_text,
+            new_source_ref=new_source_ref,
+            new_source_text=new_source_text,
+            old_base_profile_path=_resource_file(old_root, "profiles", "base_profile.json"),
+            old_document_profile_path=Path(args.document_profile),
+            old_concepts_path=_resource_file(old_root, "concepts", "login_concepts.json"),
+            old_results_path=_resource_file(old_root, "results", "default_results.json"),
+            old_templates_path=_resource_file(old_root, "templates", "default_templates.json"),
+            new_base_profile_path=_resource_file(new_root, "profiles", "base_profile.json"),
+            new_document_profile_path=Path(args.document_profile),
+            new_concepts_path=_resource_file(new_root, "concepts", "login_concepts.json"),
+            new_results_path=_resource_file(new_root, "results", "default_results.json"),
+            new_templates_path=_resource_file(new_root, "templates", "default_templates.json"),
+        )
+        output_dir = Path(args.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "fragment_diffs.json").write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in result.fragment_diffs],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "ast_diffs.json").write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in result.ast_diffs],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "document_diff_summary.json").write_text(
+            json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        _print_document_diff_summary(result.summary)
+        return
 
     if args.command == "extract":
         # MVP では抽出結果をそのまま JSON で確認できれば十分。

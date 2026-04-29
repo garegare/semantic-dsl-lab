@@ -33,6 +33,14 @@
 
 AST ノード単位で provenance を保ちつつ、代表仕様で `AST -> DSL -> 再生成文 -> ReviewItem` が安定するところまで先に固める。
 
+差分解析基盤としては、仕様書更新時に `FragmentDiff` と `AstDiff` を分離し、章移動・見出し変更・文言ゆれと意味変更を別判定できる状態を次の基準とする。
+
+- `source_fingerprint` 一致なら文書上の移動として扱える
+- `fragment_key` で旧新断片を再照合できる
+- `ast_key` 一致なら AST 差分なしとして扱える
+- 章移動だけでは AST 差分を出さない
+- object / action / condition などの slot 変更だけを意味差分として出す
+
 優先対象は次の通り。
 
 - `WHEN / EVENT / STATE / COUNT / CONSECUTIVE`

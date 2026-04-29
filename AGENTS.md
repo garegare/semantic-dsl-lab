@@ -45,7 +45,11 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 
 - AST を正準表現にする
 - `DocumentBlock` と `Fragment` を first-class data として扱う
+- `fragment_id` は downstream 参照用 ID として維持する
+- `fragment_key` / `source_fingerprint` は仕様書更新時の再照合用 metadata として扱う
 - `Rule` / `Link` は source を追跡可能にする
+- AST 差分は文書差分ではなく意味差分として扱う
+- 章移動・見出し変更だけで AST 差分を出さない
 - AST 内 provenance と外部 `Link` の役割を分ける
 - Rule 間 link は人間確認前に `confirmed` にしない
 - `candidate` / `needs_review` link は `LinkReviewItem` に載せる
