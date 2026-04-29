@@ -68,12 +68,22 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - LLM出力は必ず schema validation する
 - AI候補整理 prompt は JSON only を守る
 - AI候補整理 prompt では `source_candidate_ids` に入力候補以外の ID を使わせない
+- 手動 LLM 出力サンプルでも `approved` は使わない
 - AI候補整理の `review_notes` は日本語で書かせる
 - LLMが `approved` を返しても `needs_review` として扱う
+- LLM runner は正本反映しない
+- LLM runner の raw response を必ず保存する
+- repair は構文寄せに留め、意味判断しすぎない
 - LLM出力を正本扱いしない
 - LLM出力は `validate-ai-suggestions` を必ず通す
+- local LLM 出力は不安定なので schema validation を前提にする
 - `representative_concept_id` を必須にする
 - `source_candidate_ids` を必ず保持する
+- `source_candidate_ids` は元 input 内だけに限定する
+- `context_hints` 由来の文言を candidate_id なしで `source_candidate_ids` に入れない
+- valid な suggestion でも正本反映しない
+- `approved` は `needs_review` に丸める
+- invalid / partial は人間確認へ回す
 - 人間確認ではスキーマを変えず、`status` / fields を更新する
 - `status=candidate` の draft を approved resource に反映しない
 - approved resource への書き込みは dry-run を基本にし、明示 write のときだけ実行する

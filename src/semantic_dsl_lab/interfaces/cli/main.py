@@ -7,6 +7,9 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from semantic_dsl_lab.config import RESOURCES_DIR
+from semantic_dsl_lab.interfaces.cli.ai_candidate_review_commands import (
+    run_ai_candidate_review_command,
+)
 from semantic_dsl_lab.models.bootstrap import (
     AICandidateManualReviewItem,
     AICandidateReviewInput,
@@ -233,6 +236,7 @@ def main() -> None:
             "evaluate-draft",
             "apply-approved",
             "build-ai-review-input",
+            "run-ai-candidate-review",
             "validate-ai-suggestions",
             "diff-documents",
         ],
@@ -271,6 +275,11 @@ def main() -> None:
     parser.add_argument("--new-resources")
     parser.add_argument("--input-file")
     parser.add_argument("--review-input-file")
+    parser.add_argument("--prompt-file")
+    parser.add_argument("--backend")
+    parser.add_argument("--model")
+    parser.add_argument("--ollama-url")
+    parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--max-candidates-per-input", type=int, default=10)
     parser.add_argument("--max-inputs", type=int)
     parser.add_argument("--include-candidates", action="store_true")
@@ -445,6 +454,10 @@ def main() -> None:
             encoding="utf-8",
         )
         _print_ai_suggestion_validation_summary(summary)
+        return
+
+    if args.command == "run-ai-candidate-review":
+        run_ai_candidate_review_command(args)
         return
 
     bootstrap_pipeline = ResourceBootstrapPipeline()

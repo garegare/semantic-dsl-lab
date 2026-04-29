@@ -415,3 +415,70 @@ def test_validate_ai_suggestions_cli_outputs_json(
     )
     assert validated[0]["suggestions"][0]["status"] == "needs_review"
     assert (validated_output_dir / "ai_suggestion_validation_summary.json").exists()
+
+
+def test_run_ai_candidate_review_cli_with_mock_backend_outputs_json(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "token",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        },
+                        {
+                            "candidate_id": "CC-002",
+                            "surface": "トークン",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        },
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+            "--max-inputs",
+            "1",
+        ],
+    )
+
+    main()
+
+    assert (output_dir / "ai_llm_raw_responses.json").exists()
+    assert (output_dir / "ai_suggestions_repaired.json").exists()
+    assert (output_dir / "ai_suggestions_validated.json").exists()
+    assert (output_dir / "ai_suggestion_validation_summary.json").exists()
+    assert (output_dir / "ai_llm_run_summary.json").exists()
+    summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
+    assert summary["backend"] == "mock"
+    assert summary["validation_valid_batches"] == 1

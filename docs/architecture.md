@@ -229,10 +229,61 @@ bootstrap candidates
 2. `build-ai-review-input` を実行して `ai_review_inputs.json` / `ai_manual_review_items.json` / `ai_review_input_skipped.json` を生成する
 3. `ai_review_inputs.json` から 1 件の `AICandidateReviewInput` を取り出す
 4. `prompts/ai_candidate_review_prompt.md` の `{{INPUT_JSON}}` にその JSON を貼り付けて LLM へ渡す
-5. LLM の JSON only 出力を `ai_suggestions.json` として保存する
+5. 整理効果が見えやすい input を 1〜2 件選び、各 input の `input_id` / `group_id` を維持したまま LLM の JSON only 出力を `ai_suggestions.json` として保存する
 6. `validate-ai-suggestions` を実行して schema と `source_candidate_ids` を検証する
 7. `ai_suggestions_validated.json` を確認する
-8. suggestion の `status=needs_review` を維持したまま人間確認へ回す。単独候補や weak relation のみの候補は `ai_manual_review_items.json` を使って直接人間確認へ回す
+8. suggestion の `status=needs_review` を維持したまま人間確認へ回す。validator を通っても正本ではなく、単独候補や weak relation のみの候補は `ai_manual_review_items.json` を使って直接人間確認へ回す
+
+運用上の注意:
+
+- 手動 LLM 出力でも `approved` は使わず、valid な suggestion でも正本反映しない
+- `source_candidate_ids` は元 input の `candidates[*].candidate_id` だけに限定し、`context_hints` 由来の文言を candidate_id なしで入れない
+- `token` / `secret` / `credential` のような近接概念は安易に統合せず、粒度差や product 固有語なら `concept_split` または `needs_human_review` を優先する
+- warning がある候補は削除根拠ではなく review 補助として `review_notes` に残す
+
+## AI候補整理 runner
+
+`run-ai-candidate-review` は `ai_review_inputs.json` を LLM backend に流し、raw 保存 → repair/normalize → validate までを一括で行う。validated suggestion でも正本ではなく、approved resource 反映は別工程の人間確認後に限る。
+
+出力ファイル:
+
+- `ai_llm_raw_responses.json`: backend ごとの raw response。失敗時も error response として保存する
+- `ai_suggestions_repaired.json`: repair/normalize 後の draft suggestion。構文寄せが目的で、意味判断はここで行わない
+- `ai_suggestions_validated.json`: validator 通過後の batch
+- `ai_suggestion_validation_summary.json`: valid / partial / invalid 集計
+- `ai_llm_run_summary.json`: backend / model / raw error 数を含む実行集計
+
+mock backend 例:
+
+```bash
+python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
+  --review-input-file /tmp/semantic-dsl-ai-review-input/ai_review_inputs.json \
+  --prompt-file prompts/ai_candidate_review_prompt.md \
+  --backend mock \
+  --output-dir /tmp/semantic-dsl-ai-review-run \
+  --max-inputs 2
+```
+
+Ollama backend 例:
+
+```bash
+python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
+  --review-input-file /tmp/semantic-dsl-ai-review-input/ai_review_inputs.json \
+  --prompt-file prompts/ai_candidate_review_prompt.md \
+  --backend ollama \
+  --model qwen3.5:4b \
+  --ollama-url http://localhost:11434/api/generate \
+  --timeout 120 \
+  --output-dir /tmp/semantic-dsl-ai-review-run \
+  --max-inputs 2
+```
+
+repair/normalize の役割:
+
+- 単体 object や field ぶれを validator に渡しやすい shape へ寄せる
+- `approved` は `needs_review` に丸める
+- `review_notes` / `evidence` / candidate ref の型ずれだけを補正する
+- concept の採否や統合可否の意味判断は自動確定しない
 
 CLI 例:
 

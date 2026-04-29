@@ -313,6 +313,30 @@ class AICandidateSuggestionBatch(BaseModel):
     status: Literal["valid", "partial", "invalid"] = "valid"
 
 
+class AICandidateLLMRawResponse(BaseModel):
+    """LLM backend から取得した raw response。"""
+
+    backend: str
+    model: str | None = None
+    input_id: str
+    group_id: str | None = None
+    prompt_hash: str
+    raw_text: str
+    raw_json: dict[str, Any] | list[Any] | None = None
+    created_at: str
+    status: Literal["ok", "error"] = "ok"
+    error_message: str | None = None
+
+
+class AICandidateLLMRunArtifacts(BaseModel):
+    """LLM 実行の中間成果物。"""
+
+    raw_responses: list[AICandidateLLMRawResponse] = Field(default_factory=list)
+    repaired_payloads: list[dict[str, Any]] = Field(default_factory=list)
+    validated_batches: list[AICandidateSuggestionBatch] = Field(default_factory=list)
+    summary: dict[str, Any] = Field(default_factory=dict)
+
+
 AiCandidateCurationInput = AICandidateReviewInput
 
 
