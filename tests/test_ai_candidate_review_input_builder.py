@@ -233,9 +233,42 @@ def test_partition_splits_oversized_parent_child_component() -> None:
     assert all(len(item.candidates) <= 2 for item in inputs)
     assert inputs[0].candidates[0].candidate_id == "CC-001"
     assert any(
-        "parent_candidate_ids: CC-001" in (item.source_summary or "")
+        "parents: CC-001 token" in (item.source_summary or "")
         for item in inputs[1:]
     )
+
+
+def test_source_summary_includes_parent_surface_and_evidence() -> None:
+    parent = _candidate(
+        "CC-001",
+        "token",
+        review_priority=9,
+        evidence=["CC-001:prefix:token を共有しないでください。"],
+    )
+    child = _candidate(
+        "CC-002",
+        "access token",
+        review_priority=4,
+        parent_candidate_id="CC-001",
+        candidate_relation="part_of",
+    )
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=1).build_inputs(
+        concept_candidates=[parent, child],
+        review_items=[_review_item("CC-001", 9), _review_item("CC-002", 4)],
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert len(inputs) == 2
+    child_input = next(
+        item
+        for item in inputs
+        if any(candidate.candidate_id == "CC-002" for candidate in item.candidates)
+    )
+    assert child_input.source_summary is not None
+    assert "parents: CC-001 token" in child_input.source_summary
+    assert "token を共有しないでください。" in child_input.source_summary
 
 
 def test_large_similarity_group_never_exceeds_max_candidates_per_input() -> None:

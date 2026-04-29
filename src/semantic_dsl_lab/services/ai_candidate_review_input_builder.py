@@ -160,7 +160,10 @@ class AICandidateReviewInputBuilder:
                 candidate_ids=candidate_ids,
                 similarities_by_candidate_id=similarities_by_candidate_id,
             ),
-            source_summary=self._build_source_summary(candidates),
+            source_summary=self._build_source_summary(
+                candidates,
+                candidate_by_id=candidate_by_id,
+            ),
         )
 
     def _to_input_candidate(
@@ -188,7 +191,12 @@ class AICandidateReviewInputBuilder:
             heading_paths=[path for path in candidate.heading_paths if path],
         )
 
-    def _build_source_summary(self, candidates: list[ConceptCandidate]) -> str | None:
+    def _build_source_summary(
+        self,
+        candidates: list[ConceptCandidate],
+        *,
+        candidate_by_id: dict[str, ConceptCandidate],
+    ) -> str | None:
         heading_labels = self._dedupe(
             " > ".join(path)
             for candidate in candidates
@@ -206,14 +214,34 @@ class AICandidateReviewInputBuilder:
             parts.append("見出し: " + " / ".join(heading_labels[:3]))
         if fragment_ids:
             parts.append("fragment: " + ", ".join(fragment_ids[:5]))
-        parent_candidate_ids = self._dedupe(
-            candidate.parent_candidate_id or ""
+        parent_summaries = self._dedupe(
+            self._parent_summary(
+                parent_candidate_id=candidate.parent_candidate_id,
+                candidate_by_id=candidate_by_id,
+            )
             for candidate in candidates
             if candidate.parent_candidate_id
         )
-        if parent_candidate_ids:
-            parts.append("parent_candidate_ids: " + ", ".join(parent_candidate_ids[:5]))
+        if parent_summaries:
+            parts.append("parents: " + " / ".join(parent_summaries[:3]))
         return " | ".join(parts) if parts else None
+
+    def _parent_summary(
+        self,
+        *,
+        parent_candidate_id: str | None,
+        candidate_by_id: dict[str, ConceptCandidate],
+    ) -> str:
+        if not parent_candidate_id:
+            return ""
+        parent_candidate = candidate_by_id.get(parent_candidate_id)
+        if parent_candidate is None:
+            return parent_candidate_id
+        parent_evidence = self._compress_evidence_texts(parent_candidate.evidence)
+        summary = f"{parent_candidate.candidate_id} {parent_candidate.surface}"
+        if parent_evidence:
+            summary += f" ({parent_evidence[0]})"
+        return summary
 
     def _collect_input_similarities(
         self,
