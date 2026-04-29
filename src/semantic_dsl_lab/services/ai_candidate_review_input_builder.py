@@ -124,35 +124,15 @@ class AICandidateReviewInputBuilder:
         assigned: set[str],
         candidate_by_id: dict[str, ConceptCandidate],
     ) -> list[list[str]]:
-        batches: list[list[str]] = []
-        pending = [candidate for candidate in candidates if candidate.candidate_id not in assigned]
-        while pending:
-            seed = pending.pop(0)
-            candidate_ids = self._expand_with_parent_child(seed.candidate_id, candidate_by_id)
-            candidate_ids = [
-                candidate_id
-                for candidate_id in candidate_ids
-                if candidate_id not in assigned
-            ]
-            for candidate_id in list(candidate_ids):
-                if len(candidate_ids) >= self.max_candidates_per_input:
-                    break
-                for neighbor_id in self._expand_with_parent_child(candidate_id, candidate_by_id):
-                    if (
-                        neighbor_id not in assigned
-                        and neighbor_id not in candidate_ids
-                        and len(candidate_ids) < self.max_candidates_per_input
-                    ):
-                        candidate_ids.append(neighbor_id)
-            batches.append(
-                self._sort_candidate_ids(candidate_ids, candidate_by_id)
-            )
-            pending = [
-                candidate
-                for candidate in pending
-                if candidate.candidate_id not in set(candidate_ids)
-            ]
-        return batches
+        candidate_ids = [
+            candidate.candidate_id
+            for candidate in candidates
+            if candidate.candidate_id not in assigned
+        ]
+        return self._partition_candidate_ids(
+            candidate_ids=candidate_ids,
+            candidate_by_id=candidate_by_id,
+        )
 
     def _build_input(
         self,
@@ -226,6 +206,13 @@ class AICandidateReviewInputBuilder:
             parts.append("見出し: " + " / ".join(heading_labels[:3]))
         if fragment_ids:
             parts.append("fragment: " + ", ".join(fragment_ids[:5]))
+        parent_candidate_ids = self._dedupe(
+            candidate.parent_candidate_id or ""
+            for candidate in candidates
+            if candidate.parent_candidate_id
+        )
+        if parent_candidate_ids:
+            parts.append("parent_candidate_ids: " + ", ".join(parent_candidate_ids[:5]))
         return " | ".join(parts) if parts else None
 
     def _collect_input_similarities(
@@ -276,10 +263,23 @@ class AICandidateReviewInputBuilder:
         candidate_ids: list[str],
         candidate_by_id: dict[str, ConceptCandidate],
     ) -> list[list[str]]:
+        if not candidate_ids:
+            return []
         components = self._parent_child_components(candidate_ids, candidate_by_id)
         batches: list[list[str]] = []
         current: list[str] = []
         for component in components:
+            if len(component) > self.max_candidates_per_input:
+                if current:
+                    batches.append(self._sort_candidate_ids(current, candidate_by_id))
+                    current = []
+                batches.extend(
+                    self._split_oversized_component(
+                        component=component,
+                        candidate_by_id=candidate_by_id,
+                    )
+                )
+                continue
             if current and len(current) + len(component) > self.max_candidates_per_input:
                 batches.append(self._sort_candidate_ids(current, candidate_by_id))
                 current = []
@@ -289,7 +289,19 @@ class AICandidateReviewInputBuilder:
                 current = []
         if current:
             batches.append(self._sort_candidate_ids(current, candidate_by_id))
-        return batches or [[]]
+        return batches
+
+    def _split_oversized_component(
+        self,
+        *,
+        component: list[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+    ) -> list[list[str]]:
+        sorted_component = self._sort_candidate_ids(component, candidate_by_id)
+        return [
+            sorted_component[index : index + self.max_candidates_per_input]
+            for index in range(0, len(sorted_component), self.max_candidates_per_input)
+        ]
 
     def _parent_child_components(
         self,

@@ -204,3 +204,112 @@ def test_build_inputs_keeps_parent_and_child_in_same_input() -> None:
 
     assert len(inputs) == 1
     assert {item.candidate_id for item in inputs[0].candidates} == {"CC-001", "CC-002"}
+
+
+def test_partition_splits_oversized_parent_child_component() -> None:
+    candidates = [_candidate("CC-001", "token", review_priority=20)]
+    review_items = [_review_item("CC-001", 20)]
+    for index in range(2, 7):
+        candidate_id = f"CC-00{index}"
+        candidates.append(
+            _candidate(
+                candidate_id,
+                f"token-{index}",
+                review_priority=20 - index,
+                parent_candidate_id="CC-001",
+                candidate_relation="part_of",
+            )
+        )
+        review_items.append(_review_item(candidate_id, 20 - index))
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=2).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert len(inputs) == 3
+    assert all(len(item.candidates) <= 2 for item in inputs)
+    assert inputs[0].candidates[0].candidate_id == "CC-001"
+    assert any(
+        "parent_candidate_ids: CC-001" in (item.source_summary or "")
+        for item in inputs[1:]
+    )
+
+
+def test_large_similarity_group_never_exceeds_max_candidates_per_input() -> None:
+    candidates = [_candidate("CC-001", "token", review_priority=20)]
+    review_items = [_review_item("CC-001", 20)]
+    group_candidate_ids = ["CC-001"]
+    for index in range(2, 8):
+        candidate_id = f"CC-00{index}"
+        group_candidate_ids.append(candidate_id)
+        candidates.append(
+            _candidate(
+                candidate_id,
+                f"token-{index}",
+                review_priority=20 - index,
+                parent_candidate_id="CC-001" if index <= 5 else None,
+                candidate_relation="part_of" if index <= 5 else None,
+            )
+        )
+        review_items.append(_review_item(candidate_id, 20 - index))
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=3).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[
+            CandidateSimilarityGroup(
+                group_id="CSG-001",
+                candidate_ids=group_candidate_ids,
+                representative_candidate_id="CC-001",
+                group_type="needs_review",
+                score=0.7,
+            )
+        ],
+    )
+
+    assert inputs
+    assert all(len(item.candidates) <= 3 for item in inputs)
+    assert all(item.group_id is not None for item in inputs)
+
+
+def test_ungrouped_batches_never_exceed_max_candidates_per_input() -> None:
+    candidates = [
+        _candidate("CC-001", "token", review_priority=10),
+        _candidate(
+            "CC-002",
+            "access token",
+            review_priority=9,
+            parent_candidate_id="CC-001",
+            candidate_relation="part_of",
+        ),
+        _candidate(
+            "CC-003",
+            "refresh token",
+            review_priority=8,
+            parent_candidate_id="CC-001",
+            candidate_relation="part_of",
+        ),
+        _candidate("CC-004", "secret", review_priority=7),
+        _candidate("CC-005", "credential", review_priority=6),
+    ]
+    review_items = [
+        _review_item("CC-001", 10),
+        _review_item("CC-002", 9),
+        _review_item("CC-003", 8),
+        _review_item("CC-004", 7),
+        _review_item("CC-005", 6),
+    ]
+
+    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=2).build_inputs(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert inputs
+    assert all(len(item.candidates) <= 2 for item in inputs)
