@@ -37,6 +37,7 @@ AST ノード単位で provenance を保ちつつ、代表仕様で `AST -> DSL 
 
 - `source_fingerprint` 一致なら文書上の移動として扱える
 - `fragment_key` で旧新断片を再照合できる
+- 同一断片の改訂では `fragment_id` を維持し、`fragment_revision` だけ上げる
 - `ast_key` 一致なら AST 差分なしとして扱える
 - 章移動だけでは AST 差分を出さない
 - object / action / condition などの slot 変更だけを意味差分として出す

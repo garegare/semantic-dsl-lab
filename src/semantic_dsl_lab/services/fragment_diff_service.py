@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from typing import Literal
 
 from semantic_dsl_lab.models.diff import FragmentDiff
 from semantic_dsl_lab.models.fragment import AnalysisFragment
@@ -33,6 +34,7 @@ class FragmentDiffService:
             old_fragment = old_fragments[old_index]
             new_fragment = new_fragments[new_index]
             location_changed = old_fragment.heading_path != new_fragment.heading_path
+            diff_type = self._exact_match_diff_type(old_fragment, new_fragment)
             diffs.append(
                 FragmentDiff(
                     diff_id=f"FD-{len(diffs) + 1:03d}",
@@ -40,7 +42,7 @@ class FragmentDiffService:
                     new_fragment_id=new_fragment.fragment_id,
                     old_fragment_key=old_fragment.fragment_key,
                     new_fragment_key=new_fragment.fragment_key,
-                    diff_type="moved" if location_changed else "unchanged",
+                    diff_type=diff_type,
                     content_changed=False,
                     location_changed=location_changed,
                     old_heading_path=old_fragment.heading_path,
@@ -139,6 +141,17 @@ class FragmentDiffService:
             new_index = candidates.pop(preferred)
             pairs.append((old_index, new_index))
         return pairs
+
+    @staticmethod
+    def _exact_match_diff_type(
+        old_fragment: AnalysisFragment,
+        new_fragment: AnalysisFragment,
+    ) -> Literal["unchanged", "moved", "heading_changed"]:
+        if old_fragment.heading_path == new_fragment.heading_path:
+            return "unchanged"
+        if old_fragment.sequence == new_fragment.sequence:
+            return "heading_changed"
+        return "moved"
 
     @staticmethod
     def _best_heading_match(

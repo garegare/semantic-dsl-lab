@@ -162,7 +162,7 @@ def test_fragment_diff_service_detects_unchanged_and_moved() -> None:
     diff_types = {diff.old_fragment_id or diff.new_fragment_id: diff.diff_type for diff in diffs}
 
     assert diff_types["AF-001"] == "unchanged"
-    assert diff_types["AF-003"] == "moved"
+    assert diff_types["AF-003"] == "heading_changed"
 
 
 def test_fragment_diff_service_detects_text_change_added_and_removed() -> None:
@@ -200,7 +200,7 @@ def test_ast_diff_service_treats_heading_move_as_unchanged() -> None:
         new_fragment_id=new_fragment.fragment_id,
         old_fragment_key=old_fragment.fragment_key,
         new_fragment_key=new_fragment.fragment_key,
-        diff_type="moved",
+        diff_type="heading_changed",
         content_changed=False,
         location_changed=True,
         old_heading_path=old_fragment.heading_path,
@@ -211,6 +211,84 @@ def test_ast_diff_service_treats_heading_move_as_unchanged() -> None:
 
     assert diffs[0].diff_type == "unchanged"
     assert diffs[0].impact_level == "none"
+
+
+def test_document_diff_pipeline_keeps_fragment_id_for_heading_change() -> None:
+    from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
+
+    old_text = (
+        "## 第1章\n### 認証\n"
+        "ログイン失敗が5回連続した場合、システムはアカウントをロックする。\n"
+    )
+    new_text = (
+        "## 第3章\n### セキュリティ\n"
+        "ログイン失敗が5回連続した場合、システムはアカウントをロックする。\n"
+    )
+    result = DocumentDiffPipeline().diff(
+        old_source_ref="old",
+        old_source_text=old_text,
+        new_source_ref="new",
+        new_source_text=new_text,
+    )
+
+    assert result.fragment_diffs[0].old_fragment_id == result.fragment_diffs[0].new_fragment_id
+    assert result.fragment_diffs[0].diff_type == "heading_changed"
+    assert result.ast_diffs[0].diff_type == "unchanged"
+
+
+def test_document_diff_pipeline_increments_revision_for_text_change() -> None:
+    old_fragment = _make_fragment("AF-001", "資格情報を共有しないでください。")
+    new_fragment = _make_fragment("AF-009", "認証資格情報を共有しないでください。")
+    _, old_rule = _make_rule("R-001", old_fragment, object_id="C_CREDENTIAL")
+    _, new_rule = _make_rule("R-002", new_fragment, object_id="C_CREDENTIAL")
+    fragment_diff = FragmentDiff(
+        diff_id="FD-001",
+        old_fragment_id=old_fragment.fragment_id,
+        new_fragment_id=new_fragment.fragment_id,
+        old_fragment_key=old_fragment.fragment_key,
+        new_fragment_key=new_fragment.fragment_key,
+        diff_type="text_changed",
+        content_changed=True,
+        location_changed=False,
+    )
+
+    from semantic_dsl_lab.services.fragment_lineage_service import FragmentLineageService
+
+    FragmentLineageService().apply(
+        [old_fragment],
+        [new_fragment],
+        [old_rule],
+        [new_rule],
+        [fragment_diff],
+    )
+
+    assert new_fragment.fragment_id == old_fragment.fragment_id
+    assert new_fragment.fragment_revision == 2
+    assert new_fragment.previous_fragment_id == old_fragment.fragment_id
+    assert new_fragment.diff_status == "text_changed"
+    assert new_rule.fragment_id == old_fragment.fragment_id
+
+
+def test_document_diff_pipeline_assigns_new_fragment_id_for_added_fragment() -> None:
+    new_fragment = _make_fragment("AF-001", "新しい仕様です。")
+    _, new_rule = _make_rule("R-001", new_fragment, action="C_ENCRYPT")
+    fragment_diff = FragmentDiff(
+        diff_id="FD-001",
+        new_fragment_id=new_fragment.fragment_id,
+        new_fragment_key=new_fragment.fragment_key,
+        diff_type="added",
+        content_changed=True,
+        location_changed=False,
+    )
+
+    from semantic_dsl_lab.services.fragment_lineage_service import FragmentLineageService
+
+    FragmentLineageService().apply([], [new_fragment], [], [new_rule], [fragment_diff])
+
+    assert new_fragment.fragment_id == "AF-0001"
+    assert new_fragment.lineage_id == "AF-0001"
+    assert new_fragment.fragment_revision == 1
+    assert new_fragment.diff_status == "added"
 
 
 def test_ast_diff_service_treats_wording_variation_as_unchanged() -> None:
@@ -370,7 +448,7 @@ def test_cli_diff_documents_writes_json_and_summary(
     summary = json.loads((output_dir / "document_diff_summary.json").read_text(encoding="utf-8"))
 
     assert "Document diff result:" in captured.out
-    assert any(diff["diff_type"] == "moved" for diff in fragment_diffs)
+    assert any(diff["diff_type"] == "heading_changed" for diff in fragment_diffs)
     assert any(diff["diff_type"] == "unchanged" for diff in ast_diffs)
-    assert summary["summary"]["fragments_moved"] >= 1
+    assert summary["summary"]["fragments_heading_changed"] >= 1
     assert summary["summary"]["ast_unchanged"] >= 1

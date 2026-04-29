@@ -124,6 +124,7 @@ source_text
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
 - `FragmentService`: `base_profile` と `document_profile` から `RawFragment` / `AnalysisFragment` を作る
   `fragment_id` は downstream 参照用 ID としつつ、`content_key` / `location_key` / `fragment_key` / `source_fingerprint` を同時に付与する
+  `fragment_revision` / `lineage_id` / `previous_fragment_id` / `diff_status` を持てるようにし、差分解析では lineage を継承する
   `fragment_key` は再照合用、`source_fingerprint` は本文完全一致判定用で、章移動だけでは変わらない
 - `ConceptCandidateExtractor`: 辞書未収載の概念候補を集約する
   見出し語、複合名詞 chunk、shallow role、warning を evidence ごとに集約し、`review_priority` を付ける
@@ -150,6 +151,7 @@ source_text
 - `AstBuilderService`: template binding から AST ノードを安定生成し、未解決 slot を `unresolved` として返す
   root AST には `ast_id` / `ast_key` と source fragment metadata を持たせ、章移動や見出し変更だけでは `ast_key` が変わらないようにする
 - `FragmentDiffService`: 旧新 Fragment を比較し、`unchanged / moved / text_changed / added / removed / possibly_same` を返す
+- `FragmentLineageService`: 旧新 Fragment の照合結果から `fragment_id` を継承し、本文変更時だけ `fragment_revision` を上げる
 - `AstDiffService`: 旧新 AST を比較し、`unchanged / modified / added / removed` と changed slot を返す
 - `DocumentDiffPipeline`: Fragment差分とAST差分を分離して `DocumentDiffResult` にまとめる
 - `ConfidenceService`: confidence と breakdown を算出する

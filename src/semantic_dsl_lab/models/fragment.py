@@ -4,6 +4,15 @@ from pydantic import BaseModel, Field
 
 from semantic_dsl_lab.models.validation_issue import ValidationIssue
 
+FragmentDiffStatus = Literal[
+    "unchanged",
+    "moved",
+    "heading_changed",
+    "text_changed",
+    "added",
+    "removed",
+]
+
 
 class Span(BaseModel):
     """元文中の文字位置。"""
@@ -55,6 +64,10 @@ class Fragment(BaseModel):
     location_key: str = ""
     fragment_key: str = ""
     source_fingerprint: str = ""
+    fragment_revision: int = 1
+    lineage_id: str | None = None
+    previous_fragment_id: str | None = None
+    diff_status: FragmentDiffStatus | None = None
 
 
 class RawFragment(Fragment):

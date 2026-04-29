@@ -79,6 +79,7 @@ def _print_document_diff_summary(summary: dict[str, int]) -> None:
     print("Document diff result:")
     print(f"- fragments unchanged: {summary.get('fragments_unchanged', 0)}")
     print(f"- fragments moved: {summary.get('fragments_moved', 0)}")
+    print(f"- fragments heading_changed: {summary.get('fragments_heading_changed', 0)}")
     print(f"- fragments text_changed: {summary.get('fragments_text_changed', 0)}")
     print(f"- fragments added: {summary.get('fragments_added', 0)}")
     print(f"- fragments removed: {summary.get('fragments_removed', 0)}")

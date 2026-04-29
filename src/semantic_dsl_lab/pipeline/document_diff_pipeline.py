@@ -6,6 +6,7 @@ from semantic_dsl_lab.models.diff import AstDiff, DocumentDiffResult, FragmentDi
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.services.ast_diff_service import AstDiffService
 from semantic_dsl_lab.services.fragment_diff_service import FragmentDiffService
+from semantic_dsl_lab.services.fragment_lineage_service import FragmentLineageService
 
 
 class DocumentDiffPipeline:
@@ -14,6 +15,7 @@ class DocumentDiffPipeline:
     def __init__(self) -> None:
         self.extraction_pipeline = ExtractionPipeline()
         self.fragment_diff_service = FragmentDiffService()
+        self.fragment_lineage_service = FragmentLineageService()
         self.ast_diff_service = AstDiffService()
 
     def diff(
@@ -55,6 +57,13 @@ class DocumentDiffPipeline:
         fragment_diffs = self.fragment_diff_service.compare(
             old_result.analysis_fragments,
             new_result.analysis_fragments,
+        )
+        self.fragment_lineage_service.apply(
+            old_result.analysis_fragments,
+            new_result.analysis_fragments,
+            old_result.rules,
+            new_result.rules,
+            fragment_diffs,
         )
         ast_diffs = self.ast_diff_service.compare(
             old_result.rules,
