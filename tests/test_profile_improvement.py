@@ -16,7 +16,7 @@ def test_pipeline_collects_profile_improvement_candidates() -> None:
         for candidate in result.profile_improvement_candidates
     )
     assert any(
-        "AF-001" in candidate.source_fragment_ids
+        "AF-0001" in candidate.source_fragment_ids
         for candidate in result.profile_improvement_candidates
     )
 

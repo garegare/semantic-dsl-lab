@@ -30,7 +30,7 @@ def test_fragment_validation_detects_context_need_for_exception_clause() -> None
     )
 
     assert len(reports) == 1
-    assert reports[0].analysis_fragment_id == "AF-001"
+    assert reports[0].analysis_fragment_id == "AF-0001"
     assert reports[0].sufficient_for_ast is True
     assert "needs_previous_rule" in [issue.error_label for issue in reports[0].needs_context]
     assert reports[0].blocking_issues == []

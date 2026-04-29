@@ -264,7 +264,9 @@ def test_document_diff_pipeline_increments_revision_for_text_change() -> None:
 
     assert new_fragment.fragment_id == old_fragment.fragment_id
     assert new_fragment.fragment_revision == 2
-    assert new_fragment.previous_fragment_id == old_fragment.fragment_id
+    assert new_fragment.previous_fragment_id is None
+    assert new_fragment.previous_fragment_revision == 1
+    assert new_fragment.previous_source_fingerprint == old_fragment.source_fingerprint
     assert new_fragment.diff_status == "text_changed"
     assert new_rule.fragment_id == old_fragment.fragment_id
 
@@ -288,6 +290,8 @@ def test_document_diff_pipeline_assigns_new_fragment_id_for_added_fragment() -> 
     assert new_fragment.fragment_id == "AF-0001"
     assert new_fragment.lineage_id == "AF-0001"
     assert new_fragment.fragment_revision == 1
+    assert new_fragment.previous_fragment_revision is None
+    assert new_fragment.previous_source_fingerprint is None
     assert new_fragment.diff_status == "added"
 
 

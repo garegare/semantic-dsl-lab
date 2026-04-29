@@ -52,7 +52,7 @@ def test_candidate_graph_exposes_signals_and_resolved_slots() -> None:
         for slot in graph.resolved_slots
     )
     assert any(
-        evidence.source_fragment_id == "AF-001"
+        evidence.source_fragment_id == "AF-0001"
         and evidence.source_block_id == "B-001"
         and evidence.evidence_type == "fragment_text"
         for node in graph.nodes

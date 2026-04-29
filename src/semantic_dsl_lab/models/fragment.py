@@ -67,6 +67,8 @@ class Fragment(BaseModel):
     fragment_revision: int = 1
     lineage_id: str | None = None
     previous_fragment_id: str | None = None
+    previous_fragment_revision: int | None = None
+    previous_source_fingerprint: str | None = None
     diff_status: FragmentDiffStatus | None = None
 
 
@@ -82,6 +84,8 @@ class RawFragment(Fragment):
     source_block_id: str | None = None
     heading_path: list[str] = Field(default_factory=list)
     parent_fragment_id: str | None = None
+
+
 class ContextWindow(BaseModel):
     """analysis_fragment の前後関係。"""
 

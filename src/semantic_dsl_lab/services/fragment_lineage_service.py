@@ -56,6 +56,8 @@ class FragmentLineageService:
                 next_id += 1
                 new_fragment.lineage_id = new_fragment.fragment_id
                 new_fragment.previous_fragment_id = None
+                new_fragment.previous_fragment_revision = None
+                new_fragment.previous_source_fingerprint = None
                 new_fragment.fragment_revision = 1
                 new_fragment.diff_status = "added"
                 fragment_diff.new_fragment_id = new_fragment.fragment_id
@@ -69,9 +71,15 @@ class FragmentLineageService:
                 continue
 
             provisional_id = new_fragment.fragment_id
-            new_fragment.previous_fragment_id = old_fragment.fragment_id
             new_fragment.lineage_id = old_fragment.lineage_id or old_fragment.fragment_id
             new_fragment.fragment_id = old_fragment.fragment_id
+            new_fragment.previous_fragment_id = (
+                old_fragment.fragment_id
+                if old_fragment.fragment_id != new_fragment.fragment_id
+                else None
+            )
+            new_fragment.previous_fragment_revision = old_fragment.fragment_revision
+            new_fragment.previous_source_fingerprint = old_fragment.source_fingerprint
             new_fragment.fragment_revision = self._resolved_revision(old_fragment, fragment_diff)
             new_fragment.diff_status = self._resolved_status(fragment_diff)
             fragment_diff.new_fragment_id = new_fragment.fragment_id

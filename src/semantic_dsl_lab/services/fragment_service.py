@@ -207,7 +207,7 @@ class FragmentService:
 
                 for part_text, part_start, part_end in raw_parts:
                     raw_fragment = RawFragment(
-                        fragment_id=f"F-{raw_index:03d}",
+                        fragment_id=f"F-{raw_index:04d}",
                         source_ref=parse_result.source_ref,
                         text=part_text,
                         sequence=raw_index,
@@ -238,7 +238,7 @@ class FragmentService:
 
                 analysis_text = "".join(fragment.text for fragment in group)
                 analysis_fragment = AnalysisFragment(
-                    fragment_id=f"AF-{analysis_index:03d}",
+                    fragment_id=f"AF-{analysis_index:04d}",
                     source_ref=parse_result.source_ref,
                     text=analysis_text,
                     sequence=analysis_index,

@@ -37,7 +37,7 @@ def test_fragment_service_splits_condition_and_rejoins_analysis_fragment() -> No
     assert analysis_fragments[0].text == (
         "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
     )
-    assert analysis_fragments[0].raw_fragment_ids == ["F-001", "F-002"]
+    assert analysis_fragments[0].raw_fragment_ids == ["F-0001", "F-0002"]
     assert analysis_fragments[0].source_block_ids == ["B-001"]
 
 
@@ -57,8 +57,8 @@ def test_fragment_service_splits_state_condition_and_sets_context_window() -> No
         "ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
         "ロックされたアカウントは、管理者がロック解除できる。",
     ]
-    assert analysis_fragments[0].context_window.next_fragment_id == "AF-002"
-    assert analysis_fragments[1].context_window.prev_fragment_id == "AF-001"
+    assert analysis_fragments[0].context_window.next_fragment_id == "AF-0002"
+    assert analysis_fragments[1].context_window.prev_fragment_id == "AF-0001"
 
 
 def test_fragment_service_splits_exception_clause_by_profile_rule() -> None:
@@ -85,7 +85,7 @@ def test_fragment_service_supports_tokini_condition_marker() -> None:
         "システムは最終ログイン日時を更新する。",
     ]
     assert [decision.rule_id for decision in raw_fragments[0].split_decisions] == ["BP-002"]
-    assert analysis_fragments[0].raw_fragment_ids == ["F-001", "F-002"]
+    assert analysis_fragments[0].raw_fragment_ids == ["F-0001", "F-0002"]
 
 
 def test_fragment_service_inherits_heading_path_from_document_block() -> None:

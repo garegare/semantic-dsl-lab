@@ -23,18 +23,18 @@ def test_pipeline_extracts_login_rule() -> None:
     ]
     assert warning_labels == ["missing_heading_context"]
     assert result.rules[0].dsl == expected_dsl
-    assert result.rules[0].ast.provenance.source_fragment_id == "AF-001"
+    assert result.rules[0].ast.provenance.source_fragment_id == "AF-0001"
     assert result.rules[0].ast.provenance.source_block_id == "B-001"
     assert result.rules[0].ast.provenance.span is not None
     when_node = result.rules[0].ast
     assert isinstance(when_node, WhenNode)
     assert isinstance(when_node.condition, CountNode)
     assert isinstance(when_node.condition.target, ConsecutiveNode)
-    assert when_node.condition.provenance.source_fragment_id == "AF-001"
+    assert when_node.condition.provenance.source_fragment_id == "AF-0001"
     assert when_node.condition.provenance.source_block_id == "B-001"
     assert when_node.condition.provenance.span is not None
     assert when_node.condition.target.target.provenance.evidence_refs
-    assert when_node.rule.provenance.source_fragment_id == "AF-001"
+    assert when_node.rule.provenance.source_fragment_id == "AF-0001"
     assert result.review_items[0].generated_text.startswith("ログインが5回連続で失敗した場合")
     assert result.review_items[0].template_match_summary.selected_template_id == "T001"
     assert result.review_items[0].template_match_summary.selected_summary.startswith("T001 を採用")
@@ -46,24 +46,24 @@ def test_pipeline_extracts_login_rule() -> None:
         binding.startswith("count=5")
         for binding in result.review_items[0].template_match_summary.binding_summaries
     )
-    assert "AF-001" in result.parse_traces[0].fragment_ids
-    assert "F-001" in result.parse_traces[0].fragment_ids
+    assert "AF-0001" in result.parse_traces[0].fragment_ids
+    assert "F-0001" in result.parse_traces[0].fragment_ids
     assert "B-001" in result.parse_traces[0].block_ids
     assert "R-001 uses C_LOGIN as condition.event.action" in result.parse_traces[0].link_summary
-    assert "R-001 derived_from AF-001" in result.review_items[0].link_summary
+    assert "R-001 derived_from AF-0001" in result.review_items[0].link_summary
     assert any(
         line
         == (
-            "fragment_split:F-001:rule=BP-002:effect=split_after_condition_clause:"
+            "fragment_split:F-0001:rule=BP-002:effect=split_after_condition_clause:"
             "boundary=16:priority=40:confidence=0.90"
         )
         for line in result.parse_traces[0].decision_log
     )
-    assert result.fragment_validation_reports[0].analysis_fragment_id == "AF-001"
+    assert result.fragment_validation_reports[0].analysis_fragment_id == "AF-0001"
     assert result.fragment_validation_reports[0].sufficient_for_ast is True
     assert result.review_items[0].heading_path == []
     assert result.review_items[0].block_type == "paragraph"
-    assert {"S1", "AF-001", "B-001"} <= set(result.rules[0].source_refs)
+    assert {"S1", "AF-0001", "B-001"} <= set(result.rules[0].source_refs)
     assert result.rules[0].stage1_link_ids
 
 
@@ -83,15 +83,15 @@ def test_pipeline_exposes_fragment_validation_for_exception_clause() -> None:
         issue.error_label for issue in result.fragment_validation_reports[0].warning_issues
     ]
     assert any(
-        line == "fragment_validation:AF-001:needs_context=needs_previous_rule"
+        line == "fragment_validation:AF-0001:needs_context=needs_previous_rule"
         for line in result.parse_traces[0].decision_log
     )
     assert any(
-        line == "fragment_validation:AF-001:warning_issue=context dependency detected"
+        line == "fragment_validation:AF-0001:warning_issue=context dependency detected"
         for line in result.parse_traces[0].decision_log
     )
     assert any(
-        line == "fragment_validation:AF-001:warning_issue=unresolved_exception_scope"
+        line == "fragment_validation:AF-0001:warning_issue=unresolved_exception_scope"
         for line in result.parse_traces[0].decision_log
     )
 
@@ -119,14 +119,14 @@ def test_pipeline_builds_stage1_links_for_rule_traceability() -> None:
     assert any(
         link.from_id == "R-001"
         and link.to_type == "analysis_fragment"
-        and link.to_id == "AF-001"
+        and link.to_id == "AF-0001"
         and link.role == "derived_from"
         for link in result.links
     )
     assert any(
         link.from_id == "R-001"
         and link.to_type == "raw_fragment"
-        and link.to_id == "F-001"
+        and link.to_id == "F-0001"
         and link.role == "source_fragment"
         for link in result.links
     )
@@ -268,10 +268,10 @@ def test_pipeline_exception_and_update_nodes_keep_child_provenance() -> None:
     assert isinstance(exception_node, ExceptNode)
     assert isinstance(exception_node.target, TargetNode)
     assert isinstance(update_when_node, WhenNode)
-    assert exception_node.provenance.source_fragment_id == "AF-001"
+    assert exception_node.provenance.source_fragment_id == "AF-0001"
     assert exception_node.target.provenance.source_block_id == "B-001"
     assert exception_node.target.provenance.span is not None
-    assert update_when_node.condition.provenance.source_fragment_id == "AF-002"
+    assert update_when_node.condition.provenance.source_fragment_id == "AF-0002"
     assert update_when_node.rule.provenance.source_block_id == "B-001"
     assert update_when_node.rule.provenance.evidence_refs
 
