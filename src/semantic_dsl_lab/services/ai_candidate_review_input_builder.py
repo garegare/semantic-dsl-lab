@@ -1,15 +1,33 @@
 from collections.abc import Iterable
 from itertools import combinations
+from typing import TypedDict
 
 from semantic_dsl_lab.models.bootstrap import (
     AICandidateInputCandidate,
     AICandidateInputSimilarity,
+    AICandidateManualReviewItem,
+    AICandidateReviewBuildResult,
     AICandidateReviewInput,
+    AICandidateReviewSkippedItem,
     BootstrapReviewItem,
     CandidateSimilarity,
     CandidateSimilarityGroup,
     ConceptCandidate,
 )
+
+
+class BatchSummary(TypedDict):
+    group_id: str | None
+    candidate_ids: list[str]
+    candidates: list[AICandidateInputCandidate]
+    similarities: list[AICandidateInputSimilarity]
+    context_hints: list[str]
+    source_summary: str | None
+    reason_code: str
+    reason_message: str
+    suggested_types: list[str]
+    relation_types: list[str]
+    max_review_priority: int
 
 
 class AICandidateReviewInputBuilder:
@@ -32,6 +50,16 @@ class AICandidateReviewInputBuilder:
         "related_context_candidate": 0.5,
     }
     TOPIC_AFFINITY_THRESHOLD = 3.0
+    LOW_PRIORITY_THRESHOLD = 20
+    STRONG_RELATION_TYPES = {
+        "same_surface",
+        "alias_candidate",
+        "parent_child_candidate",
+        "subspan_candidate",
+        "granularity_candidate",
+        "needs_ai_review",
+        "needs_human_review",
+    }
 
     TASK = (
         "以下の候補を整理し、同じ概念としてまとめてよい候補、別概念として分けるべき候補、"
@@ -57,6 +85,23 @@ class AICandidateReviewInputBuilder:
         similarity_groups: list[CandidateSimilarityGroup],
         max_inputs: int | None = None,
     ) -> list[AICandidateReviewInput]:
+        return self.build_review_artifacts(
+            concept_candidates=concept_candidates,
+            review_items=review_items,
+            similarities=similarities,
+            similarity_groups=similarity_groups,
+            max_inputs=max_inputs,
+        ).ai_review_inputs
+
+    def build_review_artifacts(
+        self,
+        *,
+        concept_candidates: list[ConceptCandidate],
+        review_items: list[BootstrapReviewItem],
+        similarities: list[CandidateSimilarity],
+        similarity_groups: list[CandidateSimilarityGroup],
+        max_inputs: int | None = None,
+    ) -> AICandidateReviewBuildResult:
         candidate_by_id = {candidate.candidate_id: candidate for candidate in concept_candidates}
         review_item_by_candidate_id = {
             item.candidate_id: item for item in review_items if item.candidate_type == "concept"
@@ -65,6 +110,8 @@ class AICandidateReviewInputBuilder:
         similarity_by_candidate_pair = self._similarity_by_candidate_pair(similarities)
         assigned: set[str] = set()
         inputs: list[AICandidateReviewInput] = []
+        manual_items: list[AICandidateManualReviewItem] = []
+        skipped_items: list[AICandidateReviewSkippedItem] = []
         excluded_candidate_ids = {
             candidate.candidate_id
             for candidate in concept_candidates
@@ -73,6 +120,7 @@ class AICandidateReviewInputBuilder:
                 review_item_by_candidate_id.get(candidate.candidate_id),
             )
         }
+        llm_input_limit_reached = False
 
         for group in sorted(
             similarity_groups,
@@ -97,24 +145,48 @@ class AICandidateReviewInputBuilder:
                 batch_candidate_ids = batch["candidate_ids"]
                 if not batch_candidate_ids:
                     continue
-                inputs.append(
-                    self._build_input(
-                        input_id=f"AIRI-{len(inputs) + 1:03d}",
-                        group_id=(
-                            group.group_id
-                            if len(batches) == 1
-                            else f"{group.group_id}-{batch_index}"
-                        ),
-                        candidate_ids=batch_candidate_ids,
+                group_id = (
+                    group.group_id if len(batches) == 1 else f"{group.group_id}-{batch_index}"
+                )
+                batch_summary = self._batch_summary(
+                    group_id=group_id,
+                    candidate_ids=batch_candidate_ids,
+                    candidate_by_id=candidate_by_id,
+                    review_item_by_candidate_id=review_item_by_candidate_id,
+                    similarities_by_candidate_id=similarities_by_candidate_id,
+                    context_hints=batch["context_hints"],
+                )
+                inputs_allowed = max_inputs is None or len(inputs) < max_inputs
+                if inputs_allowed and self._should_send_to_llm(batch_summary):
+                    inputs.append(
+                        self._build_input(
+                            input_id=f"AIRI-{len(inputs) + 1:03d}",
+                            group_id=group_id,
+                            candidate_ids=batch_candidate_ids,
+                            candidate_by_id=candidate_by_id,
+                            review_item_by_candidate_id=review_item_by_candidate_id,
+                            similarities_by_candidate_id=similarities_by_candidate_id,
+                            context_hints=batch["context_hints"],
+                        )
+                    )
+                else:
+                    if not inputs_allowed:
+                        llm_input_limit_reached = True
+                        batch_summary["reason_code"] = "max_inputs_reached"
+                        batch_summary["reason_message"] = (
+                            "LLM input 上限に達したため人間確認へ回す。"
+                        )
+                    manual_items.append(self._build_manual_review_item(batch_summary))
+                    skipped_items.append(self._build_skipped_item(batch_summary))
+                skipped_items.extend(
+                    self._build_excluded_candidate_skipped_items(
+                        group_id=group_id,
+                        candidate_ids=batch.get("excluded_candidate_ids", []),
                         candidate_by_id=candidate_by_id,
                         review_item_by_candidate_id=review_item_by_candidate_id,
-                        similarities_by_candidate_id=similarities_by_candidate_id,
-                        context_hints=batch["context_hints"],
                     )
                 )
                 assigned.update(batch_candidate_ids)
-                if max_inputs is not None and len(inputs) >= max_inputs:
-                    return inputs
 
         ungrouped = [
             candidate
@@ -142,21 +214,70 @@ class AICandidateReviewInputBuilder:
             batch_candidate_ids = batch["candidate_ids"]
             if not batch_candidate_ids:
                 continue
-            inputs.append(
-                self._build_input(
-                    input_id=f"AIRI-{len(inputs) + 1:03d}",
+            batch_summary = self._batch_summary(
+                group_id=None,
+                candidate_ids=batch_candidate_ids,
+                candidate_by_id=candidate_by_id,
+                review_item_by_candidate_id=review_item_by_candidate_id,
+                similarities_by_candidate_id=similarities_by_candidate_id,
+                context_hints=batch["context_hints"],
+            )
+            inputs_allowed = max_inputs is None or len(inputs) < max_inputs
+            if inputs_allowed and self._should_send_to_llm(batch_summary):
+                inputs.append(
+                    self._build_input(
+                        input_id=f"AIRI-{len(inputs) + 1:03d}",
+                        group_id=None,
+                        candidate_ids=batch_candidate_ids,
+                        candidate_by_id=candidate_by_id,
+                        review_item_by_candidate_id=review_item_by_candidate_id,
+                        similarities_by_candidate_id=similarities_by_candidate_id,
+                        context_hints=batch["context_hints"],
+                    )
+                )
+            else:
+                if not inputs_allowed:
+                    llm_input_limit_reached = True
+                    batch_summary["reason_code"] = "max_inputs_reached"
+                    batch_summary["reason_message"] = (
+                        "LLM input 上限に達したため人間確認へ回す。"
+                    )
+                manual_items.append(self._build_manual_review_item(batch_summary))
+                skipped_items.append(self._build_skipped_item(batch_summary))
+            skipped_items.extend(
+                self._build_excluded_candidate_skipped_items(
                     group_id=None,
-                    candidate_ids=batch_candidate_ids,
+                    candidate_ids=batch.get("excluded_candidate_ids", []),
                     candidate_by_id=candidate_by_id,
                     review_item_by_candidate_id=review_item_by_candidate_id,
-                    similarities_by_candidate_id=similarities_by_candidate_id,
-                    context_hints=batch["context_hints"],
                 )
             )
             assigned.update(batch_candidate_ids)
-            if max_inputs is not None and len(inputs) >= max_inputs:
-                break
-        return inputs
+        remaining_excluded_candidate_ids = sorted(excluded_candidate_ids - assigned)
+        skipped_items.extend(
+            self._build_excluded_candidate_skipped_items(
+                group_id=None,
+                candidate_ids=remaining_excluded_candidate_ids,
+                candidate_by_id=candidate_by_id,
+                review_item_by_candidate_id=review_item_by_candidate_id,
+            )
+        )
+        if llm_input_limit_reached:
+            skipped_items.append(
+                AICandidateReviewSkippedItem(
+                    skipped_item_id=f"AISK-{len(skipped_items) + 1:03d}",
+                    group_id=None,
+                    candidate_ids=[],
+                    candidate_surfaces=[],
+                    reason_code="max_inputs_reached_summary",
+                    reason_message="一部の LLM 対象候補を input 上限のため manual に回した。",
+                )
+            )
+        return AICandidateReviewBuildResult(
+            ai_review_inputs=inputs,
+            ai_manual_review_items=manual_items,
+            ai_review_input_skipped=skipped_items,
+        )
 
     def _build_ungrouped_batches(
         self,
@@ -669,20 +790,26 @@ class AICandidateReviewInputBuilder:
         excluded_candidate_ids: set[str],
         candidate_by_id: dict[str, ConceptCandidate],
     ) -> dict[str, list[str]]:
+        local_excluded_candidate_ids = self._relevant_excluded_candidate_ids(
+            candidate_ids=candidate_ids,
+            excluded_candidate_ids=excluded_candidate_ids,
+            candidate_by_id=candidate_by_id,
+        )
         return {
             "candidate_ids": self._sort_candidate_ids(candidate_ids, candidate_by_id),
             "context_hints": self._context_hints_for_batch(
                 candidate_ids=candidate_ids,
-                excluded_candidate_ids=excluded_candidate_ids,
+                excluded_candidate_ids=local_excluded_candidate_ids,
                 candidate_by_id=candidate_by_id,
             ),
+            "excluded_candidate_ids": local_excluded_candidate_ids,
         }
 
     def _context_hints_for_batch(
         self,
         *,
         candidate_ids: list[str],
-        excluded_candidate_ids: set[str],
+        excluded_candidate_ids: Iterable[str],
         candidate_by_id: dict[str, ConceptCandidate],
     ) -> list[str]:
         batch_candidates = [candidate_by_id[candidate_id] for candidate_id in candidate_ids]
@@ -714,6 +841,38 @@ class AICandidateReviewInputBuilder:
             hints.append(hint)
         return self._dedupe(hints)[:5]
 
+    def _relevant_excluded_candidate_ids(
+        self,
+        *,
+        candidate_ids: list[str],
+        excluded_candidate_ids: set[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+    ) -> list[str]:
+        batch_candidates = [candidate_by_id[candidate_id] for candidate_id in candidate_ids]
+        batch_fragment_ids = {
+            fragment_id
+            for candidate in batch_candidates
+            for fragment_id in candidate.source_fragment_ids
+        }
+        batch_heading_roots = {
+            path[0]
+            for candidate in batch_candidates
+            for path in candidate.heading_paths
+            if path
+        }
+        return [
+            candidate_id
+            for candidate_id in excluded_candidate_ids
+            if candidate_id in candidate_by_id
+            and (
+                bool(batch_fragment_ids & set(candidate_by_id[candidate_id].source_fragment_ids))
+                or any(
+                    path and path[0] in batch_heading_roots
+                    for path in candidate_by_id[candidate_id].heading_paths
+                )
+            )
+        ]
+
     def _is_excluded_candidate(
         self,
         candidate: ConceptCandidate,
@@ -723,6 +882,186 @@ class AICandidateReviewInputBuilder:
             label in self.EXCLUDED_WARNING_LABELS
             for label in self._warning_labels(candidate, review_item)
         )
+
+    def _batch_summary(
+        self,
+        *,
+        group_id: str | None,
+        candidate_ids: list[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+        review_item_by_candidate_id: dict[str, BootstrapReviewItem],
+        similarities_by_candidate_id: dict[frozenset[str], CandidateSimilarity],
+        context_hints: list[str],
+    ) -> BatchSummary:
+        candidates = [candidate_by_id[candidate_id] for candidate_id in candidate_ids]
+        input_candidates = [
+            self._to_input_candidate(
+                candidate,
+                review_item_by_candidate_id.get(candidate.candidate_id),
+            )
+            for candidate in candidates
+        ]
+        input_similarities = self._collect_input_similarities(
+            candidate_ids=candidate_ids,
+            similarities_by_candidate_id=similarities_by_candidate_id,
+        )
+        relation_types = self._dedupe(item.relation_type for item in input_similarities)
+        suggested_types = self._dedupe(
+            (candidate.suggested_type or "").strip() for candidate in candidates
+        )
+        max_review_priority = max(
+            (
+                review_item_by_candidate_id[candidate.candidate_id].review_priority
+                if candidate.candidate_id in review_item_by_candidate_id
+                else candidate.review_priority
+            )
+            for candidate in candidates
+        )
+        reason_code, reason_message = self._manual_reason(
+            candidates=input_candidates,
+            similarities=input_similarities,
+            max_review_priority=max_review_priority,
+        )
+        return {
+            "group_id": group_id,
+            "candidate_ids": candidate_ids,
+            "candidates": input_candidates,
+            "similarities": input_similarities,
+            "context_hints": context_hints[:5],
+            "source_summary": self._build_source_summary(
+                candidates,
+                candidate_by_id=candidate_by_id,
+                context_hints=context_hints,
+            ),
+            "reason_code": reason_code,
+            "reason_message": reason_message,
+            "suggested_types": suggested_types,
+            "relation_types": relation_types,
+            "max_review_priority": max_review_priority,
+        }
+
+    def _should_send_to_llm(self, batch_summary: BatchSummary) -> bool:
+        candidates = batch_summary["candidates"]
+        similarities = batch_summary["similarities"]
+        return (
+            isinstance(candidates, list)
+            and len(candidates) > 1
+            and isinstance(similarities, list)
+            and any(
+                isinstance(item, AICandidateInputSimilarity)
+                and item.relation_type in self.STRONG_RELATION_TYPES
+                for item in similarities
+            )
+        )
+
+    def _manual_reason(
+        self,
+        *,
+        candidates: list[AICandidateInputCandidate],
+        similarities: list[AICandidateInputSimilarity],
+        max_review_priority: int,
+    ) -> tuple[str, str]:
+        if len(candidates) <= 1:
+            return (
+                "single_candidate_manual_review",
+                "単独候補のため LLM ではなく人間確認へ回す。",
+            )
+        strong_similarities = [
+            item for item in similarities if item.relation_type in self.STRONG_RELATION_TYPES
+        ]
+        if not similarities:
+            return (
+                "no_similarity_manual_review",
+                "類似関係がないため LLM 整理対象から外す。",
+            )
+        if not strong_similarities:
+            return (
+                "weak_similarity_manual_review",
+                "related_context のみなど弱い関係しかないため人間確認へ回す。",
+            )
+        if max_review_priority < self.LOW_PRIORITY_THRESHOLD:
+            return (
+                "low_priority_manual_review",
+                "優先度が低く LLM 整理益が小さいため人間確認へ回す。",
+            )
+        return ("llm_review_candidate", "複数候補の整理判断が必要。")
+
+    def _build_manual_review_item(
+        self,
+        batch_summary: BatchSummary,
+    ) -> AICandidateManualReviewItem:
+        group_id = batch_summary["group_id"]
+        return AICandidateManualReviewItem(
+            review_item_id=f"AIMR-{str(batch_summary['group_id'] or 'UNGROUPED')}",
+            group_id=group_id,
+            candidate_ids=batch_summary["candidate_ids"],
+            candidates=batch_summary["candidates"],
+            similarities=batch_summary["similarities"],
+            context_hints=batch_summary["context_hints"],
+            source_summary=batch_summary["source_summary"],
+            reason_code=batch_summary["reason_code"],
+            reason_message=batch_summary["reason_message"],
+            suggested_types=batch_summary["suggested_types"],
+            relation_types=batch_summary["relation_types"],
+            max_review_priority=batch_summary["max_review_priority"],
+        )
+
+    def _build_skipped_item(
+        self,
+        batch_summary: BatchSummary,
+    ) -> AICandidateReviewSkippedItem:
+        group_id = batch_summary["group_id"]
+        candidate_ids = batch_summary["candidate_ids"]
+        candidates = batch_summary["candidates"]
+        return AICandidateReviewSkippedItem(
+            skipped_item_id=f"AISK-{str(batch_summary['group_id'] or 'UNGROUPED')}",
+            group_id=group_id,
+            candidate_ids=candidate_ids,
+            candidate_surfaces=[candidate.surface for candidate in candidates],
+            reason_code=batch_summary["reason_code"],
+            reason_message=batch_summary["reason_message"],
+            suggested_types=batch_summary["suggested_types"],
+            relation_types=batch_summary["relation_types"],
+            similarity_count=len(batch_summary["similarities"]),
+            max_review_priority=batch_summary["max_review_priority"],
+            context_hints=batch_summary["context_hints"],
+        )
+
+    def _build_excluded_candidate_skipped_items(
+        self,
+        *,
+        group_id: str | None,
+        candidate_ids: list[str],
+        candidate_by_id: dict[str, ConceptCandidate],
+        review_item_by_candidate_id: dict[str, BootstrapReviewItem],
+    ) -> list[AICandidateReviewSkippedItem]:
+        items: list[AICandidateReviewSkippedItem] = []
+        for candidate_id in candidate_ids:
+            candidate = candidate_by_id[candidate_id]
+            review_item = review_item_by_candidate_id.get(candidate_id)
+            items.append(
+                AICandidateReviewSkippedItem(
+                    skipped_item_id=f"AISK-{candidate_id}",
+                    group_id=group_id,
+                    candidate_ids=[candidate_id],
+                    candidate_surfaces=[candidate.surface],
+                    reason_code="context_hint_only",
+                    reason_message=(
+                        "heading/section 由来の長文候補のため LLM candidates から除外し、"
+                        "context hint のみに残す。"
+                    ),
+                    suggested_types=[candidate.suggested_type],
+                    relation_types=[],
+                    similarity_count=0,
+                    max_review_priority=(
+                        review_item.review_priority
+                        if review_item is not None
+                        else candidate.review_priority
+                    ),
+                    context_hints=[candidate.surface],
+                )
+            )
+        return items
 
     @staticmethod
     def _group_priority(

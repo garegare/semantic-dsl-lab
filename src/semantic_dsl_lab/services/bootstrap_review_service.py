@@ -1,5 +1,7 @@
 from semantic_dsl_lab.models.bootstrap import (
+    AICandidateManualReviewItem,
     AICandidateReviewInput,
+    AICandidateReviewSkippedItem,
     BootstrapReviewItem,
     CandidateSimilarity,
     CandidateSimilarityGroup,
@@ -136,6 +138,8 @@ class BootstrapReviewService:
         candidate_similarities: list[CandidateSimilarity] | None = None,
         candidate_similarity_groups: list[CandidateSimilarityGroup] | None = None,
         ai_candidate_review_inputs: list[AICandidateReviewInput] | None = None,
+        ai_manual_review_items: list[AICandidateManualReviewItem] | None = None,
+        ai_review_input_skipped: list[AICandidateReviewSkippedItem] | None = None,
     ) -> ResourceBootstrapResult:
         """review item 付きの bootstrap result を返す。"""
         return ResourceBootstrapResult(
@@ -146,6 +150,8 @@ class BootstrapReviewService:
             candidate_similarities=candidate_similarities or [],
             candidate_similarity_groups=candidate_similarity_groups or [],
             ai_candidate_review_inputs=ai_candidate_review_inputs or [],
+            ai_manual_review_items=ai_manual_review_items or [],
+            ai_review_input_skipped=ai_review_input_skipped or [],
             review_items=self.build_review_items(
                 concept_candidates=concept_candidates,
                 result_candidates=result_candidates,

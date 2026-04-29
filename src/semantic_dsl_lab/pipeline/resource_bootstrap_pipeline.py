@@ -126,7 +126,7 @@ class ResourceBootstrapPipeline:
             candidate_similarity_groups=candidate_similarity_groups,
             candidate_similarities=candidate_similarities,
         )
-        ai_candidate_review_inputs = self.ai_candidate_review_input_builder.build_inputs(
+        ai_review_artifacts = self.ai_candidate_review_input_builder.build_review_artifacts(
             concept_candidates=concept_candidates,
             review_items=review_items,
             similarities=candidate_similarities,
@@ -139,7 +139,9 @@ class ResourceBootstrapPipeline:
             profile_rule_candidates=profile_rule_candidates,
             candidate_similarities=candidate_similarities,
             candidate_similarity_groups=candidate_similarity_groups,
-            ai_candidate_review_inputs=ai_candidate_review_inputs,
+            ai_candidate_review_inputs=ai_review_artifacts.ai_review_inputs,
+            ai_manual_review_items=ai_review_artifacts.ai_manual_review_items,
+            ai_review_input_skipped=ai_review_artifacts.ai_review_input_skipped,
         )
 
         if output_dir is not None:

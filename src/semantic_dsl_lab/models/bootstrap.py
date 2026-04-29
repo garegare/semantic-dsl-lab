@@ -227,6 +227,49 @@ class AICandidateReviewInput(BaseModel):
     source_summary: str | None = None
 
 
+class AICandidateManualReviewItem(BaseModel):
+    """LLM へ渡さず人間確認へ回す AI候補整理対象。"""
+
+    review_item_id: str
+    group_id: str | None = None
+    candidate_ids: list[str] = Field(default_factory=list)
+    candidates: list[AICandidateInputCandidate] = Field(default_factory=list)
+    similarities: list[AICandidateInputSimilarity] = Field(default_factory=list)
+    context_hints: list[str] = Field(default_factory=list)
+    source_summary: str | None = None
+    reason_code: str
+    reason_message: str
+    suggested_types: list[str] = Field(default_factory=list)
+    relation_types: list[str] = Field(default_factory=list)
+    max_review_priority: int | None = None
+
+
+class AICandidateReviewSkippedItem(BaseModel):
+    """LLM 対象外にした理由を残す監査ログ。"""
+
+    skipped_item_id: str
+    group_id: str | None = None
+    candidate_ids: list[str] = Field(default_factory=list)
+    candidate_surfaces: list[str] = Field(default_factory=list)
+    reason_code: str
+    reason_message: str
+    suggested_types: list[str] = Field(default_factory=list)
+    relation_types: list[str] = Field(default_factory=list)
+    similarity_count: int = 0
+    max_review_priority: int | None = None
+    context_hints: list[str] = Field(default_factory=list)
+
+
+class AICandidateReviewBuildResult(BaseModel):
+    """AI候補整理入力の振り分け結果。"""
+
+    ai_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
+    ai_manual_review_items: list[AICandidateManualReviewItem] = Field(default_factory=list)
+    ai_review_input_skipped: list[AICandidateReviewSkippedItem] = Field(
+        default_factory=list
+    )
+
+
 class AICandidateSuggestion(BaseModel):
     """LLM が返す AI整理案。"""
 
@@ -283,6 +326,8 @@ class ResourceBootstrapResult(BaseModel):
     candidate_similarities: list[CandidateSimilarity] = Field(default_factory=list)
     candidate_similarity_groups: list[CandidateSimilarityGroup] = Field(default_factory=list)
     ai_candidate_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
+    ai_manual_review_items: list[AICandidateManualReviewItem] = Field(default_factory=list)
+    ai_review_input_skipped: list[AICandidateReviewSkippedItem] = Field(default_factory=list)
     review_items: list[BootstrapReviewItem] = Field(default_factory=list)
 
     @property

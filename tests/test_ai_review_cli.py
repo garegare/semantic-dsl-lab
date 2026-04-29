@@ -132,6 +132,8 @@ def test_build_ai_review_input_cli_outputs_json(
     main()
 
     assert (output_dir / "ai_review_inputs.json").exists()
+    assert (output_dir / "ai_manual_review_items.json").exists()
+    assert (output_dir / "ai_review_input_skipped.json").exists()
     assert json.loads((output_dir / "ai_review_input_summary.json").read_text(encoding="utf-8"))
 
 

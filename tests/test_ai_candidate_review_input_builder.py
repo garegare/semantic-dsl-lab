@@ -142,13 +142,16 @@ def test_build_inputs_respects_max_candidates_per_input() -> None:
         )
     ]
 
-    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=2).build_inputs(
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=2
+    ).build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
         similarity_groups=groups,
     )
 
+    inputs = artifacts.ai_review_inputs + artifacts.ai_manual_review_items
     assert inputs
     assert all(len(item.candidates) <= 2 for item in inputs)
 
@@ -172,14 +175,16 @@ def test_build_inputs_compresses_warning_labels_and_evidence_texts() -> None:
     ]
     review_items = [_review_item("CC-001", 9, warning_label="partial_candidate")]
 
-    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=10).build_inputs(
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=10
+    ).build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
         similarity_groups=[],
     )
 
-    candidate = inputs[0].candidates[0]
+    candidate = artifacts.ai_manual_review_items[0].candidates[0]
     assert candidate.warnings == ["weak_candidate", "partial_candidate"]
     assert candidate.evidence_texts
     assert len(candidate.evidence_texts[0]) <= 120
@@ -196,15 +201,19 @@ def test_build_inputs_keeps_parent_and_child_in_same_input() -> None:
     )
     review_items = [_review_item("CC-001", 9), _review_item("CC-002", 4)]
 
-    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=2).build_inputs(
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=2
+    ).build_review_artifacts(
         concept_candidates=[parent, child],
         review_items=review_items,
         similarities=[],
         similarity_groups=[],
     )
 
-    assert len(inputs) == 1
-    assert {item.candidate_id for item in inputs[0].candidates} == {"CC-001", "CC-002"}
+    assert len(artifacts.ai_manual_review_items) == 1
+    assert {
+        item.candidate_id for item in artifacts.ai_manual_review_items[0].candidates
+    } == {"CC-001", "CC-002"}
 
 
 def test_partition_splits_oversized_parent_child_component() -> None:
@@ -223,13 +232,16 @@ def test_partition_splits_oversized_parent_child_component() -> None:
         )
         review_items.append(_review_item(candidate_id, 20 - index))
 
-    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=2).build_inputs(
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=2
+    ).build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
         similarity_groups=[],
     )
 
+    inputs = artifacts.ai_manual_review_items
     assert len(inputs) == 3
     assert all(len(item.candidates) <= 2 for item in inputs)
     assert inputs[0].candidates[0].candidate_id == "CC-001"
@@ -254,13 +266,16 @@ def test_source_summary_includes_parent_surface_and_evidence() -> None:
         candidate_relation="part_of",
     )
 
-    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=1).build_inputs(
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=1
+    ).build_review_artifacts(
         concept_candidates=[parent, child],
         review_items=[_review_item("CC-001", 9), _review_item("CC-002", 4)],
         similarities=[],
         similarity_groups=[],
     )
 
+    inputs = artifacts.ai_manual_review_items
     assert len(inputs) == 2
     child_input = next(
         item
@@ -290,7 +305,9 @@ def test_large_similarity_group_never_exceeds_max_candidates_per_input() -> None
         )
         review_items.append(_review_item(candidate_id, 20 - index))
 
-    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=3).build_inputs(
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=3
+    ).build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -305,6 +322,7 @@ def test_large_similarity_group_never_exceeds_max_candidates_per_input() -> None
         ],
     )
 
+    inputs = artifacts.ai_manual_review_items
     assert inputs
     assert all(len(item.candidates) <= 3 for item in inputs)
     assert all(item.group_id is not None for item in inputs)
@@ -338,13 +356,16 @@ def test_ungrouped_batches_never_exceed_max_candidates_per_input() -> None:
         _review_item("CC-005", 6),
     ]
 
-    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=2).build_inputs(
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=2
+    ).build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
         similarity_groups=[],
     )
 
+    inputs = artifacts.ai_manual_review_items
     assert inputs
     assert all(len(item.candidates) <= 2 for item in inputs)
 
@@ -440,19 +461,22 @@ def test_heading_sentence_candidates_are_excluded_but_kept_as_context_hints() ->
         )
     ]
 
-    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=10).build_inputs(
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=10
+    ).build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
         similarity_groups=groups,
     )
 
-    assert len(inputs) == 1
-    assert [candidate.candidate_id for candidate in inputs[0].candidates] == ["CC-001"]
-    assert inputs[0].context_hints
-    assert any("認証資格情報を安全に保管する" in hint for hint in inputs[0].context_hints)
-    assert inputs[0].source_summary is not None
-    assert "context:" in inputs[0].source_summary
+    assert len(artifacts.ai_manual_review_items) == 1
+    manual_item = artifacts.ai_manual_review_items[0]
+    assert [candidate.candidate_id for candidate in manual_item.candidates] == ["CC-001"]
+    assert manual_item.context_hints
+    assert any("認証資格情報を安全に保管する" in hint for hint in manual_item.context_hints)
+    assert manual_item.source_summary is not None
+    assert "context:" in manual_item.source_summary
 
 
 def test_large_similarity_group_is_split_by_topic_not_input_order() -> None:
@@ -540,12 +564,83 @@ def test_related_context_candidate_alone_does_not_force_same_input() -> None:
         )
     ]
 
-    inputs = AICandidateReviewInputBuilder(max_candidates_per_input=10).build_inputs(
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=10
+    ).build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=similarities,
         similarity_groups=groups,
     )
 
-    assert len(inputs) == 2
-    assert all(len(item.candidates) == 1 for item in inputs)
+    assert len(artifacts.ai_review_inputs) == 0
+    assert len(artifacts.ai_manual_review_items) == 2
+    assert all(len(item.candidates) == 1 for item in artifacts.ai_manual_review_items)
+
+
+def test_build_review_artifacts_splits_llm_manual_and_skipped() -> None:
+    candidates = [
+        _candidate("CC-001", "token", review_priority=9),
+        _candidate("CC-002", "access token", review_priority=8),
+        _candidate("CC-003", "credential", review_priority=7),
+        _candidate(
+            "CC-004",
+            "認証資格情報を安全に保管する",
+            review_priority=0,
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-004",
+                    candidate_id="CC-004",
+                    fragment_id="AF-004",
+                    warning_label="heading_sentence_candidate",
+                    message="heading",
+                )
+            ],
+        ),
+    ]
+    review_items = [
+        _review_item("CC-001", 9),
+        _review_item("CC-002", 8),
+        _review_item("CC-003", 7),
+        _review_item("CC-004", 0),
+    ]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="parent_child_candidate",
+            score=0.9,
+            reasons=["token_family"],
+        )
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.9,
+        )
+    ]
+
+    artifacts = AICandidateReviewInputBuilder(
+        max_candidates_per_input=10
+    ).build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert len(artifacts.ai_review_inputs) == 1
+    assert {candidate.candidate_id for candidate in artifacts.ai_review_inputs[0].candidates} == {
+        "CC-001",
+        "CC-002",
+    }
+    assert len(artifacts.ai_manual_review_items) == 1
+    assert artifacts.ai_manual_review_items[0].candidate_ids == ["CC-003"]
+    assert artifacts.ai_manual_review_items[0].reason_code == "single_candidate_manual_review"
+    skipped_reason_codes = {item.reason_code for item in artifacts.ai_review_input_skipped}
+    assert "single_candidate_manual_review" in skipped_reason_codes
+    assert "context_hint_only" in skipped_reason_codes

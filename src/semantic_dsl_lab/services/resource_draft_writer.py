@@ -21,6 +21,8 @@ class ResourceDraftWriter:
             "candidate_similarities.json": result.candidate_similarities,
             "candidate_similarity_groups.json": result.candidate_similarity_groups,
             "ai_candidate_review_inputs.json": result.ai_candidate_review_inputs,
+            "ai_manual_review_items.json": result.ai_manual_review_items,
+            "ai_review_input_skipped.json": result.ai_review_input_skipped,
             "bootstrap_review_items.json": result.review_items,
         }
         for filename, payload in payloads.items():

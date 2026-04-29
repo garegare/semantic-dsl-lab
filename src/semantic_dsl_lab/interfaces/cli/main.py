@@ -129,10 +129,13 @@ def _load_bootstrap_review_inputs(bootstrap_output_dir: Path) -> tuple[
 
 def _print_ai_review_input_summary(summary: dict[str, int]) -> None:
     print("AI review input result:")
-    print(f"- inputs: {summary.get('inputs', 0)}")
-    print(f"- candidates_included: {summary.get('candidates_included', 0)}")
+    print(f"- llm_inputs: {summary.get('llm_inputs', 0)}")
+    print(f"- manual_review_items: {summary.get('manual_review_items', 0)}")
+    print(f"- skipped_items: {summary.get('skipped_items', 0)}")
+    print(f"- llm_candidates_included: {summary.get('llm_candidates_included', 0)}")
+    print(f"- manual_candidates_included: {summary.get('manual_candidates_included', 0)}")
     print(f"- similarity_groups_used: {summary.get('similarity_groups_used', 0)}")
-    print(f"- ungrouped_batches: {summary.get('ungrouped_batches', 0)}")
+    print(f"- ungrouped_llm_batches: {summary.get('ungrouped_llm_batches', 0)}")
 
 
 def _print_ai_suggestion_validation_summary(summary: dict[str, int]) -> None:
@@ -279,9 +282,9 @@ def main() -> None:
         concept_candidates, review_items, candidate_similarities, candidate_similarity_groups = (
             _load_bootstrap_review_inputs(Path(args.bootstrap_dir))
         )
-        inputs = AICandidateReviewInputBuilder(
+        review_artifacts = AICandidateReviewInputBuilder(
             max_candidates_per_input=args.max_candidates_per_input
-        ).build_inputs(
+        ).build_review_artifacts(
             concept_candidates=concept_candidates,
             review_items=review_items,
             similarities=candidate_similarities,
@@ -292,17 +295,54 @@ def main() -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
         (output_dir / "ai_review_inputs.json").write_text(
             json.dumps(
-                [item.model_dump(mode="json") for item in inputs],
+                [
+                    item.model_dump(mode="json")
+                    for item in review_artifacts.ai_review_inputs
+                ],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "ai_manual_review_items.json").write_text(
+            json.dumps(
+                [
+                    item.model_dump(mode="json")
+                    for item in review_artifacts.ai_manual_review_items
+                ],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "ai_review_input_skipped.json").write_text(
+            json.dumps(
+                [
+                    item.model_dump(mode="json")
+                    for item in review_artifacts.ai_review_input_skipped
+                ],
                 ensure_ascii=False,
                 indent=2,
             ),
             encoding="utf-8",
         )
         summary = {
-            "inputs": len(inputs),
-            "candidates_included": sum(len(item.candidates) for item in inputs),
-            "similarity_groups_used": sum(1 for item in inputs if item.group_id is not None),
-            "ungrouped_batches": sum(1 for item in inputs if item.group_id is None),
+            "llm_inputs": len(review_artifacts.ai_review_inputs),
+            "manual_review_items": len(review_artifacts.ai_manual_review_items),
+            "skipped_items": len(review_artifacts.ai_review_input_skipped),
+            "llm_candidates_included": sum(
+                len(item.candidates) for item in review_artifacts.ai_review_inputs
+            ),
+            "manual_candidates_included": sum(
+                len(item.candidates)
+                for item in review_artifacts.ai_manual_review_items
+            ),
+            "similarity_groups_used": sum(
+                1 for item in review_artifacts.ai_review_inputs if item.group_id is not None
+            ),
+            "ungrouped_llm_batches": sum(
+                1 for item in review_artifacts.ai_review_inputs if item.group_id is None
+            ),
         }
         (output_dir / "ai_review_input_summary.json").write_text(
             json.dumps(summary, ensure_ascii=False, indent=2),
