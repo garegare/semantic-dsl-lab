@@ -69,5 +69,7 @@ def test_prompt_template_includes_manual_llm_constraints() -> None:
     assert "`merge_candidate_ids`" in prompt
     assert "`separate_candidate_ids`" in prompt
     assert "`source_candidate_ids`" in prompt
+    assert "返さなくてよい" in prompt
+    assert "機械処理側で補完する" in prompt
     assert "approved" in prompt
     assert "review_notes" in prompt
