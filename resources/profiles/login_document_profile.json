@@ -22,5 +22,8 @@
       "confidence": 0.93
     }
   ],
+  "ai_candidate_review": {
+    "contextual_merge_blocklist": ["コード", "使用", "スクリプト"]
+  },
   "status": "draft"
 }

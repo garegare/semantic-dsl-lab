@@ -695,3 +695,128 @@ def test_run_ai_candidate_review_cli_retries_and_recovers(
     assert run_summary["validation_valid_batches"] == 1
     assert run_summary["retries_attempted"] == 1
     assert run_summary["retry_recovered_batches"] == 1
+
+
+def test_run_ai_candidate_review_cli_uses_profile_contextual_merge_blocklist(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    document_profile_path = tmp_path / "document_profile.json"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "認証資格情報",
+                            "suggested_concept_id": "C_CREDENTIAL",
+                            "suggested_type": "entity",
+                        },
+                        {
+                            "candidate_id": "CC-002",
+                            "surface": "コード",
+                            "suggested_concept_id": "C_CODE",
+                            "suggested_type": "entity",
+                        },
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    document_profile_path.write_text(
+        json.dumps(
+            {
+                "profile_id": "doc",
+                "profile_type": "document",
+                "extends": "base_profile",
+                "rules": [],
+                "ai_candidate_review": {
+                    "contextual_merge_blocklist": ["コード"],
+                },
+                "status": "draft",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    def _generate(
+        self: Any,
+        prompt: str,
+        *,
+        review_input: AICandidateReviewInput,
+        prompt_hash: str,
+    ) -> AICandidateLLMRawResponse:
+        del self, prompt, prompt_hash
+        return AICandidateLLMRawResponse(
+            backend="mock",
+            model="mock-profile",
+            input_id=review_input.input_id,
+            group_id=review_input.group_id,
+            prompt_hash="hash",
+            raw_text=json.dumps(
+                {
+                    "decisions": [
+                        {
+                            "suggestion_type": "concept_group",
+                            "representative_candidate_id": "CC-001",
+                            "merge_candidate_ids": ["CC-002"],
+                            "separate_candidate_ids": [],
+                            "review_notes": [
+                                "コードは文脈として関連するが、別の概念となる可能性がある。"
+                            ],
+                            "confidence": 0.7,
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+            ),
+            created_at="2026-04-30T00:00:00+00:00",
+            status="ok",
+        )
+
+    monkeypatch.setattr(
+        "semantic_dsl_lab.services.ai_candidate_llm_runner.MockAICandidateLLMBackend.generate",
+        _generate,
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--document-profile",
+            str(document_profile_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+            "--max-inputs",
+            "1",
+        ],
+    )
+
+    main()
+
+    validated = json.loads(
+        (output_dir / "ai_suggestions_validated.json").read_text(encoding="utf-8")
+    )
+    suggestion = validated[0]["suggestions"][0]
+    assert suggestion["suggestion_type"] == "concept_split"
+    assert suggestion["merge_candidate_ids"] == []
+    assert suggestion["separate_candidate_ids"] == ["CC-002"]

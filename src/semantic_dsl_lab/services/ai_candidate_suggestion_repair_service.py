@@ -22,8 +22,14 @@ class AICandidateSuggestionRepairService:
         "concept_reject",
         "needs_human_review",
     }
-    def __init__(self) -> None:
-        self.semantic_guard = AICandidateSuggestionSemanticGuard()
+    def __init__(
+        self,
+        *,
+        contextual_merge_blocklist: list[str] | None = None,
+    ) -> None:
+        self.semantic_guard = AICandidateSuggestionSemanticGuard(
+            contextual_merge_blocklist=contextual_merge_blocklist
+        )
 
     def repair(
         self,

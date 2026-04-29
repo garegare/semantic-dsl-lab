@@ -69,5 +69,6 @@
 - risky / generic / subspan / granularity 候補は merge から separate へ移す
 - representative が risky または動詞活用形寄りなら、より安全な candidate へ差し替える
 - review_notes が補正後の fields と矛盾するときは warning note を追加する
+- 文脈語の blocklist は `document_profile.ai_candidate_review.contextual_merge_blocklist` から読み、domain ごとの差分は profile で吸収する
 
 validation summary と run summary では、上記 guard の適用件数も監視対象にする。

@@ -22,6 +22,32 @@ class AICandidateSuggestionSemanticGuard:
         "して",
         "し",
     )
+    _SEPARATE_NOTE_TOKENS = (
+        "別概念",
+        "別の概念",
+        "文脈",
+        "独立",
+        "別整理",
+    )
+    _MERGE_NOTE_TOKENS = (
+        "統合",
+        "同義",
+        "alias",
+        "エイリアス",
+        "代表概念",
+        "同一概念",
+    )
+
+    def __init__(
+        self,
+        *,
+        contextual_merge_blocklist: list[str] | None = None,
+    ) -> None:
+        self.contextual_merge_blocklist = {
+            surface.strip()
+            for surface in (contextual_merge_blocklist or [])
+            if surface.strip()
+        }
 
     def apply(
         self,
@@ -40,8 +66,10 @@ class AICandidateSuggestionSemanticGuard:
         self._apply_verb_like_entity_guard(suggestion_payload, candidate_by_id)
         self._apply_alias_group_consistency_guard(suggestion_payload)
         self._apply_risky_merge_guard(suggestion_payload, candidate_by_id)
+        self._apply_note_driven_merge_guard(suggestion_payload, candidate_by_id)
         self._apply_alias_group_consistency_guard(suggestion_payload)
         self._apply_review_note_consistency_guard(suggestion_payload)
+        self._apply_needs_human_review_note_guard(suggestion_payload)
         suggestion_payload["source_candidate_ids"] = self._dedupe(
             self._candidate_ids_in_suggestion(suggestion_payload)
         )
@@ -238,8 +266,10 @@ class AICandidateSuggestionSemanticGuard:
             and note_rep_match.group(1) != representative_candidate_id
         ):
             mismatch = True
-        mentions_merge = any(token in joined for token in ("統合", "同義", "alias", "エイリアス"))
+        mentions_merge = any(token in joined for token in self._MERGE_NOTE_TOKENS)
         if mentions_merge and not merge_candidate_ids and separate_candidate_ids:
+            mismatch = True
+        if merge_candidate_ids and any(token in joined for token in self._SEPARATE_NOTE_TOKENS):
             mismatch = True
         if mismatch:
             self._flag(suggestion_payload, "note_consistency_warnings")
@@ -250,6 +280,66 @@ class AICandidateSuggestionSemanticGuard:
                     "補正後の fields を優先してください。"
                 ),
             )
+
+    def _apply_note_driven_merge_guard(
+        self,
+        suggestion_payload: dict[str, Any],
+        candidate_by_id: dict[str, AICandidateInputCandidate],
+    ) -> None:
+        merge_candidate_ids = self._normalize_candidate_id_list(
+            suggestion_payload.get("merge_candidate_ids")
+        )
+        if not merge_candidate_ids:
+            return
+        joined = "\n".join(self._normalize_text_list(suggestion_payload.get("review_notes")))
+        if not any(token in joined for token in self._SEPARATE_NOTE_TOKENS):
+            return
+        contextual_merge_ids = [
+            candidate_id
+            for candidate_id in merge_candidate_ids
+            if self._is_contextual_candidate(candidate_by_id.get(candidate_id))
+        ]
+        if not contextual_merge_ids:
+            return
+        safe_merge_ids = [
+            candidate_id
+            for candidate_id in merge_candidate_ids
+            if candidate_id not in set(contextual_merge_ids)
+        ]
+        separate_candidate_ids = self._normalize_candidate_id_list(
+            suggestion_payload.get("separate_candidate_ids")
+        )
+        updated_separate_ids = self._dedupe(separate_candidate_ids + contextual_merge_ids)
+        suggestion_payload["merge_candidate_ids"] = safe_merge_ids
+        suggestion_payload["merge_candidates"] = self._candidate_surfaces(
+            safe_merge_ids, candidate_by_id
+        )
+        suggestion_payload["separate_candidate_ids"] = updated_separate_ids
+        suggestion_payload["separate_candidates"] = self._candidate_surfaces(
+            updated_separate_ids, candidate_by_id
+        )
+        if suggestion_payload.get("suggestion_type") != "needs_human_review":
+            suggestion_payload["suggestion_type"] = "concept_split"
+        self._flag(suggestion_payload, "note_consistency_warnings")
+        self._append_review_note(
+            suggestion_payload,
+            "review_notes が別概念/文脈差を示す候補を merge に含むため、separate へ移して扱う。",
+        )
+
+    def _apply_needs_human_review_note_guard(
+        self,
+        suggestion_payload: dict[str, Any],
+    ) -> None:
+        if suggestion_payload.get("suggestion_type") != "needs_human_review":
+            return
+        joined = "\n".join(self._normalize_text_list(suggestion_payload.get("review_notes")))
+        if not any(token in joined for token in self._MERGE_NOTE_TOKENS):
+            return
+        self._flag(suggestion_payload, "note_consistency_warnings")
+        self._append_review_note(
+            suggestion_payload,
+            "needs_human_review のため、統合断定ではなく補正後の fields を優先してください。",
+        )
 
     def _apply_verb_like_entity_guard(
         self,
@@ -414,7 +504,17 @@ class AICandidateSuggestionSemanticGuard:
             return False
         if candidate.candidate_relation in {"subspan_of", "granularity_of"}:
             return True
-        return any(warning in self._RISKY_WARNING_LABELS for warning in candidate.warnings)
+        if any(warning in self._RISKY_WARNING_LABELS for warning in candidate.warnings):
+            return True
+        return self._is_contextual_candidate(candidate)
+
+    def _is_contextual_candidate(
+        self,
+        candidate: AICandidateInputCandidate | None,
+    ) -> bool:
+        if candidate is None:
+            return False
+        return candidate.surface.strip() in self.contextual_merge_blocklist
 
     def _is_verb_like_entity_candidate(
         self,

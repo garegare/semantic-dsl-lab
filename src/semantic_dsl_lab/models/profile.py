@@ -32,6 +32,12 @@ class ProfileImprovementCandidate(BaseModel):
     priority: int = 100
 
 
+class AICandidateReviewProfileSettings(BaseModel):
+    """AI candidate review 向けの profile 補助設定。"""
+
+    contextual_merge_blocklist: list[str] = Field(default_factory=list)
+
+
 class BaseProfile(BaseModel):
     """全文書共通の標準分割ルール。"""
 
@@ -49,4 +55,7 @@ class DocumentProfile(BaseModel):
     profile_type: Literal["document"] = "document"
     extends: str
     rules: list[FragmentRule] = Field(default_factory=list)
+    ai_candidate_review: AICandidateReviewProfileSettings = Field(
+        default_factory=AICandidateReviewProfileSettings
+    )
     status: str = "draft"

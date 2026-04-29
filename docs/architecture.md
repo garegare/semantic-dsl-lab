@@ -240,6 +240,7 @@ bootstrap candidates
 - `source_candidate_ids` は機械側で `representative_candidate_id` / `merge_candidate_ids` / `separate_candidate_ids` から組み立て、`context_hints` 由来の文言を candidate_id なしで入れない
 - `token` / `secret` / `credential` のような近接概念は安易に統合せず、粒度差や product 固有語なら `concept_split` または `needs_human_review` を優先する
 - `subspan_candidate` / `granularity_candidate` / generic warning を持つ候補が merge に入った場合は、自動統合を抑止して `needs_human_review` へ倒す
+- 文脈語の merge 抑止語彙は service に直書きせず、`document_profile.ai_candidate_review.contextual_merge_blocklist` で管理する
 - warning がある候補は削除根拠ではなく review 補助として `review_notes` に残す
 
 ## AI候補整理 runner

@@ -2,11 +2,15 @@ import json
 from pathlib import Path
 
 from semantic_dsl_lab.models.bootstrap import AICandidateReviewInput
+from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.ai_candidate_llm_runner import (
     AICandidateLLMBackend,
     AICandidateLLMRunner,
     MockAICandidateLLMBackend,
     OllamaAICandidateLLMBackend,
+)
+from semantic_dsl_lab.services.ai_candidate_suggestion_repair_service import (
+    AICandidateSuggestionRepairService,
 )
 
 
@@ -34,8 +38,18 @@ def run_ai_candidate_review_command(args: object) -> None:
     else:
         raise SystemExit(f"unsupported backend: {backend_name}")
 
+    document_profile = ProfileRepository().load_document(
+        Path(_required_arg(args, "document_profile"))
+    )
+    repair_service = AICandidateSuggestionRepairService(
+        contextual_merge_blocklist=list(
+            document_profile.ai_candidate_review.contextual_merge_blocklist
+        )
+    )
+
     artifacts = AICandidateLLMRunner(
         backend=backend,
+        repair_service=repair_service,
         max_retries=int(getattr(args, "max_retries", 1)),
     ).run(
         review_inputs=review_inputs,

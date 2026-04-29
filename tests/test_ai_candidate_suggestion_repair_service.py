@@ -13,6 +13,12 @@ from semantic_dsl_lab.services.ai_candidate_suggestion_validator import (
 )
 
 
+def _repair_service() -> AICandidateSuggestionRepairService:
+    return AICandidateSuggestionRepairService(
+        contextual_merge_blocklist=["コード", "使用", "スクリプト"]
+    )
+
+
 def _review_input() -> AICandidateReviewInput:
     return AICandidateReviewInput(
         input_id="AIRI-001",
@@ -89,6 +95,27 @@ def _review_input() -> AICandidateReviewInput:
                 candidate_relation="granularity_of",
                 warnings=["granularity_candidate"],
             ),
+            AICandidateInputCandidate(
+                candidate_id="CC-010",
+                surface="コード",
+                suggested_concept_id="C_CODE",
+                suggested_type="entity",
+                review_priority=3,
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-011",
+                surface="使用",
+                suggested_concept_id="C_USAGE",
+                suggested_type="entity",
+                review_priority=3,
+            ),
+            AICandidateInputCandidate(
+                candidate_id="CC-012",
+                surface="スクリプト",
+                suggested_concept_id="C_SCRIPT",
+                suggested_type="entity",
+                review_priority=3,
+            ),
         ],
     )
 
@@ -120,7 +147,7 @@ def test_repair_wraps_single_object_and_normalizes_fields() -> None:
         "status": "approved",
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -154,7 +181,7 @@ def test_repair_compiles_llm_decisions_into_full_suggestion_shape() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -183,7 +210,7 @@ def test_repair_concept_alias_with_separate_becomes_split() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -209,7 +236,7 @@ def test_repair_concept_group_with_separate_becomes_split() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -235,7 +262,7 @@ def test_repair_empty_merge_with_separate_only_becomes_split() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -262,7 +289,7 @@ def test_repair_moves_risky_merge_to_separate_and_keeps_safe_merge() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -272,6 +299,34 @@ def test_repair_moves_risky_merge_to_separate_and_keeps_safe_merge() -> None:
     assert suggestion["merge_candidate_ids"] == ["CC-004"]
     assert suggestion["separate_candidate_ids"] == ["CC-006"]
     assert any("merge から separate に移して扱う" in note for note in suggestion["review_notes"])
+
+
+def test_repair_moves_contextual_merge_candidate_to_separate() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_group",
+                "representative_candidate_id": "CC-008",
+                "merge_candidate_ids": ["CC-010"],
+                "separate_candidate_ids": [],
+                "review_notes": ["コードは文脈として関連するが、別の概念となる可能性がある。"],
+                "confidence": 0.75,
+            }
+        ]
+    }
+
+    repaired = _repair_service().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["suggestion_type"] == "concept_split"
+    assert suggestion["merge_candidate_ids"] == []
+    assert suggestion["separate_candidate_ids"] == ["CC-010"]
+    assert any(
+        "separate" in note and "移して扱う" in note for note in suggestion["review_notes"]
+    )
 
 
 def test_repair_moves_all_risky_merge_to_separate_without_forcing_human_review() -> None:
@@ -288,7 +343,7 @@ def test_repair_moves_all_risky_merge_to_separate_without_forcing_human_review()
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -313,7 +368,7 @@ def test_repair_rewrites_risky_representative_to_safer_candidate() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -340,7 +395,7 @@ def test_repair_removes_rewritten_representative_from_merge_refs() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -364,13 +419,40 @@ def test_repair_adds_note_consistency_warning_for_representative_mismatch() -> N
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
 
     suggestion = repaired["suggestions"][0]
     assert any("補正後の fields を優先" in note for note in suggestion["review_notes"])
+
+
+def test_repair_adds_warning_when_needs_human_review_keeps_merge_like_note() -> None:
+    payload = {
+        "decisions": [
+            {
+                "suggestion_type": "concept_group",
+                "representative_candidate_id": "CC-010",
+                "merge_candidate_ids": ["CC-011", "CC-012"],
+                "separate_candidate_ids": [],
+                "review_notes": ["代表概念として統合する。"],
+                "confidence": 0.7,
+            }
+        ]
+    }
+
+    repaired = _repair_service().repair(
+        _raw_response(json.dumps(payload, ensure_ascii=False)),
+        review_input=_review_input(),
+    )
+
+    suggestion = repaired["suggestions"][0]
+    assert suggestion["suggestion_type"] == "needs_human_review"
+    assert any(
+        "統合断定ではなく補正後の fields を優先" in note
+        for note in suggestion["review_notes"]
+    )
 
 
 def test_repair_rewrites_verb_like_entity_alias_to_split() -> None:
@@ -387,7 +469,7 @@ def test_repair_rewrites_verb_like_entity_alias_to_split() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -414,7 +496,7 @@ def test_repair_preserves_unknown_source_candidate_ids_for_validator() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -441,7 +523,7 @@ def test_repair_keeps_safe_group_valid_for_validator() -> None:
         ]
     }
 
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response(json.dumps(payload, ensure_ascii=False)),
         review_input=_review_input(),
     )
@@ -455,7 +537,7 @@ def test_repair_keeps_safe_group_valid_for_validator() -> None:
 
 
 def test_repair_unparsed_raw_text_becomes_invalid_batch() -> None:
-    repaired = AICandidateSuggestionRepairService().repair(
+    repaired = _repair_service().repair(
         _raw_response("not json at all"),
         review_input=_review_input(),
     )
