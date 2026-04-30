@@ -138,6 +138,7 @@ def _load_bootstrap_review_inputs(bootstrap_output_dir: Path) -> tuple[
 def _print_ai_review_input_summary(summary: Mapping[str, object]) -> None:
     print("AI review input result:")
     print(f"- llm_inputs: {summary.get('llm_inputs', 0)}")
+    print(f"- singleton_candidate_items: {summary.get('singleton_candidate_items', 0)}")
     print(f"- manual_review_items: {summary.get('manual_review_items', 0)}")
     print(f"- skipped_items: {summary.get('skipped_items', 0)}")
     print(f"- unique_skipped_candidates: {summary.get('unique_skipped_candidates', 0)}")
@@ -190,19 +191,31 @@ def _llm_relation_counts(review_inputs: list[AICandidateReviewInput]) -> dict[st
 def _build_ai_review_input_summary(
     *,
     review_inputs: list[AICandidateReviewInput],
+    context_review_items: list[AICandidateManualReviewItem],
+    singleton_candidate_items: list[AICandidateManualReviewItem],
     manual_review_items: list[AICandidateManualReviewItem],
     skipped_items: list[AICandidateReviewSkippedItem],
 ) -> dict[str, int | dict[str, int]]:
     queue_counts = _reason_counts(
         [item.queue_type or "unknown" for item in review_inputs]
+        + [item.queue_type for item in context_review_items]
+        + [item.queue_type for item in singleton_candidate_items]
         + [item.queue_type for item in manual_review_items]
     )
     return {
         "llm_inputs": len(review_inputs),
+        "context_review_items": len(context_review_items),
+        "singleton_candidate_items": len(singleton_candidate_items),
         "manual_review_items": len(manual_review_items),
         "skipped_items": len(skipped_items),
         "unique_skipped_candidates": _unique_skipped_candidates(skipped_items),
         "llm_candidates_included": sum(len(item.candidates) for item in review_inputs),
+        "context_candidates_included": sum(
+            len(item.candidates) for item in context_review_items
+        ),
+        "singleton_candidates_included": sum(
+            len(item.candidates) for item in singleton_candidate_items
+        ),
         "manual_candidates_included": sum(
             len(item.candidates) for item in manual_review_items
         ),
@@ -214,6 +227,12 @@ def _build_ai_review_input_summary(
         "unique_skipped_reason_counts": _unique_skipped_reason_counts(skipped_items),
         "manual_reason_counts": _reason_counts(
             [item.reason_code for item in manual_review_items]
+        ),
+        "context_reason_counts": _reason_counts(
+            [item.reason_code for item in context_review_items]
+        ),
+        "singleton_reason_counts": _reason_counts(
+            [item.reason_code for item in singleton_candidate_items]
         ),
         "llm_relation_counts": _llm_relation_counts(review_inputs),
         "queue_type_counts": queue_counts,
@@ -449,6 +468,17 @@ def main() -> None:
             ),
             encoding="utf-8",
         )
+        (output_dir / "ai_singleton_candidate_items.json").write_text(
+            json.dumps(
+                [
+                    item.model_dump(mode="json")
+                    for item in review_artifacts.ai_singleton_candidate_items
+                ],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
         (output_dir / "ai_suppressed_items.json").write_text(
             json.dumps(
                 [
@@ -484,12 +514,9 @@ def main() -> None:
         )
         summary = _build_ai_review_input_summary(
             review_inputs=review_artifacts.ai_review_inputs,
-            manual_review_items=(
-                review_artifacts.ai_context_review_items
-                + review_artifacts.ai_suppressed_items
-                + review_artifacts.ai_product_conflict_items
-                + review_artifacts.ai_manual_review_items
-            ),
+            context_review_items=review_artifacts.ai_context_review_items,
+            singleton_candidate_items=review_artifacts.ai_singleton_candidate_items,
+            manual_review_items=review_artifacts.ai_manual_review_items,
             skipped_items=review_artifacts.ai_review_input_skipped,
         )
         (output_dir / "ai_review_input_summary.json").write_text(

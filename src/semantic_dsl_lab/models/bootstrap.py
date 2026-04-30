@@ -232,6 +232,7 @@ class AICandidateReviewInput(BaseModel):
         "manual",
         "suppressed",
         "product_conflict",
+        "singleton",
     ] | None = None
     queue_reason: str | None = None
     queue_notes: list[str] = Field(default_factory=list)
@@ -255,6 +256,7 @@ class AICandidateManualReviewItem(BaseModel):
         "manual",
         "suppressed",
         "product_conflict",
+        "singleton",
     ] = "manual"
     queue_reason: str | None = None
     queue_notes: list[str] = Field(default_factory=list)
@@ -280,6 +282,7 @@ class AICandidateReviewSkippedItem(BaseModel):
         "manual",
         "suppressed",
         "product_conflict",
+        "singleton",
     ] | None = None
     queue_reason: str | None = None
     queue_notes: list[str] = Field(default_factory=list)
@@ -299,6 +302,9 @@ class AICandidateReviewBuildResult(BaseModel):
     ai_merge_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
     ai_split_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
     ai_context_review_items: list[AICandidateManualReviewItem] = Field(default_factory=list)
+    ai_singleton_candidate_items: list[AICandidateManualReviewItem] = Field(
+        default_factory=list
+    )
     ai_suppressed_items: list[AICandidateManualReviewItem] = Field(default_factory=list)
     ai_product_conflict_items: list[AICandidateManualReviewItem] = Field(
         default_factory=list

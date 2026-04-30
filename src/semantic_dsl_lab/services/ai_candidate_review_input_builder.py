@@ -29,7 +29,14 @@ class BatchSummary(TypedDict):
     suggested_types: list[str]
     relation_types: list[str]
     max_review_priority: int
-    queue_type: Literal["merge", "split", "context", "manual"] | None
+    queue_type: Literal[
+        "merge",
+        "split",
+        "context",
+        "manual",
+        "suppressed",
+        "singleton",
+    ] | None
     queue_reason: str | None
     queue_notes: list[str]
 
@@ -176,12 +183,16 @@ class AICandidateReviewInputBuilder:
         merge_inputs: list[AICandidateReviewInput] = []
         split_inputs: list[AICandidateReviewInput] = []
         context_items: list[AICandidateManualReviewItem] = []
+        singleton_items: list[AICandidateManualReviewItem] = []
+        suppressed_items: list[AICandidateManualReviewItem] = []
         manual_items: list[AICandidateManualReviewItem] = []
         skipped_items: list[AICandidateReviewSkippedItem] = []
         queue_reason_counts: dict[str, Counter[str]] = {
             "merge": Counter(),
             "split": Counter(),
             "context": Counter(),
+            "singleton": Counter(),
+            "suppressed": Counter(),
             "manual": Counter(),
         }
         excluded_candidate_ids = {
@@ -232,6 +243,8 @@ class AICandidateReviewInputBuilder:
                     (
                         queue_inputs,
                         queue_context_items,
+                        queue_singleton_items,
+                        queue_suppressed_items,
                         queue_manual_items,
                         queue_skipped_items,
                         inputs,
@@ -244,6 +257,8 @@ class AICandidateReviewInputBuilder:
                         merge_inputs=merge_inputs,
                         split_inputs=split_inputs,
                         context_items=context_items,
+                        singleton_items=singleton_items,
+                        suppressed_items=suppressed_items,
                         manual_items=manual_items,
                         skipped_items=skipped_items,
                         max_inputs=max_inputs,
@@ -300,6 +315,8 @@ class AICandidateReviewInputBuilder:
                 (
                     queue_inputs,
                     queue_context_items,
+                    queue_singleton_items,
+                    queue_suppressed_items,
                     queue_manual_items,
                     queue_skipped_items,
                     inputs,
@@ -312,12 +329,21 @@ class AICandidateReviewInputBuilder:
                     merge_inputs=merge_inputs,
                     split_inputs=split_inputs,
                     context_items=context_items,
+                    singleton_items=singleton_items,
+                    suppressed_items=suppressed_items,
                     manual_items=manual_items,
                     skipped_items=skipped_items,
                     max_inputs=max_inputs,
                     llm_input_limit_reached=llm_input_limit_reached,
                 )
-                del queue_inputs, queue_context_items, queue_manual_items, queue_skipped_items
+                del (
+                    queue_inputs,
+                    queue_context_items,
+                    queue_singleton_items,
+                    queue_suppressed_items,
+                    queue_manual_items,
+                    queue_skipped_items,
+                )
                 for queue_name, reason in self._queue_reason_entries(decomposed_summary):
                     queue_reason_counts[queue_name][reason] += 1
             skipped_items.extend(
@@ -354,12 +380,16 @@ class AICandidateReviewInputBuilder:
             ai_merge_review_inputs=merge_inputs,
             ai_split_review_inputs=split_inputs,
             ai_context_review_items=context_items,
+            ai_singleton_candidate_items=singleton_items,
+            ai_suppressed_items=suppressed_items,
             ai_manual_review_items=manual_items,
             ai_review_input_skipped=skipped_items,
             ai_review_queue_summary=self._build_queue_summary(
                 merge_inputs=merge_inputs,
                 split_inputs=split_inputs,
                 context_items=context_items,
+                singleton_items=singleton_items,
+                suppressed_items=suppressed_items,
                 manual_items=manual_items,
                 queue_reason_counts=queue_reason_counts,
             ),
@@ -552,12 +582,16 @@ class AICandidateReviewInputBuilder:
         merge_inputs: list[AICandidateReviewInput],
         split_inputs: list[AICandidateReviewInput],
         context_items: list[AICandidateManualReviewItem],
+        singleton_items: list[AICandidateManualReviewItem],
+        suppressed_items: list[AICandidateManualReviewItem],
         manual_items: list[AICandidateManualReviewItem],
         skipped_items: list[AICandidateReviewSkippedItem],
         max_inputs: int | None,
         llm_input_limit_reached: bool,
     ) -> tuple[
         list[AICandidateReviewInput],
+        list[AICandidateManualReviewItem],
+        list[AICandidateManualReviewItem],
         list[AICandidateManualReviewItem],
         list[AICandidateManualReviewItem],
         list[AICandidateReviewSkippedItem],
@@ -599,12 +633,20 @@ class AICandidateReviewInputBuilder:
         elif queue_type == "context":
             context_items.append(self._build_manual_review_item(batch_summary))
             skipped_items.append(self._build_skipped_item(batch_summary))
+        elif queue_type == "singleton":
+            singleton_items.append(self._build_manual_review_item(batch_summary))
+            skipped_items.append(self._build_skipped_item(batch_summary))
+        elif queue_type == "suppressed":
+            suppressed_items.append(self._build_manual_review_item(batch_summary))
+            skipped_items.append(self._build_skipped_item(batch_summary))
         else:
             manual_items.append(self._build_manual_review_item(batch_summary))
             skipped_items.append(self._build_skipped_item(batch_summary))
         return (
             all_inputs,
             context_items,
+            singleton_items,
+            suppressed_items,
             manual_items,
             skipped_items,
             all_inputs,
@@ -629,6 +671,8 @@ class AICandidateReviewInputBuilder:
         merge_inputs: list[AICandidateReviewInput],
         split_inputs: list[AICandidateReviewInput],
         context_items: list[AICandidateManualReviewItem],
+        singleton_items: list[AICandidateManualReviewItem],
+        suppressed_items: list[AICandidateManualReviewItem],
         manual_items: list[AICandidateManualReviewItem],
         queue_reason_counts: dict[str, Counter[str]],
     ) -> dict[str, object]:
@@ -636,10 +680,14 @@ class AICandidateReviewInputBuilder:
             "merge_inputs": len(merge_inputs),
             "split_inputs": len(split_inputs),
             "context_items": len(context_items),
+            "singleton_candidate_items": len(singleton_items),
+            "suppressed_items": len(suppressed_items),
             "manual_items": len(manual_items),
             "merge_candidates": sum(len(item.candidates) for item in merge_inputs),
             "split_candidates": sum(len(item.candidates) for item in split_inputs),
             "context_candidates": sum(len(item.candidates) for item in context_items),
+            "singleton_candidates": sum(len(item.candidates) for item in singleton_items),
+            "suppressed_candidates": sum(len(item.candidates) for item in suppressed_items),
             "manual_candidates": sum(len(item.candidates) for item in manual_items),
             "queue_reason_counts": {
                 queue_name: dict(sorted(counter.items()))
@@ -1285,16 +1333,39 @@ class AICandidateReviewInputBuilder:
             )
             for candidate in candidates
         )
-        reason_code, reason_message = self._manual_reason(
-            candidates=input_candidates,
-            similarities=input_similarities,
-            max_review_priority=max_review_priority,
-        )
-        queue_type, queue_reason, queue_notes = self._classify_queue(
-            candidates=input_candidates,
-            similarities=input_similarities,
-            max_review_priority=max_review_priority,
-        )
+        queue_type: Literal[
+            "merge",
+            "split",
+            "context",
+            "manual",
+            "suppressed",
+            "singleton",
+        ]
+        queue_reason: str
+        queue_notes: list[str]
+        if len(input_candidates) == 1:
+            (
+                queue_type,
+                queue_reason,
+                queue_notes,
+                reason_code,
+                reason_message,
+            ) = self._classify_singleton(
+                candidate=input_candidates[0],
+                similarities=input_similarities,
+                max_review_priority=max_review_priority,
+            )
+        else:
+            reason_code, reason_message = self._manual_reason(
+                candidates=input_candidates,
+                similarities=input_similarities,
+                max_review_priority=max_review_priority,
+            )
+            queue_type, queue_reason, queue_notes = self._classify_queue(
+                candidates=input_candidates,
+                similarities=input_similarities,
+                max_review_priority=max_review_priority,
+            )
         return {
             "group_id": group_id,
             "candidate_ids": candidate_ids,
@@ -1341,7 +1412,11 @@ class AICandidateReviewInputBuilder:
         candidates: list[AICandidateInputCandidate],
         similarities: list[AICandidateInputSimilarity],
         max_review_priority: int,
-    ) -> tuple[Literal["merge", "split", "context", "manual"], str, list[str]]:
+    ) -> tuple[
+        Literal["merge", "split", "context", "manual"],
+        str,
+        list[str],
+    ]:
         relation_types = {item.relation_type for item in similarities}
         warnings = {warning for candidate in candidates for warning in candidate.warnings}
         protected_candidates = [
@@ -1402,6 +1477,60 @@ class AICandidateReviewInputBuilder:
             "manual",
             "ambiguous_group",
             ["merge/split/context のいずれにも寄せ切れないため manual queue へ回す。"],
+        )
+
+    def _classify_singleton(
+        self,
+        *,
+        candidate: AICandidateInputCandidate,
+        similarities: list[AICandidateInputSimilarity],
+        max_review_priority: int,
+    ) -> tuple[
+        Literal["context", "manual", "suppressed", "singleton"],
+        str,
+        list[str],
+        str,
+        str,
+    ]:
+        del similarities, max_review_priority
+        if self._is_context_singleton_candidate(candidate):
+            return (
+                "context",
+                "context_singleton",
+                ["文脈語の単独候補のため context items へ送る。"],
+                "context_singleton",
+                "概念そのものではなく利用文脈候補のため context items へ回す。",
+            )
+        if self._is_suppressible_singleton_candidate(candidate):
+            return (
+                "suppressed",
+                "suppressible_singleton",
+                ["弱い単独候補のため suppressed items へ送る。"],
+                "suppressible_singleton",
+                "文の切れ端や弱い一般語のため suppressed items へ回す。",
+            )
+        if self._is_protected_candidate(candidate):
+            if self._requires_manual_singleton_review(candidate):
+                return (
+                    "manual",
+                    "protected_singleton_ambiguous",
+                    ["保護対象だが type や resource 化判断が曖昧なため manual に残す。"],
+                    "protected_singleton_ambiguous",
+                    "重要語だが type や resource 化価値の判断が曖昧なため人間確認へ回す。",
+                )
+            return (
+                "singleton",
+                "protected_singleton",
+                ["重要な技術語の単独候補として保持する。"],
+                "protected_singleton",
+                "重要語・製品名・技術語の単独候補として保持する。",
+            )
+        return (
+            "suppressed",
+            "suppressible_singleton",
+            ["保護条件を満たさない弱い単独候補のため suppressed items へ送る。"],
+            "suppressible_singleton",
+            "保護条件を満たさない弱い単独候補のため suppressed items へ回す。",
         )
 
     def _is_merge_batch(
@@ -1727,6 +1856,55 @@ class AICandidateReviewInputBuilder:
             return True
         return False
 
+    def _is_context_singleton_candidate(
+        self,
+        candidate: AICandidateInputCandidate,
+    ) -> bool:
+        return self._is_context_candidate(candidate)
+
+    def _is_suppressible_singleton_candidate(
+        self,
+        candidate: AICandidateInputCandidate,
+    ) -> bool:
+        surface = candidate.surface.strip()
+        warning_set = set(candidate.warnings)
+        if candidate.suggested_type == "action" or self._looks_like_verb(surface):
+            return True
+        if warning_set & {
+            "heading_sentence_candidate",
+            "section_title_candidate",
+            "long_heading_candidate",
+            "long_phrase_candidate",
+            "weak_candidate",
+            "partial_candidate",
+        }:
+            return True
+        if (
+            "reference_derived_candidate" in warning_set
+            and self._is_short_surface(surface)
+        ):
+            return True
+        return not self._is_protected_candidate(candidate)
+
+    def _requires_manual_singleton_review(
+        self,
+        candidate: AICandidateInputCandidate,
+    ) -> bool:
+        warning_set = set(candidate.warnings)
+        surface = candidate.surface.strip()
+        if "needs_human_review" in warning_set:
+            return True
+        if candidate.suggested_type in {"entity", "concept", ""} and len(surface) <= 4:
+            return True
+        if len(candidate.roles) >= 2 and {"rule", "context"} <= set(candidate.roles):
+            return True
+        if (
+            "partial_candidate" in warning_set
+            and "reference_derived_candidate" in warning_set
+        ):
+            return True
+        return False
+
     def _is_low_confidence_candidate(self, candidate: AICandidateInputCandidate) -> bool:
         if self._is_protected_candidate(candidate):
             return False
@@ -1939,10 +2117,13 @@ class AICandidateReviewInputBuilder:
         group_id = batch_summary["group_id"]
         queue_type = (
             batch_summary["queue_type"]
-            if batch_summary["queue_type"] in {"context", "manual"}
+            if batch_summary["queue_type"] in {"context", "manual", "suppressed", "singleton"}
             else "manual"
         )
-        item_queue_type = cast(Literal["context", "manual"], queue_type)
+        item_queue_type = cast(
+            Literal["context", "manual", "suppressed", "singleton"],
+            queue_type,
+        )
         return AICandidateManualReviewItem(
             review_item_id=f"AIMR-{str(batch_summary['group_id'] or 'UNGROUPED')}",
             group_id=group_id,

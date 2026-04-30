@@ -137,6 +137,7 @@ def test_build_ai_review_input_cli_outputs_json(
     assert (output_dir / "ai_merge_review_inputs.json").exists()
     assert (output_dir / "ai_split_review_inputs.json").exists()
     assert (output_dir / "ai_context_review_items.json").exists()
+    assert (output_dir / "ai_singleton_candidate_items.json").exists()
     assert (output_dir / "ai_suppressed_items.json").exists()
     assert (output_dir / "ai_product_conflict_items.json").exists()
     assert (output_dir / "ai_manual_review_items.json").exists()
@@ -346,10 +347,10 @@ def test_build_ai_review_input_summary_counts_unique_skipped_candidates(
     summary = json.loads((output_dir / "ai_review_input_summary.json").read_text(encoding="utf-8"))
     assert summary["unique_skipped_candidates"] == 2
     assert summary["skipped_reason_counts"]["context_hint_only"] >= 1
-    assert summary["skipped_reason_counts"]["single_candidate_manual_review"] == 1
+    assert summary["skipped_reason_counts"]["protected_singleton"] == 1
     assert summary["unique_skipped_reason_counts"]["context_hint_only"] == 1
-    assert summary["unique_skipped_reason_counts"]["single_candidate_manual_review"] == 1
-    assert summary["manual_reason_counts"]["single_candidate_manual_review"] == 1
+    assert summary["unique_skipped_reason_counts"]["protected_singleton"] == 1
+    assert summary["singleton_reason_counts"]["protected_singleton"] == 1
     queue_summary = json.loads(
         (output_dir / "ai_review_queue_summary.json").read_text(encoding="utf-8")
     )

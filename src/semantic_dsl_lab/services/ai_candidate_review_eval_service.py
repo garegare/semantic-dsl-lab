@@ -185,6 +185,8 @@ class AICandidateReviewEvalService:
             "ai_merge_review_inputs.json": review_artifacts.ai_merge_review_inputs,
             "ai_split_review_inputs.json": review_artifacts.ai_split_review_inputs,
             "ai_context_review_items.json": review_artifacts.ai_context_review_items,
+            "ai_singleton_candidate_items.json": review_artifacts.ai_singleton_candidate_items,
+            "ai_suppressed_items.json": review_artifacts.ai_suppressed_items,
             "ai_manual_review_items.json": review_artifacts.ai_manual_review_items,
             "ai_review_input_skipped.json": review_artifacts.ai_review_input_skipped,
         }
@@ -207,10 +209,9 @@ class AICandidateReviewEvalService:
         )
         summary = _build_ai_review_input_summary(
             review_inputs=review_artifacts.ai_review_inputs,
-            manual_review_items=[
-                *review_artifacts.ai_context_review_items,
-                *review_artifacts.ai_manual_review_items,
-            ],
+            context_review_items=review_artifacts.ai_context_review_items,
+            singleton_candidate_items=review_artifacts.ai_singleton_candidate_items,
+            manual_review_items=review_artifacts.ai_manual_review_items,
             skipped_items=review_artifacts.ai_review_input_skipped,
         )
         (output_dir / "ai_review_input_summary.json").write_text(
@@ -380,19 +381,31 @@ def _llm_relation_counts(review_inputs: list[AICandidateReviewInput]) -> dict[st
 def _build_ai_review_input_summary(
     *,
     review_inputs: list[AICandidateReviewInput],
+    context_review_items: list[AICandidateManualReviewItem],
+    singleton_candidate_items: list[AICandidateManualReviewItem],
     manual_review_items: list[AICandidateManualReviewItem],
     skipped_items: list[AICandidateReviewSkippedItem],
 ) -> dict[str, int | dict[str, int]]:
     queue_counts = _reason_counts(
         [item.queue_type or "unknown" for item in review_inputs]
+        + [item.queue_type for item in context_review_items]
+        + [item.queue_type for item in singleton_candidate_items]
         + [item.queue_type for item in manual_review_items]
     )
     return {
         "llm_inputs": len(review_inputs),
+        "context_review_items": len(context_review_items),
+        "singleton_candidate_items": len(singleton_candidate_items),
         "manual_review_items": len(manual_review_items),
         "skipped_items": len(skipped_items),
         "unique_skipped_candidates": _unique_skipped_candidates(skipped_items),
         "llm_candidates_included": sum(len(item.candidates) for item in review_inputs),
+        "context_candidates_included": sum(
+            len(item.candidates) for item in context_review_items
+        ),
+        "singleton_candidates_included": sum(
+            len(item.candidates) for item in singleton_candidate_items
+        ),
         "manual_candidates_included": sum(
             len(item.candidates) for item in manual_review_items
         ),
@@ -404,6 +417,12 @@ def _build_ai_review_input_summary(
         "unique_skipped_reason_counts": _unique_skipped_reason_counts(skipped_items),
         "manual_reason_counts": _reason_counts(
             [item.reason_code for item in manual_review_items]
+        ),
+        "context_reason_counts": _reason_counts(
+            [item.reason_code for item in context_review_items]
+        ),
+        "singleton_reason_counts": _reason_counts(
+            [item.reason_code for item in singleton_candidate_items]
         ),
         "llm_relation_counts": _llm_relation_counts(review_inputs),
         "queue_type_counts": queue_counts,

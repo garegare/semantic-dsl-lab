@@ -170,7 +170,11 @@ def test_build_inputs_respects_max_candidates_per_input() -> None:
         similarity_groups=groups,
     )
 
-    inputs = artifacts.ai_review_inputs + artifacts.ai_manual_review_items
+    inputs = (
+        artifacts.ai_review_inputs
+        + artifacts.ai_singleton_candidate_items
+        + artifacts.ai_manual_review_items
+    )
     assert inputs
     assert all(len(item.candidates) <= 2 for item in inputs)
 
@@ -203,7 +207,7 @@ def test_build_inputs_compresses_warning_labels_and_evidence_texts() -> None:
         similarity_groups=[],
     )
 
-    candidate = artifacts.ai_manual_review_items[0].candidates[0]
+    candidate = artifacts.ai_suppressed_items[0].candidates[0]
     assert candidate.warnings == ["weak_candidate", "partial_candidate"]
     assert candidate.evidence_texts
     assert len(candidate.evidence_texts[0]) <= 120
@@ -294,7 +298,7 @@ def test_source_summary_includes_parent_surface_and_evidence() -> None:
         similarity_groups=[],
     )
 
-    inputs = artifacts.ai_manual_review_items
+    inputs = artifacts.ai_singleton_candidate_items + artifacts.ai_suppressed_items
     assert len(inputs) == 2
     child_input = next(
         item
@@ -489,13 +493,13 @@ def test_heading_sentence_candidates_are_excluded_but_kept_as_context_hints() ->
         similarity_groups=groups,
     )
 
-    assert len(artifacts.ai_manual_review_items) == 1
-    manual_item = artifacts.ai_manual_review_items[0]
-    assert [candidate.candidate_id for candidate in manual_item.candidates] == ["CC-001"]
-    assert manual_item.context_hints
-    assert any("認証資格情報を安全に保管する" in hint for hint in manual_item.context_hints)
-    assert manual_item.source_summary is not None
-    assert "context:" in manual_item.source_summary
+    assert len(artifacts.ai_singleton_candidate_items) == 1
+    singleton_item = artifacts.ai_singleton_candidate_items[0]
+    assert [candidate.candidate_id for candidate in singleton_item.candidates] == ["CC-001"]
+    assert singleton_item.context_hints
+    assert any("認証資格情報を安全に保管する" in hint for hint in singleton_item.context_hints)
+    assert singleton_item.source_summary is not None
+    assert "context:" in singleton_item.source_summary
 
 
 def test_large_similarity_group_is_split_by_topic_not_input_order() -> None:
@@ -593,8 +597,8 @@ def test_related_context_candidate_alone_does_not_force_same_input() -> None:
     )
 
     assert len(artifacts.ai_review_inputs) == 0
-    assert len(artifacts.ai_manual_review_items) == 2
-    assert all(len(item.candidates) == 1 for item in artifacts.ai_manual_review_items)
+    assert len(artifacts.ai_singleton_candidate_items) == 2
+    assert all(len(item.candidates) == 1 for item in artifacts.ai_singleton_candidate_items)
 
 
 def test_build_review_artifacts_splits_llm_manual_and_skipped() -> None:
@@ -657,11 +661,11 @@ def test_build_review_artifacts_splits_llm_manual_and_skipped() -> None:
         "CC-001",
         "CC-002",
     }
-    assert len(artifacts.ai_manual_review_items) == 1
-    assert artifacts.ai_manual_review_items[0].candidate_ids == ["CC-003"]
-    assert artifacts.ai_manual_review_items[0].reason_code == "single_candidate_manual_review"
+    assert len(artifacts.ai_singleton_candidate_items) == 1
+    assert artifacts.ai_singleton_candidate_items[0].candidate_ids == ["CC-003"]
+    assert artifacts.ai_singleton_candidate_items[0].reason_code == "protected_singleton"
     skipped_reason_codes = {item.reason_code for item in artifacts.ai_review_input_skipped}
-    assert "single_candidate_manual_review" in skipped_reason_codes
+    assert "protected_singleton" in skipped_reason_codes
     assert "context_hint_only" in skipped_reason_codes
 
 
@@ -1009,6 +1013,37 @@ def test_protected_no_similarity_same_concept_id_goes_to_merge() -> None:
     assert len(artifacts.ai_manual_review_items) == 0
     assert len(artifacts.ai_merge_review_inputs) == 1
     assert artifacts.ai_merge_review_inputs[0].queue_reason == "same_suggested_concept_id"
+
+
+def test_protected_singleton_is_kept_out_of_manual() -> None:
+    candidates = [_candidate("CC-001", "GitHub Actions", review_priority=6)]
+    review_items = [_review_item("CC-001", 6)]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert len(artifacts.ai_singleton_candidate_items) == 1
+    assert artifacts.ai_singleton_candidate_items[0].queue_reason == "protected_singleton"
+    assert len(artifacts.ai_manual_review_items) == 0
+
+
+def test_context_singleton_is_sent_to_context_items() -> None:
+    candidates = [_candidate("CC-001", "コード", review_priority=3, roles=["context"])]
+    review_items = [_review_item("CC-001", 3)]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert len(artifacts.ai_context_review_items) == 1
+    assert artifacts.ai_context_review_items[0].queue_reason == "context_singleton"
 
 
 def test_queue_summary_counts_reasons_and_candidates() -> None:
