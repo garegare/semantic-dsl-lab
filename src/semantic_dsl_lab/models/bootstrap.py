@@ -225,7 +225,14 @@ class AICandidateReviewInput(BaseModel):
     candidates: list[AICandidateInputCandidate] = Field(default_factory=list)
     similarities: list[AICandidateInputSimilarity] = Field(default_factory=list)
     context_hints: list[str] = Field(default_factory=list)
-    queue_type: Literal["merge", "split", "context", "manual"] | None = None
+    queue_type: Literal[
+        "merge",
+        "split",
+        "context",
+        "manual",
+        "suppressed",
+        "product_conflict",
+    ] | None = None
     queue_reason: str | None = None
     queue_notes: list[str] = Field(default_factory=list)
     constraints: AICandidateReviewConstraints = Field(
@@ -243,7 +250,12 @@ class AICandidateManualReviewItem(BaseModel):
     candidates: list[AICandidateInputCandidate] = Field(default_factory=list)
     similarities: list[AICandidateInputSimilarity] = Field(default_factory=list)
     context_hints: list[str] = Field(default_factory=list)
-    queue_type: Literal["context", "manual"] = "manual"
+    queue_type: Literal[
+        "context",
+        "manual",
+        "suppressed",
+        "product_conflict",
+    ] = "manual"
     queue_reason: str | None = None
     queue_notes: list[str] = Field(default_factory=list)
     source_summary: str | None = None
@@ -261,7 +273,14 @@ class AICandidateReviewSkippedItem(BaseModel):
     group_id: str | None = None
     candidate_ids: list[str] = Field(default_factory=list)
     candidate_surfaces: list[str] = Field(default_factory=list)
-    queue_type: Literal["merge", "split", "context", "manual"] | None = None
+    queue_type: Literal[
+        "merge",
+        "split",
+        "context",
+        "manual",
+        "suppressed",
+        "product_conflict",
+    ] | None = None
     queue_reason: str | None = None
     queue_notes: list[str] = Field(default_factory=list)
     reason_code: str
@@ -280,6 +299,10 @@ class AICandidateReviewBuildResult(BaseModel):
     ai_merge_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
     ai_split_review_inputs: list[AICandidateReviewInput] = Field(default_factory=list)
     ai_context_review_items: list[AICandidateManualReviewItem] = Field(default_factory=list)
+    ai_suppressed_items: list[AICandidateManualReviewItem] = Field(default_factory=list)
+    ai_product_conflict_items: list[AICandidateManualReviewItem] = Field(
+        default_factory=list
+    )
     ai_manual_review_items: list[AICandidateManualReviewItem] = Field(default_factory=list)
     ai_review_input_skipped: list[AICandidateReviewSkippedItem] = Field(
         default_factory=list

@@ -158,6 +158,7 @@ bootstrap candidates
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
 - `CandidateSimilarityService`: seed なし bootstrap で分散した concept candidate に対して、正規化一致・部分包含・構成語一致・role 一致・evidence 近接から `CandidateSimilarity` / `CandidateSimilarityGroup` を作る。自動統合はせず、AI補助と人間確認の前段整理だけを担当する
 - `AICandidateReviewInputBuilder`: `ConceptCandidate` / `BootstrapReviewItem` / `CandidateSimilarity` / `CandidateSimilarityGroup` から LLM 向けの `AICandidateReviewInput` を作る。warning は `warning_label` に圧縮し、evidence は短く切って渡す。さらに `queue_type=merge/split/context/manual` を付けて、同義 merge、粒度差 split、文脈語、曖昧候補を事前分離する。mixed batch は candidate 間 graph を分解し、hub/generic node や weak context/subspan leaf を component 接続に使わず、core component だけを split/merge queue に残す
+- `AICandidateSplitSuggestionCompiler`: `split` queue を LLM に投げず、representative + separate を deterministic compile する。動詞活用形や抽出ミスは `ai_suppressed_items.json`、文脈語は `ai_context_review_items.json`、vendor/product conflict は `ai_product_conflict_items.json`、本当に曖昧なものだけ `ai_manual_review_items.json` へ送る
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
 - `AICandidateSuggestionValidator`: LLM 出力 JSON を `AICandidateSuggestionBatch` として検証し、未知 `source_candidate_ids`、空の `representative_concept_id`、不正 JSON、`approved` status の丸めを扱う
 - `ApprovedResourceApplyService`: `status=approved` の candidate だけを正本 resource へ反映する。既存 ID は上書きせず、dry-run を既定にする
@@ -226,30 +227,31 @@ bootstrap candidates
 手動フローでは LLM runner を実装せず、JSON ファイルの入出力を固定して検証する。
 
 1. bootstrap を実行して candidate / similarity / review item を出力する
-2. `build-ai-review-input` を実行して `ai_merge_review_inputs.json` / `ai_split_review_inputs.json` / `ai_context_review_items.json` / `ai_manual_review_items.json` / `ai_review_queue_summary.json` を生成する。`ai_review_inputs.json` は互換用に残す
-3. `ai_split_review_inputs.json` は `compile-split-suggestions` に渡し、deterministic な `ai_split_suggestions.json` を生成する
+2. `build-ai-review-input` を実行して `ai_merge_review_inputs.json` / `ai_split_review_inputs.json` / `ai_context_review_items.json` / `ai_suppressed_items.json` / `ai_product_conflict_items.json` / `ai_manual_review_items.json` / `ai_review_queue_summary.json` を生成する。`ai_review_inputs.json` は互換用に残す
+3. `ai_split_review_inputs.json` は `compile-split-suggestions` に渡し、deterministic な `ai_split_suggestions.json` / `ai_split_suggestions_validated.json` / `ai_split_compile_summary.json` を生成する。標準運用では `split` queue を LLM に流さない
 4. `ai_merge_review_inputs.json` は `run-ai-candidate-review` に渡し、必要な場合だけ LLM へ流す
 5. `validate-ai-suggestions` を実行して schema と `source_candidate_ids` を検証する
 6. `ai_suggestions_validated.json` または `ai_split_suggestions_validated.json` を確認する
-7. suggestion の `status=needs_review` を維持したまま人間確認へ回す。validator を通っても正本ではなく、context 候補は `ai_context_review_items.json`、単独候補や weak relation のみの候補は `ai_manual_review_items.json` を使って直接人間確認へ回す
+7. suggestion の `status=needs_review` を維持したまま人間確認へ回す。validator を通っても正本ではなく、context 候補は `ai_context_review_items.json`、suppressed 候補は通常レビュー対象外、vendor/product conflict は `ai_product_conflict_items.json`、どうしても曖昧なものだけ `ai_manual_review_items.json` を使って人間確認へ回す
 
 運用上の注意:
 
 - 手動 LLM 出力でも `approved` は使わず、valid な suggestion でも正本反映しない
 - `source_candidate_ids` は機械側で `representative_candidate_id` / `merge_candidate_ids` / `separate_candidate_ids` から組み立て、`context_hints` 由来の文言を candidate_id なしで入れない
-- `token` / `secret` / `credential` のような近接概念は安易に統合せず、粒度差や product 固有語なら `concept_split` または `needs_human_review` を優先する
+- `token` / `secret` / `credential` のような近接概念は安易に統合せず、粒度差や product 固有語なら deterministic `concept_split` または `product_conflict` を優先する
 - `split` queue は同義 merge 判定ではなく、representative + separate を deterministic compile する標準フローとして扱う
+- `context` / `suppressed` / `product_conflict` / `manual` は LLM 対象外にし、manual は最終避難先として極小化する
 - `subspan_candidate` / `granularity_candidate` / generic warning を持つ候補が merge に入った場合は、自動統合を抑止して `needs_human_review` へ倒す
 - 文脈語の merge 抑止語彙は service に直書きせず、`document_profile.ai_candidate_review.contextual_merge_blocklist` で管理する
 - warning がある候補は削除根拠ではなく review 補助として `review_notes` に残す
 
 ## AI候補整理 runner
 
-`run-ai-candidate-review` は review input JSON を LLM backend に流し、raw 保存 → repair/normalize → validate までを一括で行う。default は `queue_type=merge` のみ実行し、`split` を LLM に流すのは `--include-split-llm` を付けたときだけにする。`context/manual` は `--queue all` または明示指定しない限り流さない。validated suggestion でも正本ではなく、approved resource 反映は別工程の人間確認後に限る。
+`run-ai-candidate-review` は review input JSON を LLM backend に流し、raw 保存 → repair/normalize → validate までを一括で行う。default は `queue_type=merge` のみ実行し、`split` を LLM に流すのは `--include-split-llm` を付けたときだけにする。`context` / `suppressed` / `product_conflict` は常に LLM 対象外、`manual` は `--include-manual-llm` を付けたときだけ許可する。validated suggestion でも正本ではなく、approved resource 反映は別工程の人間確認後に限る。
 
 再現性のある比較には [run_ai_review_eval.py](/Users/naoki/Documents/Source/semantic-dsl-lab/scripts/run_ai_review_eval.py) を使う。これは LLM benchmark 用の固定フローで、default は `qwen3.5:4b` と `queue=split` で `bootstrap/`、`review/`、`run/`、`evaluation_summary.json` をまとめて出力する。標準運用の split queue は deterministic compile を使い、LLM benchmark とは分けて扱う。
 
-`split` queue は [ai_candidate_split_suggestion_compiler.py](/Users/naoki/Documents/Source/semantic-dsl-lab/src/semantic_dsl_lab/services/ai_candidate_split_suggestion_compiler.py) が担当し、representative 以外を `separate_candidate_ids` に入れる。`merge_candidate_ids` は空にし、`concept_split` または `needs_human_review` だけを返す。
+`split` queue は [ai_candidate_split_suggestion_compiler.py](/Users/naoki/Documents/Source/semantic-dsl-lab/src/semantic_dsl_lab/services/ai_candidate_split_suggestion_compiler.py) が担当し、representative 以外を `separate_candidate_ids` に入れる。`merge_candidate_ids` は空にし、標準では `concept_split` を返す。context / weak / 動詞活用形 / 抽出ミスは `context` / `suppressed`、vendor/product conflict は `product_conflict`、代表不明など本当に限定されたものだけ `manual` に残す。
 
 軽い再試行:
 

@@ -137,6 +137,8 @@ def test_build_ai_review_input_cli_outputs_json(
     assert (output_dir / "ai_merge_review_inputs.json").exists()
     assert (output_dir / "ai_split_review_inputs.json").exists()
     assert (output_dir / "ai_context_review_items.json").exists()
+    assert (output_dir / "ai_suppressed_items.json").exists()
+    assert (output_dir / "ai_product_conflict_items.json").exists()
     assert (output_dir / "ai_manual_review_items.json").exists()
     assert (output_dir / "ai_review_input_skipped.json").exists()
     assert (output_dir / "ai_review_queue_summary.json").exists()
@@ -726,6 +728,119 @@ def test_run_ai_candidate_review_cli_includes_split_with_flag(
     assert summary["inputs_requested"] == 1
 
 
+def test_run_ai_candidate_review_cli_excludes_manual_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "queue_type": "manual",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "vault",
+                            "suggested_concept_id": "C_VAULT",
+                            "suggested_type": "entity",
+                        }
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+            "--queue",
+            "manual",
+        ],
+    )
+
+    main()
+
+    summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
+    assert summary["inputs_requested"] == 0
+
+
+def test_run_ai_candidate_review_cli_includes_manual_with_flag(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "queue_type": "manual",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "vault",
+                            "suggested_concept_id": "C_VAULT",
+                            "suggested_type": "entity",
+                        }
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+            "--queue",
+            "manual",
+            "--include-manual-llm",
+        ],
+    )
+
+    main()
+
+    summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
+    assert summary["inputs_requested"] == 1
+
+
 def test_compile_split_suggestions_cli_outputs_validated_json(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -791,11 +906,23 @@ def test_compile_split_suggestions_cli_outputs_validated_json(
     validated = json.loads(
         (output_dir / "ai_split_suggestions_validated.json").read_text(encoding="utf-8")
     )
+    context_items = json.loads(
+        (output_dir / "ai_context_review_items.json").read_text(encoding="utf-8")
+    )
+    suppressed_items = json.loads(
+        (output_dir / "ai_suppressed_items.json").read_text(encoding="utf-8")
+    )
+    conflict_items = json.loads(
+        (output_dir / "ai_product_conflict_items.json").read_text(encoding="utf-8")
+    )
     summary = json.loads(
         (output_dir / "ai_split_compile_summary.json").read_text(encoding="utf-8")
     )
     assert compiled[0]["suggestions"][0]["suggestion_type"] == "concept_split"
     assert validated[0]["status"] == "valid"
+    assert context_items == []
+    assert suppressed_items == []
+    assert conflict_items == []
     assert summary["concept_split_suggestions"] == 1
 
 

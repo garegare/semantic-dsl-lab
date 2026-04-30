@@ -294,6 +294,7 @@ def main() -> None:
     parser.add_argument("--max-inputs", type=int)
     parser.add_argument("--queue", choices=["merge", "split", "context", "manual", "all"])
     parser.add_argument("--include-split-llm", action="store_true")
+    parser.add_argument("--include-manual-llm", action="store_true")
     parser.add_argument(
         "--exclude-queue",
         action="append",
@@ -448,6 +449,28 @@ def main() -> None:
             ),
             encoding="utf-8",
         )
+        (output_dir / "ai_suppressed_items.json").write_text(
+            json.dumps(
+                [
+                    item.model_dump(mode="json")
+                    for item in review_artifacts.ai_suppressed_items
+                ],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "ai_product_conflict_items.json").write_text(
+            json.dumps(
+                [
+                    item.model_dump(mode="json")
+                    for item in review_artifacts.ai_product_conflict_items
+                ],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
         (output_dir / "ai_review_input_skipped.json").write_text(
             json.dumps(
                 [
@@ -463,6 +486,8 @@ def main() -> None:
             review_inputs=review_artifacts.ai_review_inputs,
             manual_review_items=(
                 review_artifacts.ai_context_review_items
+                + review_artifacts.ai_suppressed_items
+                + review_artifacts.ai_product_conflict_items
                 + review_artifacts.ai_manual_review_items
             ),
             skipped_items=review_artifacts.ai_review_input_skipped,

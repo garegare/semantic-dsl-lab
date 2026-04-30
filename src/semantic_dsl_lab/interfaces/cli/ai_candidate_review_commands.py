@@ -31,6 +31,7 @@ def run_ai_candidate_review_command(args: object) -> None:
         queue=getattr(args, "queue", None),
         exclude_queues=list(getattr(args, "exclude_queue", []) or []),
         include_split_llm=bool(getattr(args, "include_split_llm", False)),
+        include_manual_llm=bool(getattr(args, "include_manual_llm", False)),
     )
     max_inputs = getattr(args, "max_inputs", None)
     if max_inputs is not None:
@@ -140,6 +141,23 @@ def compile_split_suggestions_command(args: object) -> None:
         output_dir / "ai_split_suggestions_validated.json",
         [item.model_dump(mode="json") for item in artifacts.validated_batches],
     )
+    _write_json(
+        output_dir / "ai_context_review_items.json",
+        [item.model_dump(mode="json") for item in artifacts.context_review_items],
+    )
+    _write_json(
+        output_dir / "ai_suppressed_items.json",
+        [item.model_dump(mode="json") for item in artifacts.suppressed_items],
+    )
+    _write_json(
+        output_dir / "ai_product_conflict_items.json",
+        [item.model_dump(mode="json") for item in artifacts.product_conflict_items],
+    )
+    _write_json(
+        output_dir / "ai_manual_review_items.json",
+        [item.model_dump(mode="json") for item in artifacts.manual_review_items],
+    )
+    _write_json(output_dir / "ai_review_queue_summary.json", artifacts.review_queue_summary)
     validation_summary = _build_split_validation_summary(artifacts.validated_batches)
     _write_json(
         output_dir / "ai_split_suggestion_validation_summary.json",
@@ -189,17 +207,24 @@ def _filter_review_inputs_by_queue(
     queue: str | None,
     exclude_queues: list[str],
     include_split_llm: bool,
+    include_manual_llm: bool,
 ) -> list[AICandidateReviewInput]:
     selected_queue = queue or "default"
     if selected_queue == "all":
-        allowed = {"merge", "context", "manual"}
+        allowed = {"merge"}
         if include_split_llm:
             allowed.add("split")
+        if include_manual_llm:
+            allowed.add("manual")
     elif selected_queue == "default":
         allowed = {"merge"}
         if include_split_llm:
             allowed.add("split")
+    elif selected_queue == "manual":
+        allowed = {"manual"} if include_manual_llm else set()
     elif selected_queue == "split" and not include_split_llm:
+        allowed = set()
+    elif selected_queue == "context":
         allowed = set()
     else:
         allowed = {selected_queue}
