@@ -1,3 +1,4 @@
+from semantic_dsl_lab.models.source_artifact import SourceArtifact
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 
 
@@ -56,3 +57,20 @@ def test_markdown_document_parser_builds_table_code_and_note_blocks() -> None:
     assert parse_result.blocks[6].text == "上限"
     assert parse_result.blocks[8].metadata["language"] == "python"
     assert parse_result.blocks[9].text == "注意: 管理者は対象外"
+
+
+def test_document_parser_service_keeps_artifact_traceability() -> None:
+    parse_result = DocumentParserService().parse_artifact(
+        SourceArtifact(
+            artifact_id="ART-001",
+            source_ref="S1",
+            format="docx",
+            text="## ログイン\n補足説明。",
+            path="/tmp/example.docx",
+        )
+    )
+
+    assert parse_result.source_artifact_id == "ART-001"
+    assert parse_result.extracted_document_id == "ED-ART-001"
+    assert all(block.source_artifact_id == "ART-001" for block in parse_result.blocks)
+    assert all(block.source_element_ids == ["E-001"] for block in parse_result.blocks)

@@ -32,6 +32,8 @@ class DocumentBlock(BaseModel):
     parent_block_id: str | None = None
     depth: int = 0
     heading_path: list[str] = Field(default_factory=list)
+    source_artifact_id: str | None = None
+    source_element_ids: list[str] = Field(default_factory=list)
     metadata: dict[str, str] = Field(default_factory=dict)
 
 
@@ -39,6 +41,8 @@ class DocumentParseResult(BaseModel):
     """文書パース結果の block 一覧。"""
 
     source_ref: str
+    source_artifact_id: str | None = None
+    extracted_document_id: str | None = None
     blocks: list[DocumentBlock] = Field(default_factory=list)
 
 

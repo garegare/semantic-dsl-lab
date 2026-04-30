@@ -10,6 +10,7 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 役割は大きく分けて次の通り。
 
 - `DocumentBlock` 層で文書を正規化する
+- `Ingestion` 層で入力 artifact を抽出表現へ変換する
 - `Fragment` 層で分割と文脈付けを行う
 - `FragmentDiff` 層で文書表現差分を扱う
 - `Normalization` 層で concept / result / template / profile / extract をまたぐ名寄せ cluster を管理する
@@ -30,6 +31,9 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 
 ```text
 ☆ 元文書
+→ ☆ Ingestion / 抽出
+  入力 artifact を `ExtractedDocument` / `ExtractedElement` へ落とす
+  `docx` / `xlsx` / `pptx` / `pdf` / `image` ごとの差はここで吸収する
 → ☆ 文書構造化
   Markdown / text を見出し・段落・箇条書き・表・コードブロックなどに分ける
 → ☆ フラグメント化
@@ -75,6 +79,7 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 
 ```text
 source_text
+→ SourceArtifact / ExtractedDocument
 → DocumentParser
 → DocumentValidation
 → FragmentService
@@ -142,6 +147,9 @@ bootstrap candidates
 ## 主要コンポーネント責務
 
 - `DocumentParserService`: 文章を `DocumentBlock` 群へ分解する
+- `SourceArtifact`: 取り込み対象の元 artifact を表す。format、path、checksum、revision を保持する
+- `ExtractedDocument` / `ExtractedElement`: 入力形式依存の抽出結果。paragraph / table / textbox / diagram node などを持ち、traceability を厚く保持する
+- `DocumentParserService`: `SourceArtifact -> ExtractedDocument -> DocumentBlock` の正規化境界を担当する
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
 - `FragmentService`: `base_profile` と `document_profile` から `RawFragment` / `AnalysisFragment` を作る
   `fragment_id` は downstream 参照用 ID としつつ、`content_key` / `location_key` / `fragment_key` / `source_fingerprint` を同時に付与する

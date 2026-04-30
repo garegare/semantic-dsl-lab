@@ -29,6 +29,12 @@ from semantic_dsl_lab.models.bootstrap import (
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.diff import AstDiff, DocumentDiffResult, FragmentDiff
 from semantic_dsl_lab.models.document_block import DocumentBlock, DocumentParseResult
+from semantic_dsl_lab.models.extracted_document import (
+    ExtractedDocument,
+    ExtractedElement,
+    ExtractionProvenance,
+    SourceLocator,
+)
 from semantic_dsl_lab.models.fragment import AnalysisFragment, Fragment, RawFragment
 from semantic_dsl_lab.models.link import Link, LinkReviewDecision, LinkReviewItem
 from semantic_dsl_lab.models.queue_handling import (
@@ -38,6 +44,7 @@ from semantic_dsl_lab.models.queue_handling import (
 )
 from semantic_dsl_lab.models.review import ReviewItem
 from semantic_dsl_lab.models.rule import Rule
+from semantic_dsl_lab.models.source_artifact import SourceArtifact
 
 __all__ = [
     "AnalysisFragment",
@@ -68,6 +75,9 @@ __all__ = [
     "DocumentDiffResult",
     "DocumentBlock",
     "DocumentParseResult",
+    "ExtractedDocument",
+    "ExtractedElement",
+    "ExtractionProvenance",
     "Fragment",
     "FragmentDiff",
     "Link",
@@ -82,5 +92,7 @@ __all__ = [
     "ReviewItem",
     "ResultCandidate",
     "Rule",
+    "SourceArtifact",
+    "SourceLocator",
     "TemplateCandidate",
 ]

@@ -1,10 +1,29 @@
 # DocumentBlock and Fragment
 
+## Ingestion
+
+`DocumentBlock` の前段には、入力形式依存の抽出層を置けるようにする。
+
+- `SourceArtifact`: `markdown` / `docx` / `xlsx` / `pptx` / `pdf` / `image` などの入力 artifact
+- `ExtractedDocument`: 入力依存の抽出結果
+- `ExtractedElement`: paragraph、heading、table、textbox、diagram node などの抽出要素
+
+この層では、元ファイル位置や抽出手法、confidence など、入力形式ごとの traceability を厚く保持する。
+
 ## DocumentBlock
 
 `DocumentBlock` は、入力文書を見出し・段落・表・箇条書きなどに正規化した構造単位。
 
-実装上は `DocumentParserService` が `DocumentParseResult` を返し、`DocumentValidationService` が block 単位の妥当性を検査する。
+`DocumentBlock` 自体は入力依存の中間表現ではなく、下流本体が前提にする canonical 表現である。
+
+実装上は `DocumentParserService` が `SourceArtifact -> ExtractedDocument -> DocumentParseResult` を扱えるようにし、`DocumentValidationService` が block 単位の妥当性を検査する。
+
+`DocumentBlock` には次の trace bridge を保持する。
+
+- `source_artifact_id`: 元 artifact 参照
+- `source_element_ids`: どの extracted element 由来か
+
+これにより `Rule -> Fragment -> DocumentBlock -> ExtractedElement -> SourceArtifact` を後から辿れる。
 
 ## Fragment
 
@@ -36,4 +55,3 @@
 - `review_queue`: AST はできたが人間確認が必要な断片
 
 この 2 つは、文書全体を LLM に投げるためのものではない。断片単位で局所的に扱い、必要な範囲だけ追加確認するための導線として使う。
-

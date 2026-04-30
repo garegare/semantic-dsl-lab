@@ -6,7 +6,13 @@ from semantic_dsl_lab.models.document_block import (
     DocumentBlockType,
     DocumentParseResult,
 )
+from semantic_dsl_lab.models.extracted_document import (
+    ExtractedDocument,
+    ExtractedElement,
+    ExtractionProvenance,
+)
 from semantic_dsl_lab.models.fragment import Span
+from semantic_dsl_lab.models.source_artifact import SourceArtifact
 
 LineWithSpan = tuple[str, int, int]
 
@@ -32,6 +38,20 @@ class TableParser(Protocol):
         """table lines を table 系 block 群へ正規化する。"""
 
 
+class SourceExtractor(Protocol):
+    """artifact を入力依存の抽出表現へ変換する。"""
+
+    def extract(self, source_artifact: SourceArtifact) -> ExtractedDocument:
+        """artifact から抽出結果を返す。"""
+
+
+class ExtractedDocumentCanonicalizer(Protocol):
+    """抽出表現を canonical DocumentBlock へ正規化する。"""
+
+    def canonicalize(self, extracted_document: ExtractedDocument) -> DocumentParseResult:
+        """抽出結果から canonical block を返す。"""
+
+
 class BaseDocumentParser:
     """共通 block 組み立てを持つ基底 parser。"""
 
@@ -46,6 +66,8 @@ class BaseDocumentParser:
         parent_block_id: str | None,
         depth: int,
         heading_path: list[str],
+        source_artifact_id: str | None = None,
+        source_element_ids: list[str] | None = None,
         metadata: dict[str, str] | None = None,
     ) -> DocumentBlock:
         return DocumentBlock(
@@ -58,7 +80,37 @@ class BaseDocumentParser:
             parent_block_id=parent_block_id,
             depth=depth,
             heading_path=heading_path,
+            source_artifact_id=source_artifact_id,
+            source_element_ids=list(source_element_ids or []),
             metadata=metadata or {},
+        )
+
+
+class TextSourceExtractor:
+    """text 系 artifact を最小の抽出表現へ変換する extractor。"""
+
+    def extract(self, source_artifact: SourceArtifact) -> ExtractedDocument:
+        return ExtractedDocument(
+            extracted_document_id=f"ED-{source_artifact.artifact_id}",
+            source_ref=source_artifact.source_ref,
+            artifact_id=source_artifact.artifact_id,
+            elements=[
+                ExtractedElement(
+                    element_id="E-001",
+                    element_type="raw_text",
+                    text=source_artifact.text,
+                    metadata={
+                        "format": source_artifact.format,
+                        **source_artifact.metadata,
+                    },
+                    provenance=ExtractionProvenance(
+                        artifact_id=source_artifact.artifact_id,
+                        span=Span(start=0, end=len(source_artifact.text)),
+                        extraction_method="text_passthrough",
+                    ),
+                )
+            ],
+            metadata={"format": source_artifact.format},
         )
 
 
@@ -423,11 +475,56 @@ class PlainTextDocumentParser(MarkdownDocumentParser):
     """plain text 後方互換名。"""
 
 
-class DocumentParserService:
-    """入力形式差を吸収して DocumentParseResult を返す service。"""
+class MarkdownExtractedDocumentCanonicalizer:
+    """text 系 extracted document を既存 Markdown parser で canonical 化する。"""
 
     def __init__(self, parser: DocumentParser | None = None) -> None:
         self.parser = parser or MarkdownDocumentParser()
 
+    def canonicalize(self, extracted_document: ExtractedDocument) -> DocumentParseResult:
+        raw_text_elements = [
+            element for element in extracted_document.elements if element.element_type == "raw_text"
+        ]
+        source_text = "\n".join(element.text for element in raw_text_elements)
+        parse_result = self.parser.parse(
+            source_ref=extracted_document.source_ref,
+            source_text=source_text,
+        )
+        source_element_ids = [element.element_id for element in raw_text_elements]
+        for block in parse_result.blocks:
+            block.source_artifact_id = extracted_document.artifact_id
+            block.source_element_ids = list(source_element_ids)
+        parse_result.source_artifact_id = extracted_document.artifact_id
+        parse_result.extracted_document_id = extracted_document.extracted_document_id
+        return parse_result
+
+
+class DocumentParserService:
+    """入力形式差を吸収して canonical DocumentParseResult を返す service。"""
+
+    def __init__(
+        self,
+        parser: DocumentParser | None = None,
+        extractor: SourceExtractor | None = None,
+        canonicalizer: ExtractedDocumentCanonicalizer | None = None,
+    ) -> None:
+        default_parser = parser or MarkdownDocumentParser()
+        self.parser = default_parser
+        self.extractor = extractor or TextSourceExtractor()
+        self.canonicalizer = canonicalizer or MarkdownExtractedDocumentCanonicalizer(
+            parser=default_parser
+        )
+
     def parse(self, source_ref: str, source_text: str) -> DocumentParseResult:
-        return self.parser.parse(source_ref=source_ref, source_text=source_text)
+        return self.parse_artifact(
+            SourceArtifact(
+                artifact_id=source_ref,
+                source_ref=source_ref,
+                format="markdown",
+                text=source_text,
+            )
+        )
+
+    def parse_artifact(self, source_artifact: SourceArtifact) -> DocumentParseResult:
+        extracted_document = self.extractor.extract(source_artifact)
+        return self.canonicalizer.canonicalize(extracted_document)
