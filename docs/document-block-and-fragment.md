@@ -10,6 +10,10 @@
 
 この層では、元ファイル位置や抽出手法、confidence など、入力形式ごとの traceability を厚く保持する。
 
+`docx` では、最初から Markdown 文字列へ変換し切るのではなく、OOXML の paragraph / list / table を `ExtractedElement` として取り出し、その後 `DocumentBlock` へ正規化する。
+変更履歴は `docx_revision_mode=final|original` で抽出モードを切り替え、挿入/削除の痕跡は metadata に残す。
+list は `numId` / `ilvl` を使って nested parentage を保持し、table header は `tblHeader` と内容 heuristic の両方で判定する。
+
 ## DocumentBlock
 
 `DocumentBlock` は、入力文書を見出し・段落・表・箇条書きなどに正規化した構造単位。

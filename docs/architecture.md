@@ -34,6 +34,8 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 → ☆ Ingestion / 抽出
   入力 artifact を `ExtractedDocument` / `ExtractedElement` へ落とす
   `docx` / `xlsx` / `pptx` / `pdf` / `image` ごとの差はここで吸収する
+  `docx` はまず OOXML paragraph / list / table を structure-aware に抽出し、平文へ潰し切らず traceability を保持する
+  `docx` の変更履歴は `final/original` 抽出モードを持ち、XML run 分断は extractor 側で再結合する
 → ☆ 文書構造化
   Markdown / text を見出し・段落・箇条書き・表・コードブロックなどに分ける
 → ☆ フラグメント化
@@ -150,6 +152,7 @@ bootstrap candidates
 - `SourceArtifact`: 取り込み対象の元 artifact を表す。format、path、checksum、revision を保持する
 - `ExtractedDocument` / `ExtractedElement`: 入力形式依存の抽出結果。paragraph / table / textbox / diagram node などを持ち、traceability を厚く保持する
 - `DocumentParserService`: `SourceArtifact -> ExtractedDocument -> DocumentBlock` の正規化境界を担当する
+  format ごとの route registry を持ち、`markdown` / `plain_text` / `docx` などを extractor + canonicalizer の組で差し替え可能にする
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
 - `FragmentService`: `base_profile` と `document_profile` から `RawFragment` / `AnalysisFragment` を作る
   `fragment_id` は downstream 参照用 ID としつつ、`content_key` / `location_key` / `fragment_key` / `source_fingerprint` を同時に付与する
