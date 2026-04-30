@@ -89,6 +89,15 @@ class AICandidateReviewInputBuilder:
         "weak_candidate",
         "partial_candidate",
     }
+    HUB_SURFACE_BLOCKLIST = {
+        "API",
+        "App",
+        "GitHub",
+        "Actions",
+        "要求",
+        "認証",
+        "アクセス",
+    }
     CONTEXT_SURFACE_BLOCKLIST = {
         "コード",
         "使用",
@@ -101,6 +110,7 @@ class AICandidateReviewInputBuilder:
     MERGE_MAX_WARNING_COUNT = 1
     LOW_CONFIDENCE_THRESHOLD = 0.45
     LOW_SIMILARITY_THRESHOLD = 0.6
+    MAX_SPLIT_COMPONENT_SIZE = 4
 
     TASK = (
         "以下の候補を整理し、同じ概念としてまとめてよい候補、別概念として分けるべき候補、"
@@ -351,65 +361,108 @@ class AICandidateReviewInputBuilder:
         similarities = batch_summary["similarities"]
         if len(candidates) <= 1:
             return [batch_summary]
-        context_candidate_ids = self._detachable_context_candidate_ids(candidates, similarities)
-        remaining_candidates = [
-            candidate
+        candidate_by_id = {candidate.candidate_id: candidate for candidate in candidates}
+        context_candidate_ids = {
+            candidate.candidate_id
             for candidate in candidates
-            if candidate.candidate_id not in context_candidate_ids
-        ]
-        detached_summaries: list[BatchSummary] = []
-        if context_candidate_ids and remaining_candidates:
-            detached_summaries.append(
-                self._filtered_batch_summary(
-                    batch_summary,
-                    candidate_ids=context_candidate_ids,
-                    forced_queue_type="context",
-                    forced_queue_reason=None,
-                    forced_queue_notes=[
-                        "mixed batch から context 候補を分離し、LLM 対象から除外した。"
-                    ],
-                )
+            if self._is_context_only_candidate(candidate, similarities)
+        }
+        leaf_candidate_ids = {
+            candidate.candidate_id
+            for candidate in candidates
+            if self._is_leaf_candidate(candidate, similarities)
+        }
+        hub_candidate_ids = {
+            candidate.candidate_id
+            for candidate in candidates
+            if self._is_hub_candidate(candidate, similarities)
+        }
+        detached_context_ids = sorted(context_candidate_ids)
+        detached_manual_ids = sorted(
+            (
+                leaf_candidate_ids | hub_candidate_ids
             )
-        manual_candidate_ids = self._detachable_manual_candidate_ids(
-            remaining_candidates,
-            [
-                similarity
-                for similarity in similarities
-                if similarity.left_candidate_id in {c.candidate_id for c in remaining_candidates}
-                and similarity.right_candidate_id in {c.candidate_id for c in remaining_candidates}
-            ],
+            - context_candidate_ids
         )
         core_candidate_ids = [
             candidate.candidate_id
-            for candidate in remaining_candidates
-            if candidate.candidate_id not in manual_candidate_ids
+            for candidate in candidates
+            if candidate.candidate_id
+            not in (context_candidate_ids | leaf_candidate_ids | hub_candidate_ids)
         ]
-        if manual_candidate_ids and core_candidate_ids:
+        core_summaries = self._core_component_summaries(
+            batch_summary=batch_summary,
+            core_candidate_ids=core_candidate_ids,
+            candidate_by_id=candidate_by_id,
+            similarities=similarities,
+        )
+        if not core_summaries and not detached_context_ids and detached_manual_ids:
+            return [batch_summary]
+        detached_summaries: list[BatchSummary] = []
+        if detached_context_ids:
             detached_summaries.append(
                 self._filtered_batch_summary(
                     batch_summary,
-                    candidate_ids=manual_candidate_ids,
-                    forced_queue_type="manual",
-                    forced_queue_reason="detached_ambiguous_candidate",
+                    candidate_ids=detached_context_ids,
+                    forced_queue_type="context",
+                    forced_queue_reason=None,
                     forced_queue_notes=[
-                        "mixed batch から曖昧な短い参照由来候補を manual に分離した。"
+                        "hub/generic/context 候補を分離し、LLM 対象から除外した。"
                     ],
                 )
             )
-        if not context_candidate_ids and not manual_candidate_ids:
-            return [batch_summary]
-        if core_candidate_ids:
-            detached_summaries.insert(
-                0,
+        if detached_manual_ids:
+            detached_summaries.append(
                 self._filtered_batch_summary(
                     batch_summary,
-                    candidate_ids=core_candidate_ids,
-                    forced_queue_type=None,
-                    forced_queue_reason=None,
-                    forced_queue_notes=None,
-                ),
+                    candidate_ids=detached_manual_ids,
+                    forced_queue_type="manual",
+                    forced_queue_reason="detached_ambiguous_candidate",
+                    forced_queue_notes=[
+                        "hub/generic/leaf 候補を component 接続から外し、manual に分離した。"
+                    ],
+                )
             )
-        return detached_summaries or [batch_summary]
+        if not core_summaries and not detached_summaries:
+            return [batch_summary]
+        return [*core_summaries, *detached_summaries] or [batch_summary]
+
+    def _core_component_summaries(
+        self,
+        *,
+        batch_summary: BatchSummary,
+        core_candidate_ids: list[str],
+        candidate_by_id: dict[str, AICandidateInputCandidate],
+        similarities: list[AICandidateInputSimilarity],
+    ) -> list[BatchSummary]:
+        if not core_candidate_ids:
+            return []
+        components = self._strong_relation_components(
+            candidate_ids=core_candidate_ids,
+            candidate_by_id=candidate_by_id,
+            similarities=similarities,
+        )
+        if not components:
+            components = [[candidate_id] for candidate_id in core_candidate_ids]
+        if len(core_candidate_ids) > 1 and all(len(component) == 1 for component in components):
+            components = [self._sort_input_candidate_ids(core_candidate_ids, candidate_by_id)]
+        summaries: list[BatchSummary] = []
+        for component in components:
+            for subcomponent in self._subdivide_component(
+                component=component,
+                candidate_by_id=candidate_by_id,
+                similarities=similarities,
+            ):
+                summaries.append(
+                    self._filtered_batch_summary(
+                        batch_summary,
+                        candidate_ids=subcomponent,
+                        forced_queue_type=None,
+                        forced_queue_reason=None,
+                        forced_queue_notes=None,
+                    )
+                )
+        return summaries
 
     def _filtered_batch_summary(
         self,
@@ -1439,6 +1492,174 @@ class AICandidateReviewInputBuilder:
             and relations <= self.SPLIT_RELATION_TYPES
         )
 
+    def _is_leaf_candidate(
+        self,
+        candidate: AICandidateInputCandidate,
+        similarities: list[AICandidateInputSimilarity],
+    ) -> bool:
+        warning_set = set(candidate.warnings)
+        relations = self._candidate_relation_types(candidate.candidate_id, similarities)
+        return bool(
+            warning_set & {"weak_context_word", "generic_surface_role"}
+            or (
+                (
+                    ("subspan_candidate" in warning_set or "subspan_candidate" in relations)
+                    and "reference_derived_candidate" in warning_set
+                )
+                and self._is_short_surface(candidate.surface)
+            )
+        )
+
+    def _is_hub_candidate(
+        self,
+        candidate: AICandidateInputCandidate,
+        similarities: list[AICandidateInputSimilarity],
+    ) -> bool:
+        surface = candidate.surface.strip()
+        warning_set = set(candidate.warnings)
+        role_set = set(candidate.roles)
+        relations = self._candidate_relation_types(candidate.candidate_id, similarities)
+        if surface in self.HUB_SURFACE_BLOCKLIST:
+            return True
+        if role_set and role_set <= self.CONTEXT_ROLE_SET and self._is_short_surface(surface):
+            return True
+        if (
+            "reference_derived_candidate" in warning_set
+            and self._is_short_surface(surface)
+            and relations & self.SPLIT_RELATION_TYPES
+        ):
+            return True
+        return False
+
+    def _strong_relation_components(
+        self,
+        *,
+        candidate_ids: list[str],
+        candidate_by_id: dict[str, AICandidateInputCandidate],
+        similarities: list[AICandidateInputSimilarity],
+    ) -> list[list[str]]:
+        remaining = set(candidate_ids)
+        adjacency: dict[str, set[str]] = {
+            candidate_id: set() for candidate_id in candidate_ids
+        }
+        for candidate_id in candidate_ids:
+            candidate = candidate_by_id[candidate_id]
+            parent_candidate_id = candidate.parent_candidate_id
+            if parent_candidate_id and parent_candidate_id in adjacency:
+                adjacency[candidate_id].add(parent_candidate_id)
+                adjacency[parent_candidate_id].add(candidate_id)
+        for similarity in similarities:
+            if (
+                similarity.left_candidate_id not in remaining
+                or similarity.right_candidate_id not in remaining
+            ):
+                continue
+            if self._is_strong_component_edge(similarity, candidate_by_id):
+                adjacency[similarity.left_candidate_id].add(similarity.right_candidate_id)
+                adjacency[similarity.right_candidate_id].add(similarity.left_candidate_id)
+        components: list[list[str]] = []
+        while remaining:
+            start = next(iter(remaining))
+            stack = [start]
+            component: list[str] = []
+            while stack:
+                current = stack.pop()
+                if current not in remaining:
+                    continue
+                remaining.remove(current)
+                component.append(current)
+                stack.extend(neighbor for neighbor in adjacency[current] if neighbor in remaining)
+            components.append(self._sort_input_candidate_ids(component, candidate_by_id))
+        return sorted(components, key=len, reverse=True)
+
+    def _is_strong_component_edge(
+        self,
+        similarity: AICandidateInputSimilarity,
+        candidate_by_id: dict[str, AICandidateInputCandidate],
+    ) -> bool:
+        left = candidate_by_id[similarity.left_candidate_id]
+        right = candidate_by_id[similarity.right_candidate_id]
+        if similarity.relation_type in self.MERGE_RELATION_TYPES:
+            return not (
+                self._is_hub_candidate(left, [similarity])
+                or self._is_hub_candidate(right, [similarity])
+                or self._is_leaf_candidate(left, [similarity])
+                or self._is_leaf_candidate(right, [similarity])
+            )
+        if similarity.relation_type == "parent_child_candidate":
+            return True
+        if similarity.relation_type == "granularity_candidate":
+            return not (
+                self._is_hub_candidate(left, [similarity])
+                or self._is_hub_candidate(right, [similarity])
+                or self._is_leaf_candidate(left, [similarity])
+                or self._is_leaf_candidate(right, [similarity])
+            )
+        if similarity.relation_type == "subspan_candidate":
+            return not (
+                self._is_hub_candidate(left, [similarity])
+                or self._is_hub_candidate(right, [similarity])
+                or self._is_leaf_candidate(left, [similarity])
+                or self._is_leaf_candidate(right, [similarity])
+                or (
+                    self._is_short_surface(left.surface)
+                    and self._is_short_surface(right.surface)
+                )
+            )
+        return False
+
+    def _subdivide_component(
+        self,
+        *,
+        component: list[str],
+        candidate_by_id: dict[str, AICandidateInputCandidate],
+        similarities: list[AICandidateInputSimilarity],
+    ) -> list[list[str]]:
+        max_component_size = min(self.MAX_SPLIT_COMPONENT_SIZE, self.max_candidates_per_input)
+        if len(component) <= max_component_size:
+            return [component]
+        relevant_similarities = [
+            similarity
+            for similarity in similarities
+            if similarity.left_candidate_id in component
+            and similarity.right_candidate_id in component
+        ]
+        clusters: list[list[str]] = []
+        remaining = self._sort_input_candidate_ids(component, candidate_by_id)
+        while remaining:
+            seed = remaining.pop(0)
+            cluster = [seed]
+            scored_neighbors = sorted(
+                (
+                    (
+                        self._component_edge_score(seed, candidate_id, relevant_similarities),
+                        candidate_id,
+                    )
+                    for candidate_id in remaining
+                ),
+                reverse=True,
+            )
+            for score, candidate_id in scored_neighbors:
+                if len(cluster) >= max_component_size:
+                    break
+                if score <= 0.0:
+                    continue
+                cluster.append(candidate_id)
+            remaining = [candidate_id for candidate_id in remaining if candidate_id not in cluster]
+            clusters.append(self._sort_input_candidate_ids(cluster, candidate_by_id))
+        return clusters
+
+    @staticmethod
+    def _component_edge_score(
+        left_id: str,
+        right_id: str,
+        similarities: list[AICandidateInputSimilarity],
+    ) -> float:
+        for similarity in similarities:
+            if {similarity.left_candidate_id, similarity.right_candidate_id} == {left_id, right_id}:
+                return similarity.score
+        return 0.0
+
     def _same_suggested_concept_id(
         self,
         candidates: list[AICandidateInputCandidate],
@@ -1488,6 +1709,33 @@ class AICandidateReviewInputBuilder:
             if similarity.left_candidate_id == candidate_id
             or similarity.right_candidate_id == candidate_id
         }
+
+    @staticmethod
+    def _is_short_surface(surface: str) -> bool:
+        stripped = surface.strip()
+        return len(stripped) <= 4 and " " not in stripped
+
+    @staticmethod
+    def _sort_input_candidate_ids(
+        candidate_ids: Iterable[str],
+        candidate_by_id: dict[str, AICandidateInputCandidate],
+    ) -> list[str]:
+        return [
+            candidate.candidate_id
+            for candidate in sorted(
+                (
+                    candidate_by_id[candidate_id]
+                    for candidate_id in candidate_ids
+                    if candidate_id in candidate_by_id
+                ),
+                key=lambda item: (
+                    item.review_priority or 0,
+                    item.confidence or 0.0,
+                    item.surface,
+                ),
+                reverse=True,
+            )
+        ]
 
     def _merge_reason(
         self,

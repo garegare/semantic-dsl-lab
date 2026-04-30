@@ -1142,11 +1142,11 @@ def test_mixed_batch_splits_context_from_split_candidates() -> None:
 
     assert any(
         {candidate.surface for candidate in item.candidates}
-        == {"認証済み API 要求", "API", "API 要求"}
+        == {"認証済み API 要求", "API 要求"}
         for item in artifacts.ai_split_review_inputs
     )
     assert any(
-        {candidate.surface for candidate in item.candidates} == {"要求"}
+        {candidate.surface for candidate in item.candidates} == {"API", "要求"}
         for item in artifacts.ai_manual_review_items
     )
     context_surfaces = {
