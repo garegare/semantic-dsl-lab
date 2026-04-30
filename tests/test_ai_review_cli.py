@@ -660,7 +660,143 @@ def test_run_ai_candidate_review_cli_filters_by_queue_option(
     main()
 
     summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
+    assert summary["inputs_requested"] == 0
+
+
+def test_run_ai_candidate_review_cli_includes_split_with_flag(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "queue_type": "split",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "REST API",
+                            "suggested_concept_id": "C_REST_API",
+                            "suggested_type": "entity",
+                        },
+                        {
+                            "candidate_id": "CC-002",
+                            "surface": "REST",
+                            "suggested_concept_id": "C_REST",
+                            "suggested_type": "entity",
+                        },
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+            "--queue",
+            "split",
+            "--include-split-llm",
+        ],
+    )
+
+    main()
+
+    summary = json.loads((output_dir / "ai_llm_run_summary.json").read_text(encoding="utf-8"))
     assert summary["inputs_requested"] == 1
+
+
+def test_compile_split_suggestions_cli_outputs_validated_json(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    split_input_path = tmp_path / "ai_split_review_inputs.json"
+    output_dir = tmp_path / "split-compiled"
+    split_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "split",
+                    "queue_type": "split",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "REST API",
+                            "suggested_concept_id": "C_REST_API",
+                            "suggested_type": "entity",
+                        },
+                        {
+                            "candidate_id": "CC-002",
+                            "surface": "REST",
+                            "suggested_concept_id": "C_REST",
+                            "suggested_type": "entity",
+                            "parent_candidate_id": "CC-001",
+                            "candidate_relation": "subspan_of",
+                            "warnings": ["subspan_candidate"],
+                        },
+                    ],
+                    "similarities": [
+                        {
+                            "left_candidate_id": "CC-001",
+                            "right_candidate_id": "CC-002",
+                            "relation_type": "subspan_candidate",
+                            "score": 0.9,
+                        }
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "compile-split-suggestions",
+            "--split-input-file",
+            str(split_input_path),
+            "--output-dir",
+            str(output_dir),
+        ],
+    )
+
+    main()
+
+    compiled = json.loads((output_dir / "ai_split_suggestions.json").read_text(encoding="utf-8"))
+    validated = json.loads(
+        (output_dir / "ai_split_suggestions_validated.json").read_text(encoding="utf-8")
+    )
+    summary = json.loads(
+        (output_dir / "ai_split_compile_summary.json").read_text(encoding="utf-8")
+    )
+    assert compiled[0]["suggestions"][0]["suggestion_type"] == "concept_split"
+    assert validated[0]["status"] == "valid"
+    assert summary["concept_split_suggestions"] == 1
 
 
 def test_run_ai_candidate_review_cli_marks_empty_suggestions_partial(

@@ -68,6 +68,11 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - LLM出力は必ず schema validation する
 - AI候補整理 prompt は JSON only を守る
 - AI候補整理 prompt では、LLM に `representative_candidate_id` / `merge_candidate_ids` / `separate_candidate_ids` の判断だけを返させ、`source_candidate_ids` は機械側で組み立てる
+- `split` queue を LLM に自由整理させない
+- `split` queue は representative + separate を機械生成する
+- `split` queue の `merge_candidate_ids` は空にする
+- context / weak 候補を merge に入れない
+- `split` queue の representative 選択ルールを守る
 - `subspan_candidate` / `granularity_candidate` / generic warning を持つ候補は AI整理案で merge しても自動統合せず、`needs_human_review` に倒す
 - `concept_alias` / `concept_group` が separate 候補を持つ場合は `concept_split` へ補正し、representative が risky なら safer candidate へ差し替える
 - 文脈語の merge 抑止語彙は service に直書きせず、`document_profile.ai_candidate_review.contextual_merge_blocklist` に置く

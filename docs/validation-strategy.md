@@ -67,14 +67,23 @@
 
 - `queue_type=merge` は同義・表記ゆれ専用とし、context / subspan / granularity が混ざった suggestion を guard で split 側へ寄せる
 - `queue_type=split` は merge しない前提で扱い、`merge_candidate_ids` より `separate_candidate_ids` の整合性を重視する
+- `queue_type=split` は標準フローでは deterministic compile を使い、LLM に自由整理させない
 - `queue_type=context` / `manual` は default では LLM 実行せず、人間確認前提の review item として残す
 - review input builder は mixed batch を graph decomposition し、hub/generic node と weak context/subspan leaf を core component から外して queue を作る
-- 比較評価は [run_ai_review_eval.py](/Users/naoki/Documents/Source/semantic-dsl-lab/scripts/run_ai_review_eval.py) の fixed flow を使い、default の `qwen3.5:4b` / `queue=split` / `usable_without_edit` 集計で揺れを減らす
+- 比較評価は [run_ai_review_eval.py](/Users/naoki/Documents/Source/semantic-dsl-lab/scripts/run_ai_review_eval.py) の fixed flow を使う。これは LLM benchmark 用で、default の `qwen3.5:4b` / `queue=split` / `usable_without_edit` 集計を固定する。標準運用の split queue は deterministic compile を使い、benchmark と切り分ける
 - `concept_alias` / `concept_group` が separate 候補を持つときは `concept_split` へ補正する
 - context / role 寄り候補や `related_context_candidate` は merge から separate へ移す
 - risky / generic / subspan / granularity 候補は merge から separate へ移す
 - representative が risky または動詞活用形寄りなら、より安全な candidate へ差し替える
 - review_notes は補正後 fields を正として機械生成し、矛盾した LLM note は `raw_review_notes` へ退避する
 - 文脈語の blocklist は `document_profile.ai_candidate_review.contextual_merge_blocklist` から読み、domain ごとの差分は profile で吸収する
+
+split compile の期待:
+
+- representative を deterministic に選ぶ
+- `merge_candidate_ids` は空にする
+- representative 以外は `separate_candidate_ids` に入れる
+- context / weak 候補も merge に入れず separate に寄せる
+- 代表不明や候補過多のときだけ `needs_human_review` に倒す
 
 validation summary と run summary では、上記 guard の適用件数も監視対象にする。

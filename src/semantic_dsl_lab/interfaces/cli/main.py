@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.interfaces.cli.ai_candidate_review_commands import (
+    compile_split_suggestions_command,
     run_ai_candidate_review_command,
 )
 from semantic_dsl_lab.models.bootstrap import (
@@ -242,6 +243,7 @@ def main() -> None:
             "evaluate-draft",
             "apply-approved",
             "build-ai-review-input",
+            "compile-split-suggestions",
             "run-ai-candidate-review",
             "validate-ai-suggestions",
             "diff-documents",
@@ -281,6 +283,7 @@ def main() -> None:
     parser.add_argument("--new-resources")
     parser.add_argument("--input-file")
     parser.add_argument("--review-input-file")
+    parser.add_argument("--split-input-file")
     parser.add_argument("--prompt-file")
     parser.add_argument("--backend")
     parser.add_argument("--model")
@@ -290,6 +293,7 @@ def main() -> None:
     parser.add_argument("--max-candidates-per-input", type=int, default=10)
     parser.add_argument("--max-inputs", type=int)
     parser.add_argument("--queue", choices=["merge", "split", "context", "manual", "all"])
+    parser.add_argument("--include-split-llm", action="store_true")
     parser.add_argument(
         "--exclude-queue",
         action="append",
@@ -520,6 +524,10 @@ def main() -> None:
 
     if args.command == "run-ai-candidate-review":
         run_ai_candidate_review_command(args)
+        return
+
+    if args.command == "compile-split-suggestions":
+        compile_split_suggestions_command(args)
         return
 
     bootstrap_pipeline = ResourceBootstrapPipeline()

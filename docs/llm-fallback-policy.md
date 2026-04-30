@@ -25,6 +25,7 @@ LLM は補助に限定する。
 
 - 未知語の候補提案
 - 既存概念との同義・別概念の判断補助
+- merge queue の同義・表記ゆれ整理
 - テンプレート候補の提案
 - `unresolved` の抽出補助
 - `document_profile` の改善候補提案
@@ -36,6 +37,7 @@ LLM は補助に限定する。
 - 文書全体
 - 全 fragment
 - bootstrap 用 source 全文
+- split queue の自由整理
 - 承認済みデータの自動上書き
 - 正本 profile の自動変更
 - 人間承認なしの概念マージ

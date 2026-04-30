@@ -227,27 +227,29 @@ bootstrap candidates
 
 1. bootstrap を実行して candidate / similarity / review item を出力する
 2. `build-ai-review-input` を実行して `ai_merge_review_inputs.json` / `ai_split_review_inputs.json` / `ai_context_review_items.json` / `ai_manual_review_items.json` / `ai_review_queue_summary.json` を生成する。`ai_review_inputs.json` は互換用に残す
-3. `ai_merge_review_inputs.json` または `ai_split_review_inputs.json` から 1 件の `AICandidateReviewInput` を取り出す
-4. `prompts/ai_candidate_review_prompt.md` の `{{INPUT_JSON}}` にその JSON を貼り付けて LLM へ渡す
-5. 整理効果が見えやすい input を 1〜2 件選び、各 input の `input_id` / `group_id` を維持したまま LLM の JSON only 出力を `ai_suggestions.json` として保存する
-6. `validate-ai-suggestions` を実行して schema と `source_candidate_ids` を検証する
-7. `ai_suggestions_validated.json` を確認する
-8. suggestion の `status=needs_review` を維持したまま人間確認へ回す。validator を通っても正本ではなく、context 候補は `ai_context_review_items.json`、単独候補や weak relation のみの候補は `ai_manual_review_items.json` を使って直接人間確認へ回す
+3. `ai_split_review_inputs.json` は `compile-split-suggestions` に渡し、deterministic な `ai_split_suggestions.json` を生成する
+4. `ai_merge_review_inputs.json` は `run-ai-candidate-review` に渡し、必要な場合だけ LLM へ流す
+5. `validate-ai-suggestions` を実行して schema と `source_candidate_ids` を検証する
+6. `ai_suggestions_validated.json` または `ai_split_suggestions_validated.json` を確認する
+7. suggestion の `status=needs_review` を維持したまま人間確認へ回す。validator を通っても正本ではなく、context 候補は `ai_context_review_items.json`、単独候補や weak relation のみの候補は `ai_manual_review_items.json` を使って直接人間確認へ回す
 
 運用上の注意:
 
 - 手動 LLM 出力でも `approved` は使わず、valid な suggestion でも正本反映しない
 - `source_candidate_ids` は機械側で `representative_candidate_id` / `merge_candidate_ids` / `separate_candidate_ids` から組み立て、`context_hints` 由来の文言を candidate_id なしで入れない
 - `token` / `secret` / `credential` のような近接概念は安易に統合せず、粒度差や product 固有語なら `concept_split` または `needs_human_review` を優先する
+- `split` queue は同義 merge 判定ではなく、representative + separate を deterministic compile する標準フローとして扱う
 - `subspan_candidate` / `granularity_candidate` / generic warning を持つ候補が merge に入った場合は、自動統合を抑止して `needs_human_review` へ倒す
 - 文脈語の merge 抑止語彙は service に直書きせず、`document_profile.ai_candidate_review.contextual_merge_blocklist` で管理する
 - warning がある候補は削除根拠ではなく review 補助として `review_notes` に残す
 
 ## AI候補整理 runner
 
-`run-ai-candidate-review` は review input JSON を LLM backend に流し、raw 保存 → repair/normalize → validate までを一括で行う。default は `queue_type=merge/split` のみ実行し、`context/manual` は `--queue all` または明示指定しない限り流さない。validated suggestion でも正本ではなく、approved resource 反映は別工程の人間確認後に限る。
+`run-ai-candidate-review` は review input JSON を LLM backend に流し、raw 保存 → repair/normalize → validate までを一括で行う。default は `queue_type=merge` のみ実行し、`split` を LLM に流すのは `--include-split-llm` を付けたときだけにする。`context/manual` は `--queue all` または明示指定しない限り流さない。validated suggestion でも正本ではなく、approved resource 反映は別工程の人間確認後に限る。
 
-再現性のある比較には [run_ai_review_eval.py](/Users/naoki/Documents/Source/semantic-dsl-lab/scripts/run_ai_review_eval.py) を使う。default は `qwen3.5:4b` と `queue=split` で、`bootstrap/`、`review/`、`run/`、`evaluation_summary.json` をまとめて出力する。
+再現性のある比較には [run_ai_review_eval.py](/Users/naoki/Documents/Source/semantic-dsl-lab/scripts/run_ai_review_eval.py) を使う。これは LLM benchmark 用の固定フローで、default は `qwen3.5:4b` と `queue=split` で `bootstrap/`、`review/`、`run/`、`evaluation_summary.json` をまとめて出力する。標準運用の split queue は deterministic compile を使い、LLM benchmark とは分けて扱う。
+
+`split` queue は [ai_candidate_split_suggestion_compiler.py](/Users/naoki/Documents/Source/semantic-dsl-lab/src/semantic_dsl_lab/services/ai_candidate_split_suggestion_compiler.py) が担当し、representative 以外を `separate_candidate_ids` に入れる。`merge_candidate_ids` は空にし、`concept_split` または `needs_human_review` だけを返す。
 
 軽い再試行:
 
@@ -285,18 +287,13 @@ python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
 
 Ollama backend 例:
 
+split compile 例:
+
 ```bash
-python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
-  --review-input-file /tmp/semantic-dsl-ai-review-input/ai_split_review_inputs.json \
-  --prompt-file prompts/ai_candidate_review_prompt.md \
-  --backend ollama \
-  --model qwen3.5:4b \
-  --queue split \
-  --ollama-url http://localhost:11434/api/generate \
-  --timeout 120 \
-  --max-retries 1 \
-  --output-dir /tmp/semantic-dsl-ai-review-run \
-  --max-inputs 2
+python3 -m semantic_dsl_lab.interfaces.cli.main compile-split-suggestions \
+  --split-input-file /tmp/semantic-dsl-ai-review-input/ai_split_review_inputs.json \
+  --output-dir /tmp/semantic-dsl-split-suggestions
+```
 
 固定手順の評価例:
 
@@ -304,7 +301,6 @@ python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
 python3 scripts/run_ai_review_eval.py \
   docs/api-credential-security-test.md \
   --output-dir /tmp/api-credential-security-qwen-eval
-```
 ```
 
 repair/normalize の役割:
