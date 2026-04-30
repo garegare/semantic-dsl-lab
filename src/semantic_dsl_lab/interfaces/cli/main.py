@@ -25,6 +25,7 @@ from semantic_dsl_lab.models.bootstrap import (
 from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
+from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.ai_candidate_review_input_builder import (
     AICandidateReviewInputBuilder,
 )
@@ -402,8 +403,12 @@ def main() -> None:
         concept_candidates, review_items, candidate_similarities, candidate_similarity_groups = (
             _load_bootstrap_review_inputs(Path(args.bootstrap_dir))
         )
+        document_profile = ProfileRepository().load_document(Path(args.document_profile))
         review_artifacts = AICandidateReviewInputBuilder(
-            max_candidates_per_input=args.max_candidates_per_input
+            max_candidates_per_input=args.max_candidates_per_input,
+            contextual_merge_blocklist=list(
+                document_profile.ai_candidate_review.contextual_merge_blocklist
+            ),
         ).build_review_artifacts(
             concept_candidates=concept_candidates,
             review_items=review_items,

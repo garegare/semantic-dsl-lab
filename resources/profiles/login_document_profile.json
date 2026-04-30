@@ -23,7 +23,14 @@
     }
   ],
   "ai_candidate_review": {
-    "contextual_merge_blocklist": ["コード", "使用", "スクリプト"]
+    "contextual_merge_blocklist": [
+      "コード",
+      "使用",
+      "スクリプト",
+      "セキュリティ",
+      "認証",
+      "ワークフロー"
+    ]
   },
   "status": "draft"
 }

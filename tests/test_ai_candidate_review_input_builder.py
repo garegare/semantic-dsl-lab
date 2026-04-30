@@ -11,6 +11,15 @@ from semantic_dsl_lab.services.ai_candidate_review_input_builder import (
     AICandidateReviewInputBuilder,
 )
 
+LOGIN_CONTEXTUAL_MERGE_BLOCKLIST = [
+    "コード",
+    "使用",
+    "スクリプト",
+    "セキュリティ",
+    "認証",
+    "ワークフロー",
+]
+
 
 def _candidate(
     candidate_id: str,
@@ -94,6 +103,13 @@ def _review_item(
             if warning_label is not None
             else []
         ),
+    )
+
+
+def _builder(*, max_candidates_per_input: int = 10) -> AICandidateReviewInputBuilder:
+    return AICandidateReviewInputBuilder(
+        max_candidates_per_input=max_candidates_per_input,
+        contextual_merge_blocklist=list(LOGIN_CONTEXTUAL_MERGE_BLOCKLIST),
     )
 
 
@@ -709,7 +725,7 @@ def test_merge_queue_includes_alias_candidates_only() -> None:
         )
     ]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=similarities,
@@ -821,7 +837,7 @@ def test_split_queue_includes_rest_api_and_token_granularity_cases() -> None:
         ),
     ]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=similarities,
@@ -868,7 +884,7 @@ def test_context_queue_collects_context_words_and_excludes_llm_inputs() -> None:
         )
     ]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=similarities,
@@ -909,7 +925,7 @@ def test_manual_queue_collects_low_confidence_weak_relation_candidates() -> None
         )
     ]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=similarities,
@@ -964,7 +980,7 @@ def test_protected_low_confidence_split_candidate_stays_out_of_manual() -> None:
         )
     ]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=similarities,
@@ -1003,7 +1019,7 @@ def test_protected_no_similarity_same_concept_id_goes_to_merge() -> None:
         )
     ]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -1019,7 +1035,7 @@ def test_protected_singleton_is_kept_out_of_manual() -> None:
     candidates = [_candidate("CC-001", "GitHub Actions", review_priority=6)]
     review_items = [_review_item("CC-001", 6)]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -1035,7 +1051,7 @@ def test_context_singleton_is_sent_to_context_items() -> None:
     candidates = [_candidate("CC-001", "コード", review_priority=3, roles=["context"])]
     review_items = [_review_item("CC-001", 3)]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -1057,7 +1073,7 @@ def test_no_similarity_product_term_singleton_is_protected() -> None:
     ]
     review_items = [_review_item("CC-001", 6, warning_label="reference_derived_candidate")]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -1074,7 +1090,7 @@ def test_no_similarity_codespaces_secret_singleton_is_protected() -> None:
     candidates = [_candidate("CC-001", "Codespaces シークレット", review_priority=6)]
     review_items = [_review_item("CC-001", 6)]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -1091,7 +1107,7 @@ def test_no_similarity_noun_phrase_singleton_is_protected() -> None:
     candidates = [_candidate("CC-001", "付与されるスコープ", review_priority=5)]
     review_items = [_review_item("CC-001", 5)]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -1108,7 +1124,7 @@ def test_generic_concept_singleton_is_sent_to_context_items() -> None:
     candidates = [_candidate("CC-001", "認証", review_priority=6, roles=["context", "target"])]
     review_items = [_review_item("CC-001", 6, warning_label="reference_derived_candidate")]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -1141,7 +1157,7 @@ def test_generic_suffix_singleton_is_sent_to_context_items() -> None:
     ]
     review_items = [_review_item("CC-001", 6)]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -1180,7 +1196,7 @@ def test_weak_short_subspan_singleton_is_suppressed() -> None:
     ]
     review_items = [_review_item("CC-001", 5)]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],
@@ -1200,7 +1216,7 @@ def test_short_important_acronyms_stay_manual() -> None:
     ]
     review_items = [_review_item("CC-001", 6), _review_item("CC-002", 6)]
 
-    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+    artifacts = _builder().build_review_artifacts(
         concept_candidates=candidates,
         review_items=review_items,
         similarities=[],

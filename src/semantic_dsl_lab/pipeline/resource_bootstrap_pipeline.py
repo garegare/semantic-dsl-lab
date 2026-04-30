@@ -126,7 +126,11 @@ class ResourceBootstrapPipeline:
             candidate_similarity_groups=candidate_similarity_groups,
             candidate_similarities=candidate_similarities,
         )
-        ai_review_artifacts = self.ai_candidate_review_input_builder.build_review_artifacts(
+        ai_review_artifacts = AICandidateReviewInputBuilder(
+            contextual_merge_blocklist=list(
+                document_profile.ai_candidate_review.contextual_merge_blocklist
+            )
+        ).build_review_artifacts(
             concept_candidates=concept_candidates,
             review_items=review_items,
             similarities=candidate_similarities,

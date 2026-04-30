@@ -93,8 +93,12 @@ class AICandidateReviewEvalService:
             output_dir=bootstrap_dir,
         )
 
+        document_profile = self.profile_repository.load_document(document_profile_path)
         review_artifacts = AICandidateReviewInputBuilder(
-            max_candidates_per_input=max_candidates_per_input
+            max_candidates_per_input=max_candidates_per_input,
+            contextual_merge_blocklist=list(
+                document_profile.ai_candidate_review.contextual_merge_blocklist
+            ),
         ).build_review_artifacts(
             concept_candidates=bootstrap_result.concept_candidates,
             review_items=bootstrap_result.review_items,
@@ -105,7 +109,6 @@ class AICandidateReviewEvalService:
         review_inputs = self._select_review_inputs(review_artifacts, queue=queue)
 
         prompt_template = prompt_path.read_text(encoding="utf-8")
-        document_profile = self.profile_repository.load_document(document_profile_path)
         repair_service = AICandidateSuggestionRepairService(
             contextual_merge_blocklist=list(
                 document_profile.ai_candidate_review.contextual_merge_blocklist

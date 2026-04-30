@@ -242,7 +242,7 @@ bootstrap candidates
 - `split` queue は同義 merge 判定ではなく、representative + separate を deterministic compile する標準フローとして扱う
 - `context` / `suppressed` / `product_conflict` / `manual` は LLM 対象外にし、manual は最終避難先として極小化する
 - `subspan_candidate` / `granularity_candidate` / generic warning を持つ候補が merge に入った場合は、自動統合を抑止して `needs_human_review` へ倒す
-- 文脈語の merge 抑止語彙は service に直書きせず、`document_profile.ai_candidate_review.contextual_merge_blocklist` で管理する
+- 文脈語の merge 抑止語彙は service に直書きせず、`document_profile.ai_candidate_review.contextual_merge_blocklist` で管理する。singleton/context 再分類の protected 回避や mixed batch の hub/context 分離でも同じ設定を使う
 - warning がある候補は削除根拠ではなく review 補助として `review_notes` に残す
 
 ## AI候補整理 runner

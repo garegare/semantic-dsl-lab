@@ -76,8 +76,8 @@
 - risky / generic / subspan / granularity 候補は merge から separate へ移す
 - representative が risky または動詞活用形寄りなら、より安全な candidate へ差し替える
 - review_notes は補正後 fields を正として機械生成し、矛盾した LLM note は `raw_review_notes` へ退避する
-- 文脈語の blocklist は `document_profile.ai_candidate_review.contextual_merge_blocklist` から読み、domain ごとの差分は profile で吸収する
-- 将来拡張メモとして、singleton 保護語は `document_profile.ai_candidate_review.protected_singleton_terms` と `document_profile.ai_candidate_review.contextual_protected_terms` の追加を検討する。ただし `ID` のような短く多義的な語は無条件 protected にしない
+- 文脈語の blocklist は `document_profile.ai_candidate_review.contextual_merge_blocklist` から読み、domain ごとの差分は profile で吸収する。AI review input builder の singleton/context 再分類でも同じ設定を使い、service に文書固有語を直書きしない
+- 将来 protected singleton の個別 override が必要になっても、`ID` のような短く多義的な語は無条件 protected にしない
 
 split compile の期待:
 

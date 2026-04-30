@@ -102,19 +102,12 @@ class AICandidateReviewInputBuilder:
         "GitHub",
         "Actions",
         "要求",
-        "認証",
         "アクセス",
     }
     CONTEXT_SURFACE_BLOCKLIST = {
-        "コード",
-        "使用",
         "利用",
-        "スクリプト",
         "安全",
-        "セキュリティ",
         "修復計画",
-        "認証",
-        "ワークフロー",
     }
     MERGE_MAX_WARNING_COUNT = 1
     LOW_CONFIDENCE_THRESHOLD = 0.45
@@ -144,9 +137,15 @@ class AICandidateReviewInputBuilder:
         *,
         max_candidates_per_input: int = 10,
         max_evidence_text_length: int = 120,
+        contextual_merge_blocklist: list[str] | None = None,
     ) -> None:
         self.max_candidates_per_input = max(1, max_candidates_per_input)
         self.max_evidence_text_length = max(20, max_evidence_text_length)
+        self.contextual_merge_blocklist = {
+            surface.strip()
+            for surface in (contextual_merge_blocklist or [])
+            if surface.strip()
+        }
 
     def build_inputs(
         self,
@@ -1657,7 +1656,7 @@ class AICandidateReviewInputBuilder:
     ) -> bool:
         if self._is_protected_candidate(candidate):
             return False
-        if candidate.surface.strip() in self.CONTEXT_SURFACE_BLOCKLIST:
+        if self._is_context_blocklisted_surface(candidate.surface):
             return True
         relations = self._candidate_relation_types(candidate.candidate_id, similarities)
         if relations & self.SPLIT_RELATION_TYPES:
@@ -1717,7 +1716,7 @@ class AICandidateReviewInputBuilder:
         warning_set = set(candidate.warnings)
         role_set = set(candidate.roles)
         relations = self._candidate_relation_types(candidate.candidate_id, similarities)
-        if surface in self.HUB_SURFACE_BLOCKLIST:
+        if self._is_hub_blocklisted_surface(surface):
             return True
         if role_set and role_set <= self.CONTEXT_ROLE_SET and self._is_short_surface(surface):
             return True
@@ -1875,7 +1874,7 @@ class AICandidateReviewInputBuilder:
         surface = candidate.surface.strip()
         warning_set = set(candidate.warnings)
         role_set = set(candidate.roles)
-        if surface in self.CONTEXT_SURFACE_BLOCKLIST:
+        if self._is_context_blocklisted_surface(surface):
             return True
         if warning_set & self.CONTEXT_WARNING_LABELS:
             return True
@@ -1964,7 +1963,7 @@ class AICandidateReviewInputBuilder:
         surface = candidate.surface.strip()
         if not surface or candidate.suggested_type == "action" or self._looks_like_verb(surface):
             return False
-        if surface in self.CONTEXT_SURFACE_BLOCKLIST:
+        if self._is_context_blocklisted_surface(surface):
             return False
         priority = candidate.review_priority or 0
         confidence = candidate.confidence if candidate.confidence is not None else 1.0
@@ -1987,6 +1986,18 @@ class AICandidateReviewInputBuilder:
         if any(char.isupper() for char in surface[1:]):
             return True
         return len(surface) >= 6
+
+    def _is_context_blocklisted_surface(self, surface: str) -> bool:
+        normalized = surface.strip()
+        return normalized in self.CONTEXT_SURFACE_BLOCKLIST or (
+            normalized in self.contextual_merge_blocklist
+        )
+
+    def _is_hub_blocklisted_surface(self, surface: str) -> bool:
+        normalized = surface.strip()
+        return normalized in self.HUB_SURFACE_BLOCKLIST or (
+            normalized in self.contextual_merge_blocklist
+        )
 
     def _protected_fallback_queue(
         self,

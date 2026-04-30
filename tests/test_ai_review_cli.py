@@ -150,6 +150,117 @@ def test_build_ai_review_input_cli_outputs_json(
     assert "manual_reason_counts" in summary
 
 
+def test_build_ai_review_input_cli_uses_profile_contextual_merge_blocklist(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    bootstrap_dir = tmp_path / "bootstrap"
+    output_dir = tmp_path / "ai-review"
+    document_profile_path = tmp_path / "document_profile.json"
+    bootstrap_dir.mkdir(parents=True, exist_ok=True)
+    (bootstrap_dir / "concept_candidates.json").write_text(
+        json.dumps(
+            [
+                {
+                    "candidate_id": "CC-001",
+                    "surface": "認証",
+                    "suggested_concept_id": "C_AUTH",
+                    "suggested_type": "entity",
+                    "aliases": [],
+                    "source_fragment_ids": ["AF-001"],
+                    "source_block_ids": ["B-001"],
+                    "evidence": ["AF-001:認証 を使用します。"],
+                    "roles": ["context", "target"],
+                    "confidence": 0.7,
+                    "review_priority": 6,
+                    "warnings": [
+                        {
+                            "warning_id": "W-001",
+                            "candidate_id": "CC-001",
+                            "fragment_id": "AF-001",
+                            "warning_label": "reference_derived_candidate",
+                            "message": "reference",
+                        }
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (bootstrap_dir / "bootstrap_review_items.json").write_text(
+        json.dumps(
+            [
+                {
+                    "review_id": "BR-001",
+                    "candidate_type": "concept",
+                    "candidate_id": "CC-001",
+                    "source_text": "認証",
+                    "suggestion": "認証 -> C_AUTH",
+                    "review_priority": 6,
+                    "warnings": [
+                        {
+                            "warning_id": "W-001",
+                            "candidate_id": "CC-001",
+                            "fragment_id": "AF-001",
+                            "warning_label": "reference_derived_candidate",
+                            "message": "reference",
+                        }
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (bootstrap_dir / "candidate_similarities.json").write_text("[]", encoding="utf-8")
+    (bootstrap_dir / "candidate_similarity_groups.json").write_text("[]", encoding="utf-8")
+    document_profile_path.write_text(
+        json.dumps(
+            {
+                "profile_id": "doc",
+                "profile_type": "document",
+                "extends": "base_profile",
+                "rules": [],
+                "ai_candidate_review": {
+                    "contextual_merge_blocklist": ["認証"],
+                },
+                "status": "draft",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "build-ai-review-input",
+            "--bootstrap-dir",
+            str(bootstrap_dir),
+            "--output-dir",
+            str(output_dir),
+            "--document-profile",
+            str(document_profile_path),
+        ],
+    )
+
+    main()
+
+    context_items = json.loads(
+        (output_dir / "ai_context_review_items.json").read_text(encoding="utf-8")
+    )
+    manual_items = json.loads(
+        (output_dir / "ai_manual_review_items.json").read_text(encoding="utf-8")
+    )
+    assert [item["candidates"][0]["surface"] for item in context_items] == ["認証"]
+    assert manual_items == []
+
+
 def test_build_ai_review_input_summary_counts_unique_skipped_candidates(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
