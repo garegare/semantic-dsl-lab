@@ -113,6 +113,8 @@ class AICandidateReviewInputBuilder:
         "安全",
         "セキュリティ",
         "修復計画",
+        "認証",
+        "ワークフロー",
     }
     MERGE_MAX_WARNING_COUNT = 1
     LOW_CONFIDENCE_THRESHOLD = 0.45
@@ -458,10 +460,11 @@ class AICandidateReviewInputBuilder:
                 self._filtered_batch_summary(
                     batch_summary,
                     candidate_ids=detached_manual_ids,
-                    forced_queue_type="manual",
-                    forced_queue_reason="detached_ambiguous_candidate",
+                    forced_queue_type=None,
+                    forced_queue_reason=None,
                     forced_queue_notes=[
-                        "hub/generic/leaf 候補を component 接続から外し、manual に分離した。"
+                        "hub/generic/leaf 候補を component 接続から外し、"
+                        "singleton/manual 再分類した。"
                     ],
                 )
             )
@@ -530,11 +533,34 @@ class AICandidateReviewInputBuilder:
         max_review_priority = max(
             (candidate.review_priority or 0) for candidate in candidates
         ) if candidates else 0
-        queue_type, queue_reason, queue_notes = self._classify_queue(
-            candidates=candidates,
-            similarities=similarities,
-            max_review_priority=max_review_priority,
-        )
+        queue_type: Literal[
+            "merge",
+            "split",
+            "context",
+            "manual",
+            "suppressed",
+            "singleton",
+        ]
+        queue_reason: str
+        queue_notes: list[str]
+        if len(candidates) == 1:
+            (
+                queue_type,
+                queue_reason,
+                queue_notes,
+                _reason_code,
+                _reason_message,
+            ) = self._classify_singleton(
+                candidate=candidates[0],
+                similarities=similarities,
+                max_review_priority=max_review_priority,
+            )
+        else:
+            queue_type, queue_reason, queue_notes = self._classify_queue(
+                candidates=candidates,
+                similarities=similarities,
+                max_review_priority=max_review_priority,
+            )
         if forced_queue_type is not None:
             queue_type = forced_queue_type
             if forced_queue_type == "context":
@@ -545,7 +571,10 @@ class AICandidateReviewInputBuilder:
                 )
             elif forced_queue_type == "manual":
                 queue_reason = forced_queue_reason or "detached_ambiguous_candidate"
-            queue_notes = forced_queue_notes or queue_notes
+        if forced_queue_reason is not None and forced_queue_type != "manual":
+            queue_reason = forced_queue_reason
+        if forced_queue_notes:
+            queue_notes = self._dedupe([*queue_notes, *forced_queue_notes])
         context_hints = list(batch_summary["context_hints"])
         if forced_queue_type != "context":
             context_hints.extend(
@@ -1860,7 +1889,9 @@ class AICandidateReviewInputBuilder:
         self,
         candidate: AICandidateInputCandidate,
     ) -> bool:
-        return self._is_context_candidate(candidate)
+        return self._is_context_candidate(
+            candidate
+        ) and not self._is_weak_subspan_fragment(candidate)
 
     def _is_suppressible_singleton_candidate(
         self,
@@ -1868,6 +1899,8 @@ class AICandidateReviewInputBuilder:
     ) -> bool:
         surface = candidate.surface.strip()
         warning_set = set(candidate.warnings)
+        if self._is_weak_subspan_fragment(candidate):
+            return True
         if candidate.suggested_type == "action" or self._looks_like_verb(surface):
             return True
         if warning_set & {
@@ -1885,6 +1918,17 @@ class AICandidateReviewInputBuilder:
         ):
             return True
         return not self._is_protected_candidate(candidate)
+
+    def _is_weak_subspan_fragment(
+        self,
+        candidate: AICandidateInputCandidate,
+    ) -> bool:
+        warning_set = set(candidate.warnings)
+        return (
+            "weak_context_word" in warning_set
+            and "subspan_candidate" in warning_set
+            and self._is_short_surface(candidate.surface)
+        )
 
     def _requires_manual_singleton_review(
         self,

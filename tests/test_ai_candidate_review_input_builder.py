@@ -1046,6 +1046,193 @@ def test_context_singleton_is_sent_to_context_items() -> None:
     assert artifacts.ai_context_review_items[0].queue_reason == "context_singleton"
 
 
+def test_no_similarity_product_term_singleton_is_protected() -> None:
+    candidates = [
+        _candidate(
+            "CC-001",
+            "GitHub アプリ",
+            review_priority=6,
+            roles=["context", "tool"],
+        )
+    ]
+    review_items = [_review_item("CC-001", 6, warning_label="reference_derived_candidate")]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_singleton_candidate_items] == [
+        "protected_singleton"
+    ]
+    assert artifacts.ai_manual_review_items == []
+
+
+def test_no_similarity_codespaces_secret_singleton_is_protected() -> None:
+    candidates = [_candidate("CC-001", "Codespaces シークレット", review_priority=6)]
+    review_items = [_review_item("CC-001", 6)]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_singleton_candidate_items] == [
+        "protected_singleton"
+    ]
+    assert artifacts.ai_manual_review_items == []
+
+
+def test_no_similarity_noun_phrase_singleton_is_protected() -> None:
+    candidates = [_candidate("CC-001", "付与されるスコープ", review_priority=5)]
+    review_items = [_review_item("CC-001", 5)]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_singleton_candidate_items] == [
+        "protected_singleton"
+    ]
+    assert artifacts.ai_manual_review_items == []
+
+
+def test_generic_concept_singleton_is_sent_to_context_items() -> None:
+    candidates = [_candidate("CC-001", "認証", review_priority=6, roles=["context", "target"])]
+    review_items = [_review_item("CC-001", 6, warning_label="reference_derived_candidate")]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_context_review_items] == [
+        "context_singleton"
+    ]
+    assert artifacts.ai_manual_review_items == []
+
+
+def test_generic_suffix_singleton_is_sent_to_context_items() -> None:
+    candidates = [
+        _candidate(
+            "CC-001",
+            "ワークフロー",
+            review_priority=6,
+            roles=["context", "source", "tool"],
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-001",
+                    candidate_id="CC-001",
+                    fragment_id="AF-001",
+                    warning_label="subspan_candidate",
+                    message="subspan",
+                )
+            ],
+        )
+    ]
+    review_items = [_review_item("CC-001", 6)]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_context_review_items] == [
+        "context_singleton"
+    ]
+    assert artifacts.ai_manual_review_items == []
+
+
+def test_weak_short_subspan_singleton_is_suppressed() -> None:
+    candidates = [
+        _candidate(
+            "CC-001",
+            "付与",
+            review_priority=5,
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-001",
+                    candidate_id="CC-001",
+                    fragment_id="AF-001",
+                    warning_label="weak_context_word",
+                    message="weak context",
+                ),
+                CandidateWarning(
+                    warning_id="W-002",
+                    candidate_id="CC-001",
+                    fragment_id="AF-001",
+                    warning_label="subspan_candidate",
+                    message="subspan",
+                ),
+            ],
+        )
+    ]
+    review_items = [_review_item("CC-001", 5)]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_suppressed_items] == [
+        "suppressible_singleton"
+    ]
+    assert artifacts.ai_manual_review_items == []
+
+
+def test_short_important_acronyms_stay_manual() -> None:
+    candidates = [
+        _candidate("CC-001", "IAM", review_priority=6),
+        _candidate("CC-002", "ID", review_priority=6),
+    ]
+    review_items = [_review_item("CC-001", 6), _review_item("CC-002", 6)]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    manual_surfaces = {
+        candidate.surface
+        for item in artifacts.ai_manual_review_items
+        for candidate in item.candidates
+    }
+    assert manual_surfaces == {"IAM", "ID"}
+    assert artifacts.ai_singleton_candidate_items == []
+
+
+def test_compound_technical_term_is_not_sent_to_context_items() -> None:
+    candidates = [_candidate("CC-001", "GitHub Actions ワークフロー", review_priority=6)]
+    review_items = [_review_item("CC-001", 6)]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_singleton_candidate_items] == [
+        "protected_singleton"
+    ]
+    assert artifacts.ai_context_review_items == []
+
+
 def test_queue_summary_counts_reasons_and_candidates() -> None:
     candidates = [
         _candidate("CC-001", "token", suggested_concept_id="C_TOKEN", review_priority=9),
@@ -1372,5 +1559,9 @@ def test_mixed_batch_splits_context_and_detaches_short_reference_candidate() -> 
     )
     assert any(
         {candidate.surface for candidate in item.candidates} == {"認証"}
+        for item in artifacts.ai_context_review_items
+    )
+    assert all(
+        {candidate.surface for candidate in item.candidates} != {"認証"}
         for item in artifacts.ai_manual_review_items
     )
