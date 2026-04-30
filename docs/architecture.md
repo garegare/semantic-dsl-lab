@@ -247,6 +247,8 @@ bootstrap candidates
 
 `run-ai-candidate-review` は review input JSON を LLM backend に流し、raw 保存 → repair/normalize → validate までを一括で行う。default は `queue_type=merge/split` のみ実行し、`context/manual` は `--queue all` または明示指定しない限り流さない。validated suggestion でも正本ではなく、approved resource 反映は別工程の人間確認後に限る。
 
+再現性のある比較には [run_ai_review_eval.py](/Users/naoki/Documents/Source/semantic-dsl-lab/scripts/run_ai_review_eval.py) を使う。default は `qwen3.5:4b` と `queue=split` で、`bootstrap/`、`review/`、`run/`、`evaluation_summary.json` をまとめて出力する。
+
 軽い再試行:
 
 - backend error または `empty_suggestions` のときだけ `--max-retries` 回まで再試行する
@@ -295,6 +297,14 @@ python3 -m semantic_dsl_lab.interfaces.cli.main run-ai-candidate-review \
   --max-retries 1 \
   --output-dir /tmp/semantic-dsl-ai-review-run \
   --max-inputs 2
+
+固定手順の評価例:
+
+```bash
+python3 scripts/run_ai_review_eval.py \
+  docs/api-credential-security-test.md \
+  --output-dir /tmp/api-credential-security-qwen-eval
+```
 ```
 
 repair/normalize の役割:

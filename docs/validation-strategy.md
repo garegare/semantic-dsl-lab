@@ -69,6 +69,7 @@
 - `queue_type=split` は merge しない前提で扱い、`merge_candidate_ids` より `separate_candidate_ids` の整合性を重視する
 - `queue_type=context` / `manual` は default では LLM 実行せず、人間確認前提の review item として残す
 - review input builder は mixed batch を graph decomposition し、hub/generic node と weak context/subspan leaf を core component から外して queue を作る
+- 比較評価は [run_ai_review_eval.py](/Users/naoki/Documents/Source/semantic-dsl-lab/scripts/run_ai_review_eval.py) の fixed flow を使い、default の `qwen3.5:4b` / `queue=split` / `usable_without_edit` 集計で揺れを減らす
 - `concept_alias` / `concept_group` が separate 候補を持つときは `concept_split` へ補正する
 - context / role 寄り候補や `related_context_candidate` は merge から separate へ移す
 - risky / generic / subspan / granularity 候補は merge から separate へ移す
