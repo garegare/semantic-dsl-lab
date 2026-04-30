@@ -206,29 +206,30 @@ class AICandidateReviewInputBuilder:
                     similarities_by_candidate_id=similarities_by_candidate_id,
                     context_hints=batch["context_hints"],
                 )
-                (
-                    queue_inputs,
-                    queue_context_items,
-                    queue_manual_items,
-                    queue_skipped_items,
-                    inputs,
-                    merge_inputs,
-                    split_inputs,
-                    llm_input_limit_reached,
-                ) = self._append_queue_outputs(
-                    batch_summary=batch_summary,
-                    all_inputs=inputs,
-                    merge_inputs=merge_inputs,
-                    split_inputs=split_inputs,
-                    context_items=context_items,
-                    manual_items=manual_items,
-                    skipped_items=skipped_items,
-                    max_inputs=max_inputs,
-                    llm_input_limit_reached=llm_input_limit_reached,
-                )
-                del queue_inputs, queue_context_items, queue_manual_items, queue_skipped_items
-                for queue_name, reason in self._queue_reason_entries(batch_summary):
-                    queue_reason_counts[queue_name][reason] += 1
+                for decomposed_summary in self._decompose_batch_summary(batch_summary):
+                    (
+                        queue_inputs,
+                        queue_context_items,
+                        queue_manual_items,
+                        queue_skipped_items,
+                        inputs,
+                        merge_inputs,
+                        split_inputs,
+                        llm_input_limit_reached,
+                    ) = self._append_queue_outputs(
+                        batch_summary=decomposed_summary,
+                        all_inputs=inputs,
+                        merge_inputs=merge_inputs,
+                        split_inputs=split_inputs,
+                        context_items=context_items,
+                        manual_items=manual_items,
+                        skipped_items=skipped_items,
+                        max_inputs=max_inputs,
+                        llm_input_limit_reached=llm_input_limit_reached,
+                    )
+                    del queue_inputs, queue_context_items, queue_manual_items, queue_skipped_items
+                    for queue_name, reason in self._queue_reason_entries(decomposed_summary):
+                        queue_reason_counts[queue_name][reason] += 1
                 skipped_items.extend(
                     self._build_excluded_candidate_skipped_items(
                         group_id=group_id,
@@ -273,29 +274,30 @@ class AICandidateReviewInputBuilder:
                 similarities_by_candidate_id=similarities_by_candidate_id,
                 context_hints=batch["context_hints"],
             )
-            (
-                queue_inputs,
-                queue_context_items,
-                queue_manual_items,
-                queue_skipped_items,
-                inputs,
-                merge_inputs,
-                split_inputs,
-                llm_input_limit_reached,
-            ) = self._append_queue_outputs(
-                batch_summary=batch_summary,
-                all_inputs=inputs,
-                merge_inputs=merge_inputs,
-                split_inputs=split_inputs,
-                context_items=context_items,
-                manual_items=manual_items,
-                skipped_items=skipped_items,
-                max_inputs=max_inputs,
-                llm_input_limit_reached=llm_input_limit_reached,
-            )
-            del queue_inputs, queue_context_items, queue_manual_items, queue_skipped_items
-            for queue_name, reason in self._queue_reason_entries(batch_summary):
-                queue_reason_counts[queue_name][reason] += 1
+            for decomposed_summary in self._decompose_batch_summary(batch_summary):
+                (
+                    queue_inputs,
+                    queue_context_items,
+                    queue_manual_items,
+                    queue_skipped_items,
+                    inputs,
+                    merge_inputs,
+                    split_inputs,
+                    llm_input_limit_reached,
+                ) = self._append_queue_outputs(
+                    batch_summary=decomposed_summary,
+                    all_inputs=inputs,
+                    merge_inputs=merge_inputs,
+                    split_inputs=split_inputs,
+                    context_items=context_items,
+                    manual_items=manual_items,
+                    skipped_items=skipped_items,
+                    max_inputs=max_inputs,
+                    llm_input_limit_reached=llm_input_limit_reached,
+                )
+                del queue_inputs, queue_context_items, queue_manual_items, queue_skipped_items
+                for queue_name, reason in self._queue_reason_entries(decomposed_summary):
+                    queue_reason_counts[queue_name][reason] += 1
             skipped_items.extend(
                 self._build_excluded_candidate_skipped_items(
                     group_id=None,
@@ -340,6 +342,142 @@ class AICandidateReviewInputBuilder:
                 queue_reason_counts=queue_reason_counts,
             ),
         )
+
+    def _decompose_batch_summary(
+        self,
+        batch_summary: BatchSummary,
+    ) -> list[BatchSummary]:
+        candidates = batch_summary["candidates"]
+        similarities = batch_summary["similarities"]
+        if len(candidates) <= 1:
+            return [batch_summary]
+        context_candidate_ids = self._detachable_context_candidate_ids(candidates, similarities)
+        remaining_candidates = [
+            candidate
+            for candidate in candidates
+            if candidate.candidate_id not in context_candidate_ids
+        ]
+        detached_summaries: list[BatchSummary] = []
+        if context_candidate_ids and remaining_candidates:
+            detached_summaries.append(
+                self._filtered_batch_summary(
+                    batch_summary,
+                    candidate_ids=context_candidate_ids,
+                    forced_queue_type="context",
+                    forced_queue_reason=None,
+                    forced_queue_notes=[
+                        "mixed batch から context 候補を分離し、LLM 対象から除外した。"
+                    ],
+                )
+            )
+        manual_candidate_ids = self._detachable_manual_candidate_ids(
+            remaining_candidates,
+            [
+                similarity
+                for similarity in similarities
+                if similarity.left_candidate_id in {c.candidate_id for c in remaining_candidates}
+                and similarity.right_candidate_id in {c.candidate_id for c in remaining_candidates}
+            ],
+        )
+        core_candidate_ids = [
+            candidate.candidate_id
+            for candidate in remaining_candidates
+            if candidate.candidate_id not in manual_candidate_ids
+        ]
+        if manual_candidate_ids and core_candidate_ids:
+            detached_summaries.append(
+                self._filtered_batch_summary(
+                    batch_summary,
+                    candidate_ids=manual_candidate_ids,
+                    forced_queue_type="manual",
+                    forced_queue_reason="detached_ambiguous_candidate",
+                    forced_queue_notes=[
+                        "mixed batch から曖昧な短い参照由来候補を manual に分離した。"
+                    ],
+                )
+            )
+        if not context_candidate_ids and not manual_candidate_ids:
+            return [batch_summary]
+        if core_candidate_ids:
+            detached_summaries.insert(
+                0,
+                self._filtered_batch_summary(
+                    batch_summary,
+                    candidate_ids=core_candidate_ids,
+                    forced_queue_type=None,
+                    forced_queue_reason=None,
+                    forced_queue_notes=None,
+                ),
+            )
+        return detached_summaries or [batch_summary]
+
+    def _filtered_batch_summary(
+        self,
+        batch_summary: BatchSummary,
+        *,
+        candidate_ids: list[str],
+        forced_queue_type: Literal["merge", "split", "context", "manual"] | None,
+        forced_queue_reason: str | None,
+        forced_queue_notes: list[str] | None,
+    ) -> BatchSummary:
+        candidate_id_set = set(candidate_ids)
+        candidates = [
+            candidate
+            for candidate in batch_summary["candidates"]
+            if candidate.candidate_id in candidate_id_set
+        ]
+        similarities = [
+            similarity
+            for similarity in batch_summary["similarities"]
+            if similarity.left_candidate_id in candidate_id_set
+            and similarity.right_candidate_id in candidate_id_set
+        ]
+        max_review_priority = max(
+            (candidate.review_priority or 0) for candidate in candidates
+        ) if candidates else 0
+        queue_type, queue_reason, queue_notes = self._classify_queue(
+            candidates=candidates,
+            similarities=similarities,
+            max_review_priority=max_review_priority,
+        )
+        if forced_queue_type is not None:
+            queue_type = forced_queue_type
+            if forced_queue_type == "context":
+                queue_reason = self._context_reason(
+                    candidates,
+                    {item.relation_type for item in similarities},
+                    {warning for candidate in candidates for warning in candidate.warnings},
+                )
+            elif forced_queue_type == "manual":
+                queue_reason = forced_queue_reason or "detached_ambiguous_candidate"
+            queue_notes = forced_queue_notes or queue_notes
+        context_hints = list(batch_summary["context_hints"])
+        if forced_queue_type != "context":
+            context_hints.extend(
+                candidate.surface
+                for candidate in batch_summary["candidates"]
+                if candidate.candidate_id not in candidate_id_set
+                and self._is_context_candidate(candidate)
+            )
+        source_summary = batch_summary["source_summary"]
+        return {
+            "group_id": batch_summary["group_id"],
+            "candidate_ids": [candidate.candidate_id for candidate in candidates],
+            "candidates": candidates,
+            "similarities": similarities,
+            "context_hints": self._dedupe(context_hints)[:5],
+            "source_summary": source_summary,
+            "reason_code": batch_summary["reason_code"],
+            "reason_message": batch_summary["reason_message"],
+            "suggested_types": self._dedupe(
+                (candidate.suggested_type or "").strip() for candidate in candidates
+            ),
+            "relation_types": self._dedupe(item.relation_type for item in similarities),
+            "max_review_priority": max_review_priority,
+            "queue_type": queue_type,
+            "queue_reason": queue_reason,
+            "queue_notes": queue_notes,
+        }
 
     def _append_queue_outputs(
         self,
@@ -1204,6 +1342,8 @@ class AICandidateReviewInputBuilder:
             for item in similarities
         ):
             return False
+        if any(set(candidate.warnings) & self.MANUAL_WARNING_LABELS for candidate in candidates):
+            return False
         return any(
             item.relation_type in self.MERGE_RELATION_TYPES for item in similarities
         ) or self._same_suggested_concept_id(candidates)
@@ -1232,9 +1372,72 @@ class AICandidateReviewInputBuilder:
     ) -> bool:
         if not candidates:
             return False
-        if any(item.relation_type in self.CONTEXT_RELATION_TYPES for item in similarities):
+        if (
+            any(item.relation_type in self.CONTEXT_RELATION_TYPES for item in similarities)
+            and all(
+                self._is_context_only_candidate(candidate, similarities)
+                for candidate in candidates
+            )
+        ):
             return True
         return all(self._is_context_candidate(candidate) for candidate in candidates)
+
+    def _detachable_context_candidate_ids(
+        self,
+        candidates: list[AICandidateInputCandidate],
+        similarities: list[AICandidateInputSimilarity],
+    ) -> list[str]:
+        ids = [
+            candidate.candidate_id
+            for candidate in candidates
+            if self._is_context_only_candidate(candidate, similarities)
+        ]
+        return ids if 0 < len(ids) < len(candidates) else []
+
+    def _detachable_manual_candidate_ids(
+        self,
+        candidates: list[AICandidateInputCandidate],
+        similarities: list[AICandidateInputSimilarity],
+    ) -> list[str]:
+        candidate_ids = {candidate.candidate_id for candidate in candidates}
+        ids = [
+            candidate.candidate_id
+            for candidate in candidates
+            if self._should_detach_to_manual(candidate, similarities, candidate_ids)
+        ]
+        return ids if 0 < len(ids) < len(candidates) else []
+
+    def _is_context_only_candidate(
+        self,
+        candidate: AICandidateInputCandidate,
+        similarities: list[AICandidateInputSimilarity],
+    ) -> bool:
+        if candidate.surface.strip() in self.CONTEXT_SURFACE_BLOCKLIST:
+            return True
+        relations = self._candidate_relation_types(candidate.candidate_id, similarities)
+        if relations & self.SPLIT_RELATION_TYPES:
+            return False
+        if candidate.candidate_relation in self.SPLIT_CANDIDATE_RELATIONS:
+            return False
+        if set(candidate.warnings) & self.SPLIT_WARNING_LABELS:
+            return False
+        return self._is_context_candidate(candidate)
+
+    def _should_detach_to_manual(
+        self,
+        candidate: AICandidateInputCandidate,
+        similarities: list[AICandidateInputSimilarity],
+        candidate_ids: set[str],
+    ) -> bool:
+        del candidate_ids
+        surface = candidate.surface.strip()
+        relations = self._candidate_relation_types(candidate.candidate_id, similarities)
+        return (
+            "reference_derived_candidate" in candidate.warnings
+            and len(surface) <= 3
+            and " " not in surface
+            and relations <= self.SPLIT_RELATION_TYPES
+        )
 
     def _same_suggested_concept_id(
         self,
@@ -1273,6 +1476,18 @@ class AICandidateReviewInputBuilder:
     @staticmethod
     def _looks_like_verb(surface: str) -> bool:
         return surface.endswith(("する", "した", "して", "される"))
+
+    @staticmethod
+    def _candidate_relation_types(
+        candidate_id: str,
+        similarities: list[AICandidateInputSimilarity],
+    ) -> set[str]:
+        return {
+            similarity.relation_type
+            for similarity in similarities
+            if similarity.left_candidate_id == candidate_id
+            or similarity.right_candidate_id == candidate_id
+        }
 
     def _merge_reason(
         self,

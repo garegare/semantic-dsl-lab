@@ -1014,3 +1014,238 @@ def test_queue_summary_counts_reasons_and_candidates() -> None:
     assert "queue_reason_counts" in summary
     assert "merge" in summary["queue_reason_counts"]
     assert "split" in summary["queue_reason_counts"]
+
+
+def test_mixed_batch_splits_context_from_split_candidates() -> None:
+    candidates = [
+        _candidate("CC-001", "認証済み API 要求", suggested_concept_id="C_API", review_priority=9),
+        _candidate(
+            "CC-002",
+            "API",
+            suggested_concept_id="C_API",
+            review_priority=8,
+            roles=["tool", "context", "target"],
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-002",
+                    candidate_id="CC-002",
+                    fragment_id="AF-002",
+                    warning_label="weak_context_word",
+                    message="context",
+                ),
+                CandidateWarning(
+                    warning_id="W-002B",
+                    candidate_id="CC-002",
+                    fragment_id="AF-002",
+                    warning_label="subspan_candidate",
+                    message="subspan",
+                ),
+            ],
+        ),
+        _candidate(
+            "CC-003",
+            "API 要求",
+            suggested_concept_id="C_API",
+            review_priority=7,
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-003",
+                    candidate_id="CC-003",
+                    fragment_id="AF-003",
+                    warning_label="reference_derived_candidate",
+                    message="reference",
+                ),
+                CandidateWarning(
+                    warning_id="W-003B",
+                    candidate_id="CC-003",
+                    fragment_id="AF-003",
+                    warning_label="subspan_candidate",
+                    message="subspan",
+                ),
+            ],
+        ),
+        _candidate(
+            "CC-004",
+            "要求",
+            review_priority=6,
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-004",
+                    candidate_id="CC-004",
+                    fragment_id="AF-004",
+                    warning_label="reference_derived_candidate",
+                    message="reference",
+                ),
+                CandidateWarning(
+                    warning_id="W-004B",
+                    candidate_id="CC-004",
+                    fragment_id="AF-004",
+                    warning_label="granularity_candidate",
+                    message="granularity",
+                ),
+            ],
+        ),
+        _candidate("CC-005", "使用", review_priority=5, roles=["context"]),
+        _candidate("CC-006", "スクリプト", review_priority=4, roles=["tool"]),
+    ]
+    review_items = [_review_item(f"CC-00{i}", 10 - i) for i in range(1, 7)]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="subspan_candidate",
+            score=0.9,
+            reasons=["api_subspan"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-002",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-003",
+            relation_type="subspan_candidate",
+            score=0.9,
+            reasons=["api_subspan"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-003",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-004",
+            relation_type="granularity_candidate",
+            score=0.9,
+            reasons=["api_granularity"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-004",
+            left_candidate_id="CC-002",
+            right_candidate_id="CC-005",
+            relation_type="related_context_candidate",
+            score=0.7,
+            reasons=["usage_context"],
+        ),
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002", "CC-003", "CC-004", "CC-005", "CC-006"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.9,
+        )
+    ]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert any(
+        {candidate.surface for candidate in item.candidates}
+        == {"認証済み API 要求", "API", "API 要求"}
+        for item in artifacts.ai_split_review_inputs
+    )
+    assert any(
+        {candidate.surface for candidate in item.candidates} == {"要求"}
+        for item in artifacts.ai_manual_review_items
+    )
+    context_surfaces = {
+        candidate.surface
+        for item in artifacts.ai_context_review_items
+        for candidate in item.candidates
+    }
+    assert context_surfaces == {"使用", "スクリプト"}
+
+
+def test_mixed_batch_splits_context_and_detaches_short_reference_candidate() -> None:
+    candidates = [
+        _candidate("CC-001", "認証資格情報", review_priority=9),
+        _candidate("CC-002", "暗号化されていない認証資格情報", review_priority=8),
+        _candidate(
+            "CC-003",
+            "コード",
+            review_priority=7,
+            roles=["target", "context"],
+        ),
+        _candidate(
+            "CC-004",
+            "認証",
+            review_priority=6,
+            roles=["target", "context"],
+            warnings=[
+                CandidateWarning(
+                    warning_id="W-004",
+                    candidate_id="CC-004",
+                    fragment_id="AF-004",
+                    warning_label="reference_derived_candidate",
+                    message="reference",
+                ),
+            ],
+        ),
+    ]
+    review_items = [_review_item(f"CC-00{i}", 10 - i) for i in range(1, 5)]
+    similarities = [
+        CandidateSimilarity(
+            similarity_id="CS-001",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-002",
+            relation_type="granularity_candidate",
+            score=0.86,
+            reasons=["surface_containment"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-002",
+            left_candidate_id="CC-001",
+            right_candidate_id="CC-003",
+            relation_type="related_context_candidate",
+            score=0.7,
+            reasons=["same_fragment"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-003",
+            left_candidate_id="CC-004",
+            right_candidate_id="CC-001",
+            relation_type="subspan_candidate",
+            score=0.8,
+            reasons=["surface_containment"],
+        ),
+        CandidateSimilarity(
+            similarity_id="CS-004",
+            left_candidate_id="CC-004",
+            right_candidate_id="CC-002",
+            relation_type="subspan_candidate",
+            score=0.8,
+            reasons=["surface_containment"],
+        ),
+    ]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002", "CC-003", "CC-004"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.86,
+        )
+    ]
+
+    artifacts = AICandidateReviewInputBuilder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=similarities,
+        similarity_groups=groups,
+    )
+
+    assert any(
+        {candidate.surface for candidate in item.candidates}
+        == {"認証資格情報", "暗号化されていない認証資格情報"}
+        and item.queue_type == "split"
+        for item in artifacts.ai_split_review_inputs
+    )
+    assert any(
+        {candidate.surface for candidate in item.candidates} == {"コード"}
+        for item in artifacts.ai_context_review_items
+    )
+    assert any(
+        {candidate.surface for candidate in item.candidates} == {"認証"}
+        for item in artifacts.ai_manual_review_items
+    )
