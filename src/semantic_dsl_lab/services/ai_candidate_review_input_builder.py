@@ -111,6 +111,18 @@ class AICandidateReviewInputBuilder:
     LOW_CONFIDENCE_THRESHOLD = 0.45
     LOW_SIMILARITY_THRESHOLD = 0.6
     MAX_SPLIT_COMPONENT_SIZE = 4
+    PROTECTED_REVIEW_PRIORITY_THRESHOLD = 3
+    PROTECTED_CONFIDENCE_THRESHOLD = 0.2
+    PROTECTED_VENDOR_PREFIXES = {
+        "GitHub",
+        "Azure",
+        "AWS",
+        "GCP",
+        "Google",
+        "HashiCorp",
+        "Codespaces",
+        "REST",
+    }
 
     TASK = (
         "以下の候補を整理し、同じ概念としてまとめてよい候補、別概念として分けるべき候補、"
@@ -1332,6 +1344,9 @@ class AICandidateReviewInputBuilder:
     ) -> tuple[Literal["merge", "split", "context", "manual"], str, list[str]]:
         relation_types = {item.relation_type for item in similarities}
         warnings = {warning for candidate in candidates for warning in candidate.warnings}
+        protected_candidates = [
+            candidate for candidate in candidates if self._is_protected_candidate(candidate)
+        ]
         if self._is_context_batch(candidates, similarities):
             return (
                 "context",
@@ -1350,7 +1365,10 @@ class AICandidateReviewInputBuilder:
                 self._merge_reason(candidates, relation_types),
                 ["同義・表記ゆれ整理向けのため merge queue で扱う。"],
             )
-        if any(self._is_low_confidence_candidate(candidate) for candidate in candidates):
+        if (
+            any(self._is_low_confidence_candidate(candidate) for candidate in candidates)
+            and not protected_candidates
+        ):
             return (
                 "manual",
                 "low_confidence",
@@ -1363,11 +1381,23 @@ class AICandidateReviewInputBuilder:
                 ["優先度が低く LLM 整理益が小さいため manual queue へ回す。"],
             )
         if not similarities:
+            protected_queue = self._protected_fallback_queue(
+                candidates=candidates,
+                relation_types=relation_types,
+            )
+            if protected_queue is not None:
+                return protected_queue
             return (
                 "manual",
                 "no_similarity",
                 ["類似関係が弱く queue 判定ができないため manual queue へ回す。"],
             )
+        protected_queue = self._protected_fallback_queue(
+            candidates=candidates,
+            relation_types=relation_types,
+        )
+        if protected_queue is not None:
+            return protected_queue
         return (
             "manual",
             "ambiguous_group",
@@ -1425,6 +1455,8 @@ class AICandidateReviewInputBuilder:
     ) -> bool:
         if not candidates:
             return False
+        if any(self._is_protected_candidate(candidate) for candidate in candidates):
+            return False
         if (
             any(item.relation_type in self.CONTEXT_RELATION_TYPES for item in similarities)
             and all(
@@ -1465,6 +1497,8 @@ class AICandidateReviewInputBuilder:
         candidate: AICandidateInputCandidate,
         similarities: list[AICandidateInputSimilarity],
     ) -> bool:
+        if self._is_protected_candidate(candidate):
+            return False
         if candidate.surface.strip() in self.CONTEXT_SURFACE_BLOCKLIST:
             return True
         relations = self._candidate_relation_types(candidate.candidate_id, similarities)
@@ -1483,6 +1517,8 @@ class AICandidateReviewInputBuilder:
         candidate_ids: set[str],
     ) -> bool:
         del candidate_ids
+        if self._is_protected_candidate(candidate):
+            return False
         surface = candidate.surface.strip()
         relations = self._candidate_relation_types(candidate.candidate_id, similarities)
         return (
@@ -1497,6 +1533,8 @@ class AICandidateReviewInputBuilder:
         candidate: AICandidateInputCandidate,
         similarities: list[AICandidateInputSimilarity],
     ) -> bool:
+        if self._is_protected_candidate(candidate):
+            return False
         warning_set = set(candidate.warnings)
         relations = self._candidate_relation_types(candidate.candidate_id, similarities)
         return bool(
@@ -1515,6 +1553,8 @@ class AICandidateReviewInputBuilder:
         candidate: AICandidateInputCandidate,
         similarities: list[AICandidateInputSimilarity],
     ) -> bool:
+        if self._is_protected_candidate(candidate):
+            return False
         surface = candidate.surface.strip()
         warning_set = set(candidate.warnings)
         role_set = set(candidate.roles)
@@ -1672,6 +1712,8 @@ class AICandidateReviewInputBuilder:
         return len(concept_ids) == 1 and len(candidates) > 1
 
     def _is_context_candidate(self, candidate: AICandidateInputCandidate) -> bool:
+        if self._is_protected_candidate(candidate):
+            return False
         surface = candidate.surface.strip()
         warning_set = set(candidate.warnings)
         role_set = set(candidate.roles)
@@ -1686,6 +1728,8 @@ class AICandidateReviewInputBuilder:
         return False
 
     def _is_low_confidence_candidate(self, candidate: AICandidateInputCandidate) -> bool:
+        if self._is_protected_candidate(candidate):
+            return False
         priority = candidate.review_priority or 0
         confidence = candidate.confidence if candidate.confidence is not None else 1.0
         return (
@@ -1693,6 +1737,86 @@ class AICandidateReviewInputBuilder:
             or confidence < self.LOW_CONFIDENCE_THRESHOLD
             or "needs_human_review" in candidate.warnings
         )
+
+    def _is_protected_candidate(self, candidate: AICandidateInputCandidate) -> bool:
+        surface = candidate.surface.strip()
+        if not surface or candidate.suggested_type == "action" or self._looks_like_verb(surface):
+            return False
+        if surface in self.CONTEXT_SURFACE_BLOCKLIST:
+            return False
+        priority = candidate.review_priority or 0
+        confidence = candidate.confidence if candidate.confidence is not None else 1.0
+        if priority < self.PROTECTED_REVIEW_PRIORITY_THRESHOLD:
+            return False
+        if confidence < self.PROTECTED_CONFIDENCE_THRESHOLD:
+            return False
+        warning_set = set(candidate.warnings)
+        if warning_set & self.SPLIT_WARNING_LABELS:
+            return True
+        if (
+            candidate.parent_candidate_id
+            or candidate.candidate_relation in self.SPLIT_CANDIDATE_RELATIONS
+        ):
+            return True
+        if any(surface.startswith(prefix) for prefix in self.PROTECTED_VENDOR_PREFIXES):
+            return True
+        if " " in surface or "_" in surface:
+            return True
+        if any(char.isupper() for char in surface[1:]):
+            return True
+        return len(surface) >= 6
+
+    def _protected_fallback_queue(
+        self,
+        *,
+        candidates: list[AICandidateInputCandidate],
+        relation_types: set[str],
+    ) -> tuple[Literal["merge", "split"], str, list[str]] | None:
+        if not candidates or not any(
+            self._is_protected_candidate(candidate) for candidate in candidates
+        ):
+            return None
+        if self._same_suggested_concept_id(candidates):
+            return (
+                "merge",
+                "protected_same_suggested_concept_id",
+                ["重要な技術語のため manual 直行せず merge queue で保持した。"],
+            )
+        if (
+            relation_types & self.SPLIT_RELATION_TYPES
+            or any(
+                candidate.parent_candidate_id
+                or candidate.candidate_relation in self.SPLIT_CANDIDATE_RELATIONS
+                or set(candidate.warnings) & self.SPLIT_WARNING_LABELS
+                for candidate in candidates
+            )
+        ):
+            return (
+                "split",
+                "protected_structural_candidate",
+                ["重要な技術語のため manual 直行せず split queue で保持した。"],
+            )
+        if len(candidates) > 1 and self._shared_surface_token(candidates):
+            return (
+                "split",
+                "protected_surface_family",
+                ["重要な技術語の候補群のため manual 直行せず split queue で保持した。"],
+            )
+        return None
+
+    def _shared_surface_token(
+        self,
+        candidates: list[AICandidateInputCandidate],
+    ) -> bool:
+        token_sets = [
+            set(candidate.surface.split())
+            for candidate in candidates
+            if candidate.surface
+        ]
+        if len(token_sets) < 2:
+            return False
+        shared = set.intersection(*token_sets)
+        return bool(shared)
 
     @staticmethod
     def _looks_like_verb(surface: str) -> bool:
