@@ -52,7 +52,7 @@ class MarkdownExtractedDocumentCanonicalizer:
     """text 系 extracted document を既存 Markdown parser で canonical 化する。"""
 
     def __init__(self, parser: MarkdownTextParser | None = None) -> None:
-        from semantic_dsl_lab.services.document_parser_service import MarkdownDocumentParser
+        from semantic_dsl_lab.services.markdown_document_parser import MarkdownDocumentParser
 
         self.parser = parser or MarkdownDocumentParser()
 
