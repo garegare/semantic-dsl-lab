@@ -261,15 +261,15 @@ CLI 例:
 
 ```bash
 python3 -m semantic_dsl_lab.interfaces.cli.main bootstrap-profile \
-  docs/api-credential-security-test.md \
-  --domain-profile resources/profiles/domains/api_security_profile.json \
+  docs/<target-document>.md \
+  --domain-profile resources/profiles/domains/<domain-profile>.json \
   --output-dir tmp/profile-bootstrap
 
 python3 -m semantic_dsl_lab.interfaces.cli.main promote-profile-terms \
-  --source-profile resources/profiles/documents/api_credential_security_test_profile.json \
-  --target-domain-profile resources/profiles/domains/api_security_profile.json \
+  --source-profile resources/profiles/documents/<document-profile>.json \
+  --target-domain-profile resources/profiles/domains/<domain-profile>.json \
   --term-type protected_phrases \
-  --terms "personal access token,GITHUB_TOKEN"
+  --terms "<reusable-term-1>,<reusable-term-2>"
 ```
 
 ## AI候補整理の手動実行フロー
@@ -351,8 +351,8 @@ python3 -m semantic_dsl_lab.interfaces.cli.main compile-split-suggestions \
 
 ```bash
 python3 scripts/run_ai_review_eval.py \
-  docs/api-credential-security-test.md \
-  --output-dir /tmp/api-credential-security-qwen-eval
+  docs/<target-document>.md \
+  --output-dir /tmp/semantic-dsl-ai-review-eval
 ```
 
 repair/normalize の役割:

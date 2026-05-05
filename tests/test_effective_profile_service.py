@@ -10,18 +10,79 @@ from semantic_dsl_lab.services.effective_profile_service import EffectiveProfile
 from semantic_dsl_lab.services.profile_validation_service import ProfileValidationService
 
 
-def test_effective_profile_merges_domain_and_document_terms() -> None:
+def _write_test_profiles(root: Path) -> tuple[Path, Path]:
+    (root / "domains").mkdir(parents=True, exist_ok=True)
+    (root / "documents").mkdir(parents=True, exist_ok=True)
+    domain_profile_path = root / "domains" / "domain_profile.json"
+    document_profile_path = root / "documents" / "document_profile.json"
+    domain_profile_path.write_text(
+        json.dumps(
+            {
+                "profile_id": "api_security_domain",
+                "profile_type": "domain",
+                "extends": "base_profile",
+                "rules": [],
+                "ai_candidate_review": {
+                    "protected_phrases": {
+                        "add": ["API 資格情報", "認証資格情報", "personal access token"],
+                        "remove": [],
+                    },
+                    "manual_terms": {
+                        "add": ["IAM", "ID"],
+                        "remove": [],
+                    },
+                },
+                "status": "approved",
+                "version": "v1",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    document_profile_path.write_text(
+        json.dumps(
+            {
+                "profile_id": "api_security_document",
+                "profile_type": "document",
+                "extends": "api_security_domain",
+                "target_document": "docs/example.md",
+                "rules": [],
+                "ai_candidate_review": {
+                    "protected_phrases": {
+                        "add": ["Azure Key Vault", "HashiCorp Vault"],
+                        "remove": [],
+                    },
+                    "context_terms": {
+                        "add": ["コード"],
+                        "remove": [],
+                    },
+                },
+                "status": "approved",
+                "version": "v1",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return domain_profile_path, document_profile_path
+
+
+def test_effective_profile_merges_domain_and_document_terms(tmp_path: Path) -> None:
+    profiles_root = tmp_path / "profiles"
+    profiles_root.mkdir()
+    (profiles_root / "base_profile.json").write_text(
+        (RESOURCES_DIR / "profiles" / "base_profile.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    _, document_profile_path = _write_test_profiles(profiles_root)
     repository = ProfileRepository()
-    base_profile = repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    base_profile = repository.load_base(profiles_root / "base_profile.json")
 
     effective_profile = EffectiveProfileService(repository).resolve(
         base_profile=base_profile,
-        profile_path=(
-            RESOURCES_DIR
-            / "profiles"
-            / "documents"
-            / "api_credential_security_test_profile.json"
-        ),
+        profile_path=document_profile_path,
     )
 
     assert "personal access token" in effective_profile.ai_candidate_review.protected_phrases
@@ -31,8 +92,8 @@ def test_effective_profile_merges_domain_and_document_terms() -> None:
     assert "コード" in effective_profile.ai_candidate_review.contextual_merge_blocklist
     assert effective_profile.source_profile_ids == [
         "base_profile",
-        "api_security_profile",
-        "api_credential_security_test_profile",
+        "api_security_domain",
+        "api_security_document",
     ]
 
 
@@ -79,19 +140,23 @@ def test_profile_validation_warns_for_deprecated_blocklist(tmp_path: Path) -> No
 
 
 def test_document_profile_draft_service_extracts_minimum_terms(tmp_path: Path) -> None:
-    output_path = tmp_path / "api_credential_security_test_profile.draft.json"
+    output_path = tmp_path / "document_profile.draft.json"
     source_text = (
         "Azure Key Vault や HashiCorp Vault に資格情報を格納します。"
         "GitHub Actions ワークフローでは `GITHUB_TOKEN` を使用します。"
         "IAM (ID とアクセス管理) でアクセスを管理します。"
     )
+    profiles_root = tmp_path / "profiles"
+    domain_profile_path, _ = _write_test_profiles(profiles_root)
+    (profiles_root / "base_profile.json").write_text(
+        (RESOURCES_DIR / "profiles" / "base_profile.json").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
 
     generated_profile, suggestions = DocumentProfileDraftService().bootstrap_profile(
-        source_ref="docs/api-credential-security-test.md",
+        source_ref="docs/example.md",
         source_text=source_text,
-        domain_profile_path=(
-            RESOURCES_DIR / "profiles" / "domains" / "api_security_profile.json"
-        ),
+        domain_profile_path=domain_profile_path,
         output_path=output_path,
     )
 

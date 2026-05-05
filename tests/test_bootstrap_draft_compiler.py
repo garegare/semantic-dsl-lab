@@ -9,6 +9,35 @@ from semantic_dsl_lab.services.bootstrap_draft_compiler import BootstrapDraftCom
 from semantic_dsl_lab.services.draft_evaluation_service import DraftEvaluationService
 
 
+def _write_document_profile(path: Path) -> None:
+    path.write_text(
+        json.dumps(
+            {
+                "profile_id": "document_profile",
+                "profile_type": "document",
+                "extends": "domain_profile",
+                "target_document": "docs/example.md",
+                "rules": [],
+                "ai_candidate_review": {
+                    "protected_phrases": {
+                        "add": ["HashiCorp Vault"],
+                        "remove": [],
+                    },
+                    "context_terms": {
+                        "add": ["ワークフロー"],
+                        "remove": [],
+                    },
+                },
+                "status": "approved",
+                "version": "v1",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+
 def _write_bootstrap_dir(
     bootstrap_dir: Path,
     *,
@@ -83,10 +112,10 @@ def _write_bootstrap_dir(
         (bootstrap_dir / "document_profile.draft.json").write_text(
             json.dumps(
                 {
-                    "profile_id": "api_credential_security_test_profile",
+                    "profile_id": "generated_profile",
                     "profile_type": "generated",
-                    "extends": "api_security_profile",
-                    "target_document": "docs/api-credential-security-test.md",
+                    "extends": "domain_profile",
+                    "target_document": "docs/example.md",
                     "rules": [],
                     "ai_candidate_review": {
                         "protected_phrases": {
@@ -229,14 +258,14 @@ def test_compile_adds_profile_rule_candidate_to_document_profile(tmp_path: Path)
 
 def test_compile_merges_document_profile_draft_terms(tmp_path: Path) -> None:
     bootstrap_dir = tmp_path / "bootstrap"
+    document_profile_path = tmp_path / "document_profile.json"
     _write_bootstrap_dir(bootstrap_dir, include_profile_draft=True)
+    _write_document_profile(document_profile_path)
 
     compiled = BootstrapDraftCompiler().compile(
         bootstrap_dir=bootstrap_dir,
         output_dir=tmp_path / "tmp",
-        document_profile_path=(
-            RESOURCES_DIR / "profiles" / "documents" / "api_credential_security_test_profile.json"
-        ),
+        document_profile_path=document_profile_path,
     )
 
     document_profile = json.loads(Path(compiled.document_profile_path).read_text(encoding="utf-8"))

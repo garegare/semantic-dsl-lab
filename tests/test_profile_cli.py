@@ -6,12 +6,42 @@ import pytest
 from semantic_dsl_lab.interfaces.cli.main import main
 
 
+def _write_domain_profile(path: Path, *, profile_id: str = "domain_profile") -> None:
+    path.write_text(
+        json.dumps(
+            {
+                "profile_id": profile_id,
+                "profile_type": "domain",
+                "extends": "base_profile",
+                "rules": [],
+                "ai_candidate_review": {
+                    "protected_phrases": {
+                        "add": ["API 資格情報", "personal access token"],
+                        "remove": [],
+                    },
+                    "manual_terms": {
+                        "add": ["IAM", "ID"],
+                        "remove": [],
+                    },
+                },
+                "status": "approved",
+                "version": "v1",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+
 def test_bootstrap_profile_cli_outputs_draft_and_summary(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     output_dir = tmp_path / "profile-bootstrap"
     source_path = tmp_path / "source.md"
+    domain_profile_path = tmp_path / "domain_profile.json"
+    _write_domain_profile(domain_profile_path)
     source_path.write_text(
         (
             "Azure Key Vault と HashiCorp Vault を使用します。\n"
@@ -28,7 +58,7 @@ def test_bootstrap_profile_cli_outputs_draft_and_summary(
             "bootstrap-profile",
             str(source_path),
             "--domain-profile",
-            "resources/profiles/domains/api_security_profile.json",
+            str(domain_profile_path),
             "--output-dir",
             str(output_dir),
         ],
@@ -50,7 +80,7 @@ def test_bootstrap_profile_cli_outputs_draft_and_summary(
     assert "Azure Key Vault" in suggestions["protected_phrases"]
     assert "IAM" in suggestions["manual_terms"]
     assert summary["profile_type"] == "generated"
-    assert summary["source_profile_ids"] == ["api_security_profile", summary["profile_id"]]
+    assert summary["source_profile_ids"] == ["domain_profile", summary["profile_id"]]
 
 
 def test_validate_profiles_cli_reports_warning(
@@ -123,7 +153,7 @@ def test_promote_profile_terms_cli_dry_run_does_not_modify_target(
             {
                 "profile_id": "source_document_profile",
                 "profile_type": "document",
-                "extends": "api_security_profile",
+                "extends": "domain_profile",
                 "target_document": "docs/example.md",
                 "rules": [],
                 "ai_candidate_review": {
@@ -143,7 +173,7 @@ def test_promote_profile_terms_cli_dry_run_does_not_modify_target(
     target_profile_path.write_text(
         json.dumps(
             {
-                "profile_id": "api_security_profile",
+                "profile_id": "domain_profile",
                 "profile_type": "domain",
                 "extends": "base_profile",
                 "rules": [],
@@ -208,7 +238,7 @@ def test_promote_profile_terms_cli_write_updates_target_profile(
             {
                 "profile_id": "source_document_profile",
                 "profile_type": "document",
-                "extends": "api_security_profile",
+                "extends": "domain_profile",
                 "target_document": "docs/example.md",
                 "rules": [],
                 "ai_candidate_review": {
@@ -228,7 +258,7 @@ def test_promote_profile_terms_cli_write_updates_target_profile(
     target_profile_path.write_text(
         json.dumps(
             {
-                "profile_id": "api_security_profile",
+                "profile_id": "domain_profile",
                 "profile_type": "domain",
                 "extends": "base_profile",
                 "rules": [],

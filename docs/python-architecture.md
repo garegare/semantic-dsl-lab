@@ -105,11 +105,11 @@ semantic_dsl_lab/
           base_profile.json
           domains/
             login_spec_profile.json
-            api_security_profile.json
+            <domain-profile>.json
           documents/
-            api_credential_security_test_profile.json
+            <document-profile>.json
           generated/
-            api_credential_security_test_profile.draft.json
+            <document-profile>.draft.json
         validations/
           login_validation_set.json
       tests/
