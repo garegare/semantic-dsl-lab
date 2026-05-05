@@ -187,12 +187,12 @@ def test_profile_validation_errors_and_warnings_for_role_and_extends_issues(
         "domain profile must not have target_document" in message
         for message in error_messages
     )
-    assert any("generated profile should stay draft" in message for message in warning_messages)
-    assert any("document profile is still draft" in message for message in warning_messages)
     assert any(
         "generated and document profiles share the same profile_id" in message
-        for message in warning_messages
+        for message in error_messages
     )
+    assert any("generated profile should stay draft" in message for message in warning_messages)
+    assert any("document profile is still draft" in message for message in warning_messages)
 
 
 def test_profile_validation_errors_for_cyclic_extends(tmp_path: Path) -> None:

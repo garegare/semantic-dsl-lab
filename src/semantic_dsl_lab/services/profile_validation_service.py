@@ -150,7 +150,7 @@ class ProfileValidationService:
             profile = profiles_by_path[generated_path]
             self._add_message(
                 result,
-                level="warning",
+                level="error",
                 profile=profile,
                 path=generated_path,
                 message=(
