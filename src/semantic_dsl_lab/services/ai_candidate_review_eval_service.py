@@ -106,6 +106,16 @@ class AICandidateReviewEvalService:
             contextual_merge_blocklist=list(
                 effective_profile.ai_candidate_review.contextual_merge_blocklist
             ),
+            protected_phrases=list(effective_profile.ai_candidate_review.protected_phrases),
+            protected_singleton_terms=list(
+                effective_profile.ai_candidate_review.protected_singleton_terms
+            ),
+            contextual_protected_terms=list(
+                effective_profile.ai_candidate_review.contextual_protected_terms
+            ),
+            context_terms=list(effective_profile.ai_candidate_review.context_terms),
+            suppressed_terms=list(effective_profile.ai_candidate_review.suppressed_terms),
+            manual_terms=list(effective_profile.ai_candidate_review.manual_terms),
         ).build_review_artifacts(
             concept_candidates=bootstrap_result.concept_candidates,
             review_items=bootstrap_result.review_items,

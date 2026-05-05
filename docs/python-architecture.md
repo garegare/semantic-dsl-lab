@@ -105,6 +105,7 @@ semantic_dsl_lab/
           base_profile.json
           domains/
             login_spec_profile.json
+            api_security_profile.json
           documents/
             api_credential_security_test_profile.json
           generated/
@@ -242,6 +243,17 @@ MVPでは CLI のみでよい。
 - validation set
 
 MVPでは repo 管理下のJSONで十分。
+
+Profile の CLI 運用例:
+
+- `bootstrap-profile`
+  対象文書から `document_profile.draft.json` と `profile_term_suggestions.json` を生成する
+- `validate-profiles`
+  deprecated field や profile 配置の warning を確認する
+- `promote-profile-terms`
+  document/generated profile から selected term を domain profile へ昇格する
+- `apply-approved --write`
+  approved な profile rule と profile term settings を正本へ反映する
 
 ## 依存方向
 

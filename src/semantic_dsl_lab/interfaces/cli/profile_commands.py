@@ -1,10 +1,21 @@
 import json
 from pathlib import Path
 
+from semantic_dsl_lab.models.profile import BaseLayeredProfile
+from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.document_profile_draft_service import (
     DocumentProfileDraftService,
 )
 from semantic_dsl_lab.services.profile_validation_service import ProfileValidationService
+
+TERM_TYPES = {
+    "protected_phrases",
+    "protected_singleton_terms",
+    "contextual_protected_terms",
+    "context_terms",
+    "suppressed_terms",
+    "manual_terms",
+}
 
 
 def bootstrap_profile_command(args: object) -> None:
@@ -64,6 +75,83 @@ def validate_profiles_command(args: object) -> None:
     print(f"- warnings: {len(result.warnings)}")
     for message in result.messages:
         print(f"- {message.level}: {message.profile_id}: {message.message}")
+
+
+def promote_profile_terms_command(args: object) -> None:
+    source_profile_path = Path(_required_arg(args, "source_profile", "promote-profile-terms"))
+    target_profile_path = Path(
+        _required_arg(args, "target_domain_profile", "promote-profile-terms")
+    )
+    term_type = _required_arg(args, "term_type", "promote-profile-terms")
+    if term_type not in TERM_TYPES:
+        raise SystemExit(f"unsupported --term-type: {term_type}")
+    terms = _parse_terms(_required_arg(args, "terms", "promote-profile-terms"))
+
+    profile_repository = ProfileRepository()
+    source_profile = profile_repository.load_resolvable(source_profile_path)
+    target_profile = profile_repository.load_resolvable(target_profile_path)
+    if target_profile.profile_type != "domain":
+        raise SystemExit("--target-domain-profile must point to a domain profile")
+
+    promoted, missing = _promote_terms(
+        source_profile=source_profile,
+        target_profile=target_profile,
+        term_type=term_type,
+        terms=terms,
+    )
+    if getattr(args, "write", False):
+        target_profile_path.write_text(
+            json.dumps(target_profile.model_dump(mode="json"), ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+    print("Profile term promotion result:")
+    print(f"- dry_run: {not bool(getattr(args, 'write', False))}")
+    print(f"- source_profile: {source_profile_path}")
+    print(f"- target_domain_profile: {target_profile_path}")
+    print(f"- term_type: {term_type}")
+    print(f"- promoted: {len(promoted)}")
+    print(f"- missing_in_source: {len(missing)}")
+    if promoted:
+        print("- promoted_terms:")
+        for term in promoted:
+            print(f"  - {term}")
+    if missing:
+        print("- missing_terms:")
+        for term in missing:
+            print(f"  - {term}")
+
+
+def _promote_terms(
+    *,
+    source_profile: BaseLayeredProfile,
+    target_profile: BaseLayeredProfile,
+    term_type: str,
+    terms: list[str],
+) -> tuple[list[str], list[str]]:
+    source_changes = getattr(source_profile.ai_candidate_review, term_type)
+    target_changes = getattr(target_profile.ai_candidate_review, term_type)
+    source_available = set(source_changes.add)
+    promoted: list[str] = []
+    missing: list[str] = []
+    for term in terms:
+        if term not in source_available:
+            missing.append(term)
+            continue
+        if term not in target_changes.add:
+            target_changes.add.append(term)
+        if term not in target_changes.remove:
+            promoted.append(term)
+    target_changes.add = _dedupe_preserve(target_changes.add)
+    return promoted, missing
+
+
+def _parse_terms(value: str) -> list[str]:
+    return _dedupe_preserve([term.strip() for term in value.split(",") if term.strip()])
+
+
+def _dedupe_preserve(values: list[str]) -> list[str]:
+    return list(dict.fromkeys(value for value in values if value))
 
 
 def _required_arg(args: object, field: str, command: str) -> str:

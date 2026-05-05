@@ -66,6 +66,7 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 → ★ 正本リソースへ反映
   効果があり内容も妥当な候補だけを approved resource に反映する
   `ApprovedResourceApplyService` と `apply-approved` CLI で、`status=approved` の候補だけを dry-run / 明示 write で反映できる
+  generated/document profile の term diff は `promote-profile-terms` で domain profile へ昇格できる
   candidate の自動 approved 化や自動採用はしない
 ```
 
@@ -231,9 +232,34 @@ bootstrap candidates
 - generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
 - profile resource は `resources/profiles/base_profile.json`、`resources/profiles/domains/*.json`、`resources/profiles/documents/*.json`、`resources/profiles/generated/*.draft.json` に分ける
 - approved resource への実書き込みは dry-run 既定の `apply-approved` からだけ行い、`--write` を付けたときだけファイルを更新する。
+- generated profile draft の最低限フローは `bootstrap-profile` → 人間確認 → `promote-profile-terms` → `apply-approved --write` とする
 - bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
 - `resources/normalization/*.json` は surface 置換ではなく cross-layer 名寄せ cluster として扱い、action / result の bridge はここで管理する。
 - `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。
+
+## Profile CLI 運用
+
+典型的な profile 運用は次の順で行う。
+
+1. `bootstrap-profile` で対象文書から `document_profile.draft.json` と `profile_term_suggestions.json` を作る
+2. 人間が draft の不要語やカテゴリを削る
+3. 再利用したい語だけ `promote-profile-terms` で `domains/*.json` へ昇格する
+4. `apply-approved --write` で approved な profile rule / profile term diff を正本へ反映する
+
+CLI 例:
+
+```bash
+python3 -m semantic_dsl_lab.interfaces.cli.main bootstrap-profile \
+  docs/api-credential-security-test.md \
+  --domain-profile resources/profiles/domains/api_security_profile.json \
+  --output-dir tmp/profile-bootstrap
+
+python3 -m semantic_dsl_lab.interfaces.cli.main promote-profile-terms \
+  --source-profile resources/profiles/documents/api_credential_security_test_profile.json \
+  --target-domain-profile resources/profiles/domains/api_security_profile.json \
+  --term-type protected_phrases \
+  --terms "personal access token,GITHUB_TOKEN"
+```
 
 ## AI候補整理の手動実行フロー
 

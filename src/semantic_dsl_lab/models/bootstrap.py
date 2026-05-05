@@ -415,6 +415,7 @@ class ApplyResult(BaseModel):
     applied_results: list[str] = Field(default_factory=list)
     applied_templates: list[str] = Field(default_factory=list)
     applied_profile_rules: list[str] = Field(default_factory=list)
+    applied_profile_term_settings: list[str] = Field(default_factory=list)
     skipped: list[str] = Field(default_factory=list)
     conflicts: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)

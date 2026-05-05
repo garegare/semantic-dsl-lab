@@ -134,7 +134,17 @@ class ResourceBootstrapPipeline:
         ai_review_artifacts = AICandidateReviewInputBuilder(
             contextual_merge_blocklist=list(
                 effective_profile.ai_candidate_review.contextual_merge_blocklist
-            )
+            ),
+            protected_phrases=list(effective_profile.ai_candidate_review.protected_phrases),
+            protected_singleton_terms=list(
+                effective_profile.ai_candidate_review.protected_singleton_terms
+            ),
+            contextual_protected_terms=list(
+                effective_profile.ai_candidate_review.contextual_protected_terms
+            ),
+            context_terms=list(effective_profile.ai_candidate_review.context_terms),
+            suppressed_terms=list(effective_profile.ai_candidate_review.suppressed_terms),
+            manual_terms=list(effective_profile.ai_candidate_review.manual_terms),
         ).build_review_artifacts(
             concept_candidates=concept_candidates,
             review_items=review_items,

@@ -15,6 +15,7 @@ def _write_bootstrap_dir(
     concept_status: str = "candidate",
     template_status: str = "candidate",
     profile_status: str = "candidate",
+    include_profile_draft: bool = False,
 ) -> None:
     bootstrap_dir.mkdir(parents=True, exist_ok=True)
     (bootstrap_dir / "concept_candidates.json").write_text(
@@ -78,6 +79,37 @@ def _write_bootstrap_dir(
         ),
         encoding="utf-8",
     )
+    if include_profile_draft:
+        (bootstrap_dir / "document_profile.draft.json").write_text(
+            json.dumps(
+                {
+                    "profile_id": "api_credential_security_test_profile",
+                    "profile_type": "generated",
+                    "extends": "api_security_profile",
+                    "target_document": "docs/api-credential-security-test.md",
+                    "rules": [],
+                    "ai_candidate_review": {
+                        "protected_phrases": {
+                            "add": ["Azure Key Vault"],
+                            "remove": []
+                        },
+                        "context_terms": {
+                            "add": ["コード"],
+                            "remove": []
+                        },
+                        "manual_terms": {
+                            "add": ["IAM"],
+                            "remove": []
+                        }
+                    },
+                    "status": "draft",
+                    "version": "v1"
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
 
 
 def test_compile_concept_candidates_generates_merged_concepts_json(tmp_path: Path) -> None:
@@ -193,6 +225,24 @@ def test_compile_adds_profile_rule_candidate_to_document_profile(tmp_path: Path)
 
     document_profile = json.loads(Path(compiled.document_profile_path).read_text(encoding="utf-8"))
     assert any(rule["rule_id"] == "PC-001" for rule in document_profile["rules"])
+
+
+def test_compile_merges_document_profile_draft_terms(tmp_path: Path) -> None:
+    bootstrap_dir = tmp_path / "bootstrap"
+    _write_bootstrap_dir(bootstrap_dir, include_profile_draft=True)
+
+    compiled = BootstrapDraftCompiler().compile(
+        bootstrap_dir=bootstrap_dir,
+        output_dir=tmp_path / "tmp",
+        document_profile_path=(
+            RESOURCES_DIR / "profiles" / "documents" / "api_credential_security_test_profile.json"
+        ),
+    )
+
+    document_profile = json.loads(Path(compiled.document_profile_path).read_text(encoding="utf-8"))
+    assert "Azure Key Vault" in document_profile["ai_candidate_review"]["protected_phrases"]["add"]
+    assert "コード" in document_profile["ai_candidate_review"]["context_terms"]["add"]
+    assert "IAM" in document_profile["ai_candidate_review"]["manual_terms"]["add"]
 
 
 def test_compile_does_not_modify_approved_resources(tmp_path: Path) -> None:

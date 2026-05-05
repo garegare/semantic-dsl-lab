@@ -94,6 +94,7 @@ heuristic ParseService の述語正規化・複合名詞 chunk・助詞パター
 seed なし bootstrap では、`Xに Yする` / `Xは対象外` / `Xから Yする` / `Xへ Yする` / `Xとして Yする` の shallow role、heading 活用、不自然な組み合わせ warning を追加済み。
 長い heading 候補の低優先化、弱い単独文脈語の低優先化、部分候補への `parent_candidate_id` / `candidate_relation` 付与も入り、人間確認前の一覧を見やすくしている。
 profile は `base / domain / document / generated` の層へ分離し、`EffectiveProfileService` が add/remove 差分を解決する。AI/機械はまず `generated` draft を作り、domain/base を直接更新しない。
+`bootstrap-profile`、`validate-profiles`、`promote-profile-terms` を追加し、generated draft 作成、profile validation、document から domain への term 昇格を CLI で回せるようにした。
 さらに「候補類似度・名寄せ候補生成」を機械判定層として追加し、`CandidateSimilarityService` が `same/alias/parent-child/subspan/granularity/related/review` を evidence 付きで返すようになった。これは最終系にかなり近い整理層だが、自動統合や approved resource 更新は行わず、AI補助と人間確認の前段に留める。
 加えて、similarity group 単位の `AICandidateReviewInput` 生成、`AICandidateSuggestion` / `AICandidateSuggestionBatch` スキーマ、schema validation 前提の suggestion validator を追加し、LLM runner を差し替え可能な入出力 JSON までを先に固める。さらに queue 分離として `merge/split/context/manual` を導入し、`ai_merge_review_inputs.json` / `ai_split_review_inputs.json` / `ai_context_review_items.json` / `ai_manual_review_items.json` / `ai_review_queue_summary.json` を出し分ける。
 さらに AI候補整理 prompt template、サンプル input / suggestion、手動LLM実行フローを追加し、`validate-ai-suggestions` を通す運用を明文化する。runner は default で `merge` のみ流し、`split` は deterministic compile を標準とし、`context/manual` は明示指定時のみ扱う。

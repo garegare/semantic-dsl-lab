@@ -13,6 +13,7 @@ from semantic_dsl_lab.interfaces.cli.ai_candidate_review_commands import (
 )
 from semantic_dsl_lab.interfaces.cli.profile_commands import (
     bootstrap_profile_command,
+    promote_profile_terms_command,
     validate_profiles_command,
 )
 from semantic_dsl_lab.models.bootstrap import (
@@ -78,6 +79,7 @@ def _print_apply_result(result: ApplyResult) -> None:
     print(f"- applied_results: {len(result.applied_results)}")
     print(f"- applied_templates: {len(result.applied_templates)}")
     print(f"- applied_profile_rules: {len(result.applied_profile_rules)}")
+    print(f"- applied_profile_term_settings: {len(result.applied_profile_term_settings)}")
     print(f"- skipped: {len(result.skipped)}")
     print(f"- conflicts: {len(result.conflicts)}")
     print(f"- warnings: {len(result.warnings)}")
@@ -86,6 +88,7 @@ def _print_apply_result(result: ApplyResult) -> None:
         ("applied result ids", result.applied_results),
         ("applied template ids", result.applied_templates),
         ("applied profile rule ids", result.applied_profile_rules),
+        ("applied profile term settings", result.applied_profile_term_settings),
         ("skipped details", result.skipped),
         ("conflicts", result.conflicts),
         ("warnings", result.warnings),
@@ -265,6 +268,7 @@ def main() -> None:
             "extract",
             "bootstrap",
             "bootstrap-profile",
+            "promote-profile-terms",
             "compile-draft",
             "evaluate-draft",
             "apply-approved",
@@ -306,6 +310,20 @@ def main() -> None:
     parser.add_argument("--profiles-root")
     parser.add_argument("--domain-profile")
     parser.add_argument("--document-profile-output")
+    parser.add_argument("--source-profile")
+    parser.add_argument("--target-domain-profile")
+    parser.add_argument(
+        "--term-type",
+        choices=[
+            "protected_phrases",
+            "protected_singleton_terms",
+            "contextual_protected_terms",
+            "context_terms",
+            "suppressed_terms",
+            "manual_terms",
+        ],
+    )
+    parser.add_argument("--terms")
     parser.add_argument("--tmp-resource-dir")
     parser.add_argument("--old")
     parser.add_argument("--new")
@@ -424,6 +442,16 @@ def main() -> None:
             contextual_merge_blocklist=list(
                 effective_profile.ai_candidate_review.contextual_merge_blocklist
             ),
+            protected_phrases=list(effective_profile.ai_candidate_review.protected_phrases),
+            protected_singleton_terms=list(
+                effective_profile.ai_candidate_review.protected_singleton_terms
+            ),
+            contextual_protected_terms=list(
+                effective_profile.ai_candidate_review.contextual_protected_terms
+            ),
+            context_terms=list(effective_profile.ai_candidate_review.context_terms),
+            suppressed_terms=list(effective_profile.ai_candidate_review.suppressed_terms),
+            manual_terms=list(effective_profile.ai_candidate_review.manual_terms),
         ).build_review_artifacts(
             concept_candidates=concept_candidates,
             review_items=review_items,
@@ -608,6 +636,10 @@ def main() -> None:
 
     if args.command == "validate-profiles":
         validate_profiles_command(args)
+        return
+
+    if args.command == "promote-profile-terms":
+        promote_profile_terms_command(args)
         return
 
     bootstrap_pipeline = ResourceBootstrapPipeline()

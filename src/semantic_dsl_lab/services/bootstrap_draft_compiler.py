@@ -22,6 +22,7 @@ from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
 from semantic_dsl_lab.repositories.template_repository import TemplateRepository
+from semantic_dsl_lab.services.profile_merge_service import ProfileMergeService
 
 
 class BootstrapDraftCompiler:
@@ -34,12 +35,14 @@ class BootstrapDraftCompiler:
         "templates": "template_candidates.json",
         "profile_rules": "profile_rule_candidates.json",
     }
+    PROFILE_DRAFT_FILE = "document_profile.draft.json"
 
     def __init__(self) -> None:
         self.concept_repository = ConceptRepository()
         self.result_repository = ResultRepository()
         self.template_repository = TemplateRepository()
         self.profile_repository = ProfileRepository()
+        self.profile_merge_service = ProfileMergeService()
 
     @staticmethod
     def _should_include(status: str, include_statuses: set[str]) -> bool:
@@ -208,12 +211,22 @@ class BootstrapDraftCompiler:
         self,
         approved_document_profile: BaseLayeredProfile,
         profile_rule_candidates: list[ProfileRuleCandidate],
+        profile_draft: BaseLayeredProfile | None,
         include_statuses: set[str],
     ) -> tuple[BaseLayeredProfile, list[str]]:
         merged_profile = approved_document_profile.model_copy(deep=True)
         existing_rule_ids = {rule.rule_id for rule in merged_profile.rules}
         existing_patterns = {(rule.pattern, rule.effect) for rule in merged_profile.rules}
         notes: list[str] = []
+
+        if profile_draft is not None:
+            merged_profile.ai_candidate_review = self.profile_merge_service.merge_profile_settings(
+                merged_profile.ai_candidate_review,
+                profile_draft.ai_candidate_review,
+            )
+            if profile_draft.target_document:
+                merged_profile.target_document = profile_draft.target_document
+            notes.append(f"merged profile term draft: {profile_draft.profile_id}")
 
         for candidate in profile_rule_candidates:
             if not self._should_include(candidate.status, include_statuses):
@@ -243,6 +256,12 @@ class BootstrapDraftCompiler:
 
         merged_profile.status = "draft"
         return merged_profile, notes
+
+    def _load_profile_draft(self, bootstrap_dir: Path) -> BaseLayeredProfile | None:
+        draft_path = bootstrap_dir / self.PROFILE_DRAFT_FILE
+        if not draft_path.exists():
+            return None
+        return self.profile_repository.load_resolvable(draft_path)
 
     def compile(
         self,
@@ -276,6 +295,7 @@ class BootstrapDraftCompiler:
             template_candidates,
             profile_rule_candidates,
         ) = self._load_candidates(bootstrap_dir)
+        profile_draft = self._load_profile_draft(bootstrap_dir)
 
         merged_concepts, concept_notes = self._compile_concepts(
             approved_concepts,
@@ -295,6 +315,7 @@ class BootstrapDraftCompiler:
         merged_document_profile, profile_notes = self._compile_document_profile(
             approved_document_profile,
             profile_rule_candidates,
+            profile_draft,
             include_statuses,
         )
 

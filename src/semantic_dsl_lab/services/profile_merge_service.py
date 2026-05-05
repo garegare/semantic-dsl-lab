@@ -80,3 +80,24 @@ class ProfileMergeService:
             manual_terms=merged_terms["manual_terms"],
             contextual_merge_blocklist=contextual_merge_blocklist,
         )
+
+    def merge_profile_settings(
+        self,
+        current: AICandidateReviewProfileSettings,
+        incoming: AICandidateReviewProfileSettings,
+    ) -> AICandidateReviewProfileSettings:
+        """同一 layer の差分設定を 1 つに畳み込む。"""
+        merged = current.model_copy(deep=True)
+        for field_name in self.TERM_FIELDS:
+            current_changes = getattr(merged, field_name)
+            incoming_changes = getattr(incoming, field_name)
+            current_changes.add = self._dedupe_preserve(
+                [*current_changes.add, *incoming_changes.add]
+            )
+            current_changes.remove = self._dedupe_preserve(
+                [*current_changes.remove, *incoming_changes.remove]
+            )
+        merged.contextual_merge_blocklist = self._dedupe_preserve(
+            [*merged.contextual_merge_blocklist, *incoming.contextual_merge_blocklist]
+        )
+        return merged

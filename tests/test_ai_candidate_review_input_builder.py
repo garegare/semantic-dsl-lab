@@ -19,6 +19,19 @@ LOGIN_CONTEXTUAL_MERGE_BLOCKLIST = [
     "認証",
     "ワークフロー",
 ]
+LOGIN_PROTECTED_PHRASES = [
+    "Azure Key Vault",
+    "HashiCorp Vault",
+    "GitHub Actions ワークフロー",
+]
+LOGIN_SUPPRESSED_TERMS = [
+    "付与",
+    "ライン",
+]
+LOGIN_MANUAL_TERMS = [
+    "IAM",
+    "ID",
+]
 
 
 def _candidate(
@@ -110,6 +123,10 @@ def _builder(*, max_candidates_per_input: int = 10) -> AICandidateReviewInputBui
     return AICandidateReviewInputBuilder(
         max_candidates_per_input=max_candidates_per_input,
         contextual_merge_blocklist=list(LOGIN_CONTEXTUAL_MERGE_BLOCKLIST),
+        protected_phrases=list(LOGIN_PROTECTED_PHRASES),
+        context_terms=list(LOGIN_CONTEXTUAL_MERGE_BLOCKLIST),
+        suppressed_terms=list(LOGIN_SUPPRESSED_TERMS),
+        manual_terms=list(LOGIN_MANUAL_TERMS),
     )
 
 
@@ -1230,6 +1247,73 @@ def test_short_important_acronyms_stay_manual() -> None:
     }
     assert manual_surfaces == {"IAM", "ID"}
     assert artifacts.ai_singleton_candidate_items == []
+
+
+def test_profile_protected_phrase_singleton_is_kept() -> None:
+    candidates = [_candidate("CC-001", "Azure Key Vault", review_priority=1, roles=["context"])]
+    review_items = [_review_item("CC-001", 1)]
+
+    artifacts = _builder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_singleton_candidate_items] == [
+        "protected_singleton"
+    ]
+    assert artifacts.ai_context_review_items == []
+
+
+def test_profile_suppressed_term_singleton_is_suppressed() -> None:
+    candidates = [_candidate("CC-001", "ライン", review_priority=6)]
+    review_items = [_review_item("CC-001", 6)]
+
+    artifacts = _builder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_suppressed_items] == [
+        "suppressible_singleton"
+    ]
+
+
+def test_profile_manual_term_group_is_routed_to_manual() -> None:
+    candidates = [
+        _candidate("CC-001", "IAM", review_priority=6),
+        _candidate("CC-002", "ID", review_priority=6),
+    ]
+    review_items = [_review_item("CC-001", 6), _review_item("CC-002", 6)]
+    groups = [
+        CandidateSimilarityGroup(
+            group_id="CSG-001",
+            candidate_ids=["CC-001", "CC-002"],
+            representative_candidate_id="CC-001",
+            group_type="needs_review",
+            score=0.5,
+        )
+    ]
+
+    artifacts = _builder().build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=groups,
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_manual_review_items] == [
+        "manual_profile_term",
+        "manual_profile_term",
+    ]
+    assert {
+        candidate.surface
+        for item in artifacts.ai_manual_review_items
+        for candidate in item.candidates
+    } == {"IAM", "ID"}
 
 
 def test_compound_technical_term_is_not_sent_to_context_items() -> None:

@@ -22,6 +22,7 @@ from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
 from semantic_dsl_lab.repositories.template_repository import TemplateRepository
 from semantic_dsl_lab.services.bootstrap_draft_compiler import BootstrapDraftCompiler
+from semantic_dsl_lab.services.profile_merge_service import ProfileMergeService
 
 
 class ApprovedResourceApplyService:
@@ -33,6 +34,7 @@ class ApprovedResourceApplyService:
         self.template_repository = TemplateRepository()
         self.profile_repository = ProfileRepository()
         self.bootstrap_draft_compiler = BootstrapDraftCompiler()
+        self.profile_merge_service = ProfileMergeService()
 
     @staticmethod
     def _dedupe(values: list[str]) -> list[str]:
@@ -168,9 +170,25 @@ class ApprovedResourceApplyService:
         self,
         profile: BaseLayeredProfile,
         candidates: list[ProfileRuleCandidate],
+        profile_draft: BaseLayeredProfile | None,
         result: ApplyResult,
     ) -> BaseLayeredProfile:
         merged = profile.model_copy(deep=True)
+        if profile_draft is not None:
+            if profile_draft.status != "approved":
+                result.skipped.append(
+                    f"profile_draft:{profile_draft.profile_id}:status={profile_draft.status}"
+                )
+            else:
+                merged.ai_candidate_review = self.profile_merge_service.merge_profile_settings(
+                    merged.ai_candidate_review,
+                    profile_draft.ai_candidate_review,
+                )
+                if profile_draft.target_document:
+                    merged.target_document = profile_draft.target_document
+                result.applied_profile_term_settings.append(
+                    f"{profile_draft.profile_id}:term_settings"
+                )
         existing_rule_ids = {rule.rule_id for rule in merged.rules}
         existing_patterns = {(rule.pattern, rule.effect) for rule in merged.rules}
         for candidate in candidates:
@@ -225,6 +243,7 @@ class ApprovedResourceApplyService:
             template_candidates,
             profile_rule_candidates,
         ) = self._load_candidates(bootstrap_dir)
+        profile_draft = self.bootstrap_draft_compiler._load_profile_draft(bootstrap_dir)
 
         merged_concepts = self._apply_concepts(concepts, concept_candidates, apply_result)
         merged_results = self._apply_results(results, result_candidates, apply_result)
@@ -232,6 +251,7 @@ class ApprovedResourceApplyService:
         merged_profile = self._apply_document_profile(
             document_profile,
             profile_rule_candidates,
+            profile_draft,
             apply_result,
         )
 

@@ -157,6 +157,39 @@ def _write_bootstrap_dir(bootstrap_dir: Path) -> None:
     )
 
 
+def _write_profile_draft(bootstrap_dir: Path, *, status: str = "approved") -> None:
+    (bootstrap_dir / "document_profile.draft.json").write_text(
+        json.dumps(
+            {
+                "profile_id": "DOC-001",
+                "profile_type": "generated",
+                "extends": "BASE-001",
+                "target_document": "docs/example.md",
+                "rules": [],
+                "ai_candidate_review": {
+                    "protected_phrases": {
+                        "add": ["HashiCorp Vault"],
+                        "remove": []
+                    },
+                    "context_terms": {
+                        "add": ["コード"],
+                        "remove": []
+                    },
+                    "manual_terms": {
+                        "add": ["IAM"],
+                        "remove": []
+                    }
+                },
+                "status": status,
+                "version": "v1"
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+
 def test_apply_approved_only_applies_approved_candidates(tmp_path: Path) -> None:
     bootstrap_dir = tmp_path / "bootstrap"
     _write_bootstrap_dir(bootstrap_dir)
@@ -228,6 +261,30 @@ def test_apply_approved_write_updates_resource_files(tmp_path: Path) -> None:
     assert any(item["result_id"] == "RESULT_REVOKED" for item in results)
     assert any(item["template_id"] == "T_DRAFT_001" for item in templates)
     assert any(rule["rule_id"] == "PC-001" for rule in profile["rules"])
+
+
+def test_apply_approved_write_updates_profile_term_settings_from_profile_draft(
+    tmp_path: Path,
+) -> None:
+    bootstrap_dir = tmp_path / "bootstrap"
+    _write_bootstrap_dir(bootstrap_dir)
+    _write_profile_draft(bootstrap_dir, status="approved")
+    concepts_path, results_path, templates_path, profile_path = _write_resource_files(tmp_path)
+
+    result = ApprovedResourceApplyService().apply(
+        bootstrap_dir=bootstrap_dir,
+        concepts_path=concepts_path,
+        results_path=results_path,
+        templates_path=templates_path,
+        document_profile_path=profile_path,
+        write=True,
+    )
+
+    profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    assert result.applied_profile_term_settings == ["DOC-001:term_settings"]
+    assert "HashiCorp Vault" in profile["ai_candidate_review"]["protected_phrases"]["add"]
+    assert "コード" in profile["ai_candidate_review"]["context_terms"]["add"]
+    assert "IAM" in profile["ai_candidate_review"]["manual_terms"]["add"]
 
 
 def test_cli_apply_approved_defaults_to_dry_run(

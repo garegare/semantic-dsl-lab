@@ -138,12 +138,48 @@ class AICandidateReviewInputBuilder:
         max_candidates_per_input: int = 10,
         max_evidence_text_length: int = 120,
         contextual_merge_blocklist: list[str] | None = None,
+        protected_phrases: list[str] | None = None,
+        protected_singleton_terms: list[str] | None = None,
+        contextual_protected_terms: list[str] | None = None,
+        context_terms: list[str] | None = None,
+        suppressed_terms: list[str] | None = None,
+        manual_terms: list[str] | None = None,
     ) -> None:
         self.max_candidates_per_input = max(1, max_candidates_per_input)
         self.max_evidence_text_length = max(20, max_evidence_text_length)
         self.contextual_merge_blocklist = {
             surface.strip()
             for surface in (contextual_merge_blocklist or [])
+            if surface.strip()
+        }
+        self.protected_phrases = {
+            surface.strip()
+            for surface in (protected_phrases or [])
+            if surface.strip()
+        }
+        self.protected_singleton_terms = {
+            surface.strip()
+            for surface in (protected_singleton_terms or [])
+            if surface.strip()
+        }
+        self.contextual_protected_terms = {
+            surface.strip()
+            for surface in (contextual_protected_terms or [])
+            if surface.strip()
+        }
+        self.context_terms = {
+            surface.strip()
+            for surface in (context_terms or [])
+            if surface.strip()
+        }
+        self.suppressed_terms = {
+            surface.strip()
+            for surface in (suppressed_terms or [])
+            if surface.strip()
+        }
+        self.manual_terms = {
+            surface.strip()
+            for surface in (manual_terms or [])
             if surface.strip()
         }
 
@@ -1447,6 +1483,12 @@ class AICandidateReviewInputBuilder:
     ]:
         relation_types = {item.relation_type for item in similarities}
         warnings = {warning for candidate in candidates for warning in candidate.warnings}
+        if any(self._is_manual_candidate(candidate) for candidate in candidates):
+            return (
+                "manual",
+                "manual_profile_term",
+                ["profile で manual_terms に指定された候補を含むため manual queue へ回す。"],
+            )
         protected_candidates = [
             candidate for candidate in candidates if self._is_protected_candidate(candidate)
         ]
@@ -1528,6 +1570,14 @@ class AICandidateReviewInputBuilder:
                 ["文脈語の単独候補のため context items へ送る。"],
                 "context_singleton",
                 "概念そのものではなく利用文脈候補のため context items へ回す。",
+            )
+        if self._is_manual_candidate(candidate):
+            return (
+                "manual",
+                "manual_profile_term",
+                ["profile で manual_terms に指定された単独候補のため manual に残す。"],
+                "manual_profile_term",
+                "profile で manual_terms に指定されたため人間確認へ回す。",
             )
         if self._is_suppressible_singleton_candidate(candidate):
             return (
@@ -1869,7 +1919,7 @@ class AICandidateReviewInputBuilder:
         return len(concept_ids) == 1 and len(candidates) > 1
 
     def _is_context_candidate(self, candidate: AICandidateInputCandidate) -> bool:
-        if self._is_protected_candidate(candidate):
+        if self._is_protected_candidate(candidate) or self._is_manual_candidate(candidate):
             return False
         surface = candidate.surface.strip()
         warning_set = set(candidate.warnings)
@@ -1898,6 +1948,10 @@ class AICandidateReviewInputBuilder:
     ) -> bool:
         surface = candidate.surface.strip()
         warning_set = set(candidate.warnings)
+        if self._is_manual_candidate(candidate):
+            return False
+        if surface in self.suppressed_terms:
+            return True
         if self._is_weak_subspan_fragment(candidate):
             return True
         if candidate.suggested_type == "action" or self._looks_like_verb(surface):
@@ -1935,6 +1989,8 @@ class AICandidateReviewInputBuilder:
     ) -> bool:
         warning_set = set(candidate.warnings)
         surface = candidate.surface.strip()
+        if self._is_manual_candidate(candidate):
+            return True
         if "needs_human_review" in warning_set:
             return True
         if candidate.suggested_type in {"entity", "concept", ""} and len(surface) <= 4:
@@ -1963,6 +2019,10 @@ class AICandidateReviewInputBuilder:
         surface = candidate.surface.strip()
         if not surface or candidate.suggested_type == "action" or self._looks_like_verb(surface):
             return False
+        if self._is_manual_candidate(candidate):
+            return False
+        if self._is_explicitly_protected_surface(surface):
+            return True
         if self._is_context_blocklisted_surface(surface):
             return False
         priority = candidate.review_priority or 0
@@ -1987,10 +2047,23 @@ class AICandidateReviewInputBuilder:
             return True
         return len(surface) >= 6
 
+    def _is_manual_candidate(self, candidate: AICandidateInputCandidate) -> bool:
+        return candidate.surface.strip() in self.manual_terms
+
+    def _is_explicitly_protected_surface(self, surface: str) -> bool:
+        normalized = surface.strip()
+        return normalized in (
+            self.protected_phrases
+            | self.protected_singleton_terms
+            | self.contextual_protected_terms
+        )
+
     def _is_context_blocklisted_surface(self, surface: str) -> bool:
         normalized = surface.strip()
-        return normalized in self.CONTEXT_SURFACE_BLOCKLIST or (
-            normalized in self.contextual_merge_blocklist
+        return (
+            normalized in self.CONTEXT_SURFACE_BLOCKLIST
+            or normalized in self.contextual_merge_blocklist
+            or normalized in self.context_terms
         )
 
     def _is_hub_blocklisted_surface(self, surface: str) -> bool:
@@ -2129,7 +2202,11 @@ class AICandidateReviewInputBuilder:
     ) -> str:
         if "related_context_candidate" in relation_types or "related_context_candidate" in warnings:
             return "related_context_candidate"
-        if any(candidate.surface in self.CONTEXT_SURFACE_BLOCKLIST for candidate in candidates):
+        if any(
+            candidate.surface in self.CONTEXT_SURFACE_BLOCKLIST
+            or candidate.surface in self.context_terms
+            for candidate in candidates
+        ):
             return "generic_context_word"
         return "context_role"
 
