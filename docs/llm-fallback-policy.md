@@ -28,7 +28,7 @@ LLM は補助に限定する。
 - merge queue の同義・表記ゆれ整理
 - テンプレート候補の提案
 - `unresolved` の抽出補助
-- `document_profile` の改善候補提案
+- `generated document_profile draft` の改善候補提案
 - 低 confidence 断片の局所補助
 - bootstrap candidate の説明補助
 
@@ -39,7 +39,7 @@ LLM は補助に限定する。
 - bootstrap 用 source 全文
 - split queue の自由整理
 - 承認済みデータの自動上書き
-- 正本 profile の自動変更
+- domain/base の正本 profile の自動変更
 - 人間承認なしの概念マージ
 - 人間承認なしのテンプレート追加
 
@@ -113,4 +113,4 @@ LLM 補助は `queue_handling_plans` と `llm_assist_payloads` を経由する�
 
 LLM 補助の結果も自動適用しない。人間承認前提で扱う。
 
-bootstrap candidate も同様で、draft JSON へ出すだけに留める。
+bootstrap candidate も同様で、`resources/profiles/generated/*.draft.json` を含む draft JSON へ出すだけに留める。

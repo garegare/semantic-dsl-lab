@@ -10,7 +10,7 @@ from semantic_dsl_lab.models.bootstrap import (
     TemplateCandidate,
 )
 from semantic_dsl_lab.models.concept import Concept, ConceptType
-from semantic_dsl_lab.models.profile import DocumentProfile, FragmentRule, TargetLayer
+from semantic_dsl_lab.models.profile import BaseLayeredProfile, FragmentRule, TargetLayer
 from semantic_dsl_lab.models.result_type import ResultType
 from semantic_dsl_lab.models.template import (
     TemplateConstraint,
@@ -166,10 +166,10 @@ class ApprovedResourceApplyService:
 
     def _apply_document_profile(
         self,
-        profile: DocumentProfile,
+        profile: BaseLayeredProfile,
         candidates: list[ProfileRuleCandidate],
         result: ApplyResult,
-    ) -> DocumentProfile:
+    ) -> BaseLayeredProfile:
         merged = profile.model_copy(deep=True)
         existing_rule_ids = {rule.rule_id for rule in merged.rules}
         existing_patterns = {(rule.pattern, rule.effect) for rule in merged.rules}

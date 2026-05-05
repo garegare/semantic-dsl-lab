@@ -11,7 +11,7 @@ from semantic_dsl_lab.models.bootstrap import (
     TemplateCandidate,
 )
 from semantic_dsl_lab.models.concept import Concept, ConceptType
-from semantic_dsl_lab.models.profile import DocumentProfile, FragmentRule, TargetLayer
+from semantic_dsl_lab.models.profile import BaseLayeredProfile, FragmentRule, TargetLayer
 from semantic_dsl_lab.models.result_type import ResultType
 from semantic_dsl_lab.models.template import (
     TemplateConstraint,
@@ -206,10 +206,10 @@ class BootstrapDraftCompiler:
 
     def _compile_document_profile(
         self,
-        approved_document_profile: DocumentProfile,
+        approved_document_profile: BaseLayeredProfile,
         profile_rule_candidates: list[ProfileRuleCandidate],
         include_statuses: set[str],
-    ) -> tuple[DocumentProfile, list[str]]:
+    ) -> tuple[BaseLayeredProfile, list[str]]:
         merged_profile = approved_document_profile.model_copy(deep=True)
         existing_rule_ids = {rule.rule_id for rule in merged_profile.rules}
         existing_patterns = {(rule.pattern, rule.effect) for rule in merged_profile.rules}
@@ -268,7 +268,7 @@ class BootstrapDraftCompiler:
         )
         approved_document_profile = self.profile_repository.load_document(
             document_profile_path
-            or RESOURCES_DIR / "profiles" / "login_document_profile.json"
+            or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
         )
         (
             concept_candidates,

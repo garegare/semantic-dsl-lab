@@ -154,7 +154,8 @@ bootstrap candidates
 - `DocumentParserService`: `SourceArtifact -> ExtractedDocument -> DocumentBlock` の正規化境界を担当する
   format ごとの route registry を持ち、`markdown` / `plain_text` / `docx` などを extractor + canonicalizer の組で差し替え可能にする
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
-- `FragmentService`: `base_profile` と `document_profile` から `RawFragment` / `AnalysisFragment` を作る
+- `FragmentService`: `base_profile` と effective profile から `RawFragment` / `AnalysisFragment` を作る
+  effective profile は `base -> domain -> document/generated` の継承を `EffectiveProfileService` で解決してから使う
   `fragment_id` は downstream 参照用 ID としつつ、`content_key` / `location_key` / `fragment_key` / `source_fingerprint` を同時に付与する
   `fragment_revision` / `lineage_id` / `previous_fragment_revision` / `previous_source_fingerprint` / `diff_status` を持てるようにし、差分解析では lineage を継承する
   `fragment_key` は再照合用、`source_fingerprint` は本文完全一致判定用で、章移動だけでは変わらない
@@ -228,6 +229,7 @@ bootstrap candidates
 - `ParseResult` の shape は backend で変えない。`tokens` は backend 依存でも、`chunks` / `shallow_roles` は常に同じ DTO として返す。
 - `include-candidates` は検証用途に限る。candidate status を temporary resource に混ぜても approved resource へ反映した扱いにしない。
 - generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
+- profile resource は `resources/profiles/base_profile.json`、`resources/profiles/domains/*.json`、`resources/profiles/documents/*.json`、`resources/profiles/generated/*.draft.json` に分ける
 - approved resource への実書き込みは dry-run 既定の `apply-approved` からだけ行い、`--write` を付けたときだけファイルを更新する。
 - bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
 - `resources/normalization/*.json` は surface 置換ではなく cross-layer 名寄せ cluster として扱い、action / result の bridge はここで管理する。
@@ -253,7 +255,7 @@ bootstrap candidates
 - `split` queue は同義 merge 判定ではなく、representative + separate を deterministic compile する標準フローとして扱う
 - `context` / `suppressed` / `product_conflict` / `manual` は LLM 対象外にし、manual は最終避難先として極小化する
 - `subspan_candidate` / `granularity_candidate` / generic warning を持つ候補が merge に入った場合は、自動統合を抑止して `needs_human_review` へ倒す
-- 文脈語の merge 抑止語彙は service に直書きせず、`document_profile.ai_candidate_review.contextual_merge_blocklist` で管理する。singleton/context 再分類の protected 回避や mixed batch の hub/context 分離でも同じ設定を使う
+- 文脈語の merge 抑止語彙は service に直書きせず、effective profile の `context_terms` / `suppressed_terms` / `manual_terms` から導出する。`contextual_merge_blocklist` は互換維持用の deprecated field としてのみ扱う
 - warning がある候補は削除根拠ではなく review 補助として `review_notes` に残す
 
 ## AI候補整理 runner

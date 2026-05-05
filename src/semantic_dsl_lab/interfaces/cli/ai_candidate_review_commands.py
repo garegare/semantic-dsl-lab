@@ -19,6 +19,7 @@ from semantic_dsl_lab.services.ai_candidate_split_suggestion_compiler import (
 from semantic_dsl_lab.services.ai_candidate_suggestion_repair_service import (
     AICandidateSuggestionRepairService,
 )
+from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
 
 
 def run_ai_candidate_review_command(args: object) -> None:
@@ -52,12 +53,19 @@ def run_ai_candidate_review_command(args: object) -> None:
     else:
         raise SystemExit(f"unsupported backend: {backend_name}")
 
-    document_profile = ProfileRepository().load_document(
-        Path(_required_arg(args, "document_profile", "run-ai-candidate-review"))
+    profile_repository = ProfileRepository()
+    document_profile_path = Path(
+        _required_arg(args, "document_profile", "run-ai-candidate-review")
+    )
+    base_profile_path = Path(_required_arg(args, "base_profile", "run-ai-candidate-review"))
+    base_profile = profile_repository.load_base(base_profile_path)
+    effective_profile = EffectiveProfileService(profile_repository).resolve(
+        base_profile=base_profile,
+        profile_path=document_profile_path,
     )
     repair_service = AICandidateSuggestionRepairService(
         contextual_merge_blocklist=list(
-            document_profile.ai_candidate_review.contextual_merge_blocklist
+            effective_profile.ai_candidate_review.contextual_merge_blocklist
         )
     )
 

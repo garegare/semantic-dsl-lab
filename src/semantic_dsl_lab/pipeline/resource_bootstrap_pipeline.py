@@ -14,6 +14,7 @@ from semantic_dsl_lab.services.bootstrap_review_service import BootstrapReviewSe
 from semantic_dsl_lab.services.candidate_similarity_service import CandidateSimilarityService
 from semantic_dsl_lab.services.concept_candidate_extractor import ConceptCandidateExtractor
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
+from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.profile_candidate_extractor import ProfileCandidateExtractor
@@ -31,6 +32,7 @@ class ResourceBootstrapPipeline:
         self.result_repository = ResultRepository()
         self.template_repository = TemplateRepository()
         self.profile_repository = ProfileRepository()
+        self.effective_profile_service = EffectiveProfileService(self.profile_repository)
 
         self.document_parser_service = DocumentParserService()
         self.fragment_service = FragmentService()
@@ -77,9 +79,12 @@ class ResourceBootstrapPipeline:
         concept_candidate_extractor = ConceptCandidateExtractor(
             concept_seed_entries=concept_seed_entries
         )
-        document_profile = self.profile_repository.load_document(
-            document_profile_path
-            or RESOURCES_DIR / "profiles" / "login_document_profile.json"
+        effective_profile = self.effective_profile_service.resolve(
+            base_profile=base_profile,
+            profile_path=(
+                document_profile_path
+                or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+            ),
         )
 
         document_parse_result = self.document_parser_service.parse(
@@ -89,7 +94,7 @@ class ResourceBootstrapPipeline:
         raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
             parse_result=document_parse_result,
             base_profile=base_profile,
-            document_profile=document_profile,
+            document_profile=effective_profile,
         )
         parsed_fragments = {
             fragment.fragment_id: self.parse_service.parse(fragment)
@@ -128,7 +133,7 @@ class ResourceBootstrapPipeline:
         )
         ai_review_artifacts = AICandidateReviewInputBuilder(
             contextual_merge_blocklist=list(
-                document_profile.ai_candidate_review.contextual_merge_blocklist
+                effective_profile.ai_candidate_review.contextual_merge_blocklist
             )
         ).build_review_artifacts(
             concept_candidates=concept_candidates,

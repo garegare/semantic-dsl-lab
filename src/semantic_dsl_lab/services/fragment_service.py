@@ -8,7 +8,12 @@ from semantic_dsl_lab.models.fragment import (
     RawFragment,
     Span,
 )
-from semantic_dsl_lab.models.profile import BaseProfile, DocumentProfile, FragmentRule
+from semantic_dsl_lab.models.profile import (
+    BaseLayeredProfile,
+    BaseProfile,
+    EffectiveProfile,
+    FragmentRule,
+)
 from semantic_dsl_lab.services.fragment_identity_service import FragmentIdentityService
 
 
@@ -29,7 +34,7 @@ class FragmentService:
     @staticmethod
     def _resolve_document_block_rules(
         base_profile: BaseProfile,
-        document_profile: DocumentProfile,
+        document_profile: BaseLayeredProfile | EffectiveProfile,
     ) -> list[FragmentRule]:
         """document_block 層向け rule を優先度順に解決する。"""
         active_rules = {
@@ -52,7 +57,7 @@ class FragmentService:
     @staticmethod
     def _resolve_fragment_rules(
         base_profile: BaseProfile,
-        document_profile: DocumentProfile,
+        document_profile: BaseLayeredProfile | EffectiveProfile,
     ) -> list[FragmentRule]:
         """raw_fragment 層向け rule を優先度順に解決する。"""
         active_rules = {
@@ -174,7 +179,7 @@ class FragmentService:
         self,
         parse_result: DocumentParseResult,
         base_profile: BaseProfile,
-        document_profile: DocumentProfile,
+        document_profile: BaseLayeredProfile | EffectiveProfile,
     ) -> tuple[list[RawFragment], list[AnalysisFragment]]:
         """DocumentParseResult を raw / analysis fragment に変換する。"""
         raw_fragments: list[RawFragment] = []

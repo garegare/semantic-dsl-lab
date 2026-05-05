@@ -31,6 +31,7 @@ from semantic_dsl_lab.services.confidence_service import ConfidenceService
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.document_validation_service import DocumentValidationService
 from semantic_dsl_lab.services.dsl_renderer_service import DslRendererService
+from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
 from semantic_dsl_lab.services.link_review_service import LinkReviewService
@@ -98,6 +99,7 @@ class ExtractionPipeline:
         self.result_repository = ResultRepository()
         self.template_repository = TemplateRepository()
         self.profile_repository = ProfileRepository()
+        self.effective_profile_service = EffectiveProfileService(self.profile_repository)
 
         self.document_parser_service = DocumentParserService()
         self.document_validation_service = DocumentValidationService()
@@ -145,9 +147,12 @@ class ExtractionPipeline:
         base_profile = self.profile_repository.load_base(
             base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json"
         )
-        document_profile = self.profile_repository.load_document(
-            document_profile_path
-            or RESOURCES_DIR / "profiles" / "login_document_profile.json"
+        effective_profile = self.effective_profile_service.resolve(
+            base_profile=base_profile,
+            profile_path=(
+                document_profile_path
+                or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+            ),
         )
 
         document_parse_result = self.document_parser_service.parse(
@@ -160,7 +165,7 @@ class ExtractionPipeline:
         raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
             parse_result=document_parse_result,
             base_profile=base_profile,
-            document_profile=document_profile,
+            document_profile=effective_profile,
         )
         fragment_validation_reports = self.fragment_validation_service.validate(
             analysis_fragments=analysis_fragments,

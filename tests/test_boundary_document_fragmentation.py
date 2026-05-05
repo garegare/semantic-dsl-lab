@@ -150,7 +150,7 @@ def test_boundary_document_builds_table_and_heading_context_graphs() -> None:
     profile_repository = ProfileRepository()
     base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
     document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "login_document_profile.json"
+        RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
     )
     parse_result = DocumentParserService().parse(source_ref="S1", source_text=source_text)
     _, analysis_fragments = FragmentService().create_fragments(

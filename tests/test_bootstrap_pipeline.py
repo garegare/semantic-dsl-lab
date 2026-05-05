@@ -28,7 +28,7 @@ def _build_analysis_fragments(
 ) -> tuple[list[DocumentBlock], list[AnalysisFragment]]:
     parse_result = DocumentParserService().parse(source_ref="S1", source_text=markdown)
     base_profile_path = RESOURCES_DIR / "profiles" / "base_profile.json"
-    document_profile_path = RESOURCES_DIR / "profiles" / "login_document_profile.json"
+    document_profile_path = RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
     repository = ProfileRepository()
     _raw_fragments, analysis_fragments = FragmentService().create_fragments(
         parse_result=parse_result,

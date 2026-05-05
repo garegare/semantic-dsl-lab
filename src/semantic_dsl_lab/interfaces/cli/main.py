@@ -11,6 +11,10 @@ from semantic_dsl_lab.interfaces.cli.ai_candidate_review_commands import (
     compile_split_suggestions_command,
     run_ai_candidate_review_command,
 )
+from semantic_dsl_lab.interfaces.cli.profile_commands import (
+    bootstrap_profile_command,
+    validate_profiles_command,
+)
 from semantic_dsl_lab.models.bootstrap import (
     AICandidateManualReviewItem,
     AICandidateReviewInput,
@@ -37,6 +41,7 @@ from semantic_dsl_lab.services.approved_resource_apply_service import (
 )
 from semantic_dsl_lab.services.bootstrap_draft_compiler import BootstrapDraftCompiler
 from semantic_dsl_lab.services.draft_evaluation_service import DraftEvaluationService
+from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
 
 
 def _load_source_text(value: str) -> tuple[str, str]:
@@ -259,6 +264,7 @@ def main() -> None:
         choices=[
             "extract",
             "bootstrap",
+            "bootstrap-profile",
             "compile-draft",
             "evaluate-draft",
             "apply-approved",
@@ -266,6 +272,7 @@ def main() -> None:
             "compile-split-suggestions",
             "run-ai-candidate-review",
             "validate-ai-suggestions",
+            "validate-profiles",
             "diff-documents",
         ],
     )
@@ -276,7 +283,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--document-profile",
-        default=str(RESOURCES_DIR / "profiles" / "login_document_profile.json"),
+        default=str(RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"),
     )
     parser.add_argument(
         "--concepts",
@@ -296,6 +303,9 @@ def main() -> None:
     )
     parser.add_argument("--bootstrap-dir")
     parser.add_argument("--output-dir")
+    parser.add_argument("--profiles-root")
+    parser.add_argument("--domain-profile")
+    parser.add_argument("--document-profile-output")
     parser.add_argument("--tmp-resource-dir")
     parser.add_argument("--old")
     parser.add_argument("--new")
@@ -403,11 +413,16 @@ def main() -> None:
         concept_candidates, review_items, candidate_similarities, candidate_similarity_groups = (
             _load_bootstrap_review_inputs(Path(args.bootstrap_dir))
         )
-        document_profile = ProfileRepository().load_document(Path(args.document_profile))
+        profile_repository = ProfileRepository()
+        base_profile = profile_repository.load_base(Path(args.base_profile))
+        effective_profile = EffectiveProfileService(profile_repository).resolve(
+            base_profile=base_profile,
+            profile_path=Path(args.document_profile),
+        )
         review_artifacts = AICandidateReviewInputBuilder(
             max_candidates_per_input=args.max_candidates_per_input,
             contextual_merge_blocklist=list(
-                document_profile.ai_candidate_review.contextual_merge_blocklist
+                effective_profile.ai_candidate_review.contextual_merge_blocklist
             ),
         ).build_review_artifacts(
             concept_candidates=concept_candidates,
@@ -585,6 +600,14 @@ def main() -> None:
 
     if args.command == "compile-split-suggestions":
         compile_split_suggestions_command(args)
+        return
+
+    if args.command == "bootstrap-profile":
+        bootstrap_profile_command(args)
+        return
+
+    if args.command == "validate-profiles":
+        validate_profiles_command(args)
         return
 
     bootstrap_pipeline = ResourceBootstrapPipeline()

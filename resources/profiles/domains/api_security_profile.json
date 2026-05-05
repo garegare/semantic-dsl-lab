@@ -1,0 +1,26 @@
+{
+  "profile_id": "api_security_profile",
+  "profile_type": "domain",
+  "extends": "base_profile",
+  "rules": [],
+  "ai_candidate_review": {
+    "protected_phrases": {
+      "add": [
+        "API 資格情報",
+        "認証資格情報",
+        "personal access token",
+        "GITHUB_TOKEN"
+      ],
+      "remove": []
+    },
+    "manual_terms": {
+      "add": [
+        "IAM",
+        "ID"
+      ],
+      "remove": []
+    }
+  },
+  "status": "draft",
+  "version": "2026-05-05"
+}

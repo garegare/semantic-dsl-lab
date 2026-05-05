@@ -17,7 +17,7 @@ def create_fragments(source_text: str) -> tuple[list[RawFragment], list[Analysis
     profile_repository = ProfileRepository()
     base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
     document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "login_document_profile.json"
+        RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
     )
     parse_result = DocumentParserService().parse(source_ref="S1", source_text=source_text)
     return FragmentService().create_fragments(
@@ -100,7 +100,7 @@ def test_candidate_graph_exposes_table_header_context_slots() -> None:
     profile_repository = ProfileRepository()
     base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
     document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "login_document_profile.json"
+        RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
     )
     parse_result = DocumentParserService().parse(
         source_ref="S1",

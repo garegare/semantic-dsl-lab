@@ -1,6 +1,6 @@
 {
-  "profile_id": "login-spec-profile",
-  "profile_type": "document",
+  "profile_id": "login_spec_profile",
+  "profile_type": "domain",
   "extends": "base_profile",
   "rules": [
     {
@@ -22,15 +22,6 @@
       "confidence": 0.93
     }
   ],
-  "ai_candidate_review": {
-    "contextual_merge_blocklist": [
-      "コード",
-      "使用",
-      "スクリプト",
-      "セキュリティ",
-      "認証",
-      "ワークフロー"
-    ]
-  },
-  "status": "draft"
+  "status": "draft",
+  "version": "2026-05-05"
 }

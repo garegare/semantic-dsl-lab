@@ -103,7 +103,12 @@ semantic_dsl_lab/
           default_templates.json
         profiles/
           base_profile.json
-          login_document_profile.json
+          domains/
+            login_spec_profile.json
+          documents/
+            api_credential_security_test_profile.json
+          generated/
+            api_credential_security_test_profile.draft.json
         validations/
           login_validation_set.json
       tests/
@@ -160,7 +165,7 @@ JSONやファイルからリソースを読む層。
 純粋な業務ロジックを持つ層。
 
 - `fragment_service.py`
-  `base_profile` / `document_profile` を使って `raw_fragment` と `analysis_fragment` を生成
+  `base_profile` / effective profile を使って `raw_fragment` と `analysis_fragment` を生成
 - `parse_service.py`
   形態素解析・係り受け解析のアダプタ
 - `candidate_graph_service.py`
@@ -231,7 +236,9 @@ MVPでは CLI のみでよい。
 - result辞書
 - template定義
 - base_profile
+- domain_profile
 - document_profile
+- generated document_profile draft
 - validation set
 
 MVPでは repo 管理下のJSONで十分。
@@ -392,7 +399,8 @@ resources を作る。
 - default results
 - T001-T005 templates
 - base_profile
-- login document_profile
+- login domain_profile
+- generated document_profile draft
 
 ### Step 4
 

@@ -30,6 +30,7 @@ from semantic_dsl_lab.services.ai_candidate_review_input_builder import (
 from semantic_dsl_lab.services.ai_candidate_suggestion_repair_service import (
     AICandidateSuggestionRepairService,
 )
+from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
 
 ReviewQueue = Literal["default", "merge", "split", "all"]
 
@@ -45,6 +46,7 @@ class AICandidateReviewEvalService:
     ) -> None:
         self.bootstrap_pipeline = bootstrap_pipeline or ResourceBootstrapPipeline()
         self.profile_repository = profile_repository or ProfileRepository()
+        self.effective_profile_service = EffectiveProfileService(self.profile_repository)
 
     def run(
         self,
@@ -69,7 +71,8 @@ class AICandidateReviewEvalService:
         source_text = source_path.read_text(encoding="utf-8")
         prompt_path = prompt_path or Path("prompts/ai_candidate_review_prompt.md")
         document_profile_path = (
-            document_profile_path or RESOURCES_DIR / "profiles" / "login_document_profile.json"
+            document_profile_path
+            or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
         )
         base_profile_path = base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json"
         concepts_path = concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json"
@@ -93,11 +96,15 @@ class AICandidateReviewEvalService:
             output_dir=bootstrap_dir,
         )
 
-        document_profile = self.profile_repository.load_document(document_profile_path)
+        base_profile = self.profile_repository.load_base(base_profile_path)
+        effective_profile = self.effective_profile_service.resolve(
+            base_profile=base_profile,
+            profile_path=document_profile_path,
+        )
         review_artifacts = AICandidateReviewInputBuilder(
             max_candidates_per_input=max_candidates_per_input,
             contextual_merge_blocklist=list(
-                document_profile.ai_candidate_review.contextual_merge_blocklist
+                effective_profile.ai_candidate_review.contextual_merge_blocklist
             ),
         ).build_review_artifacts(
             concept_candidates=bootstrap_result.concept_candidates,
@@ -111,7 +118,7 @@ class AICandidateReviewEvalService:
         prompt_template = prompt_path.read_text(encoding="utf-8")
         repair_service = AICandidateSuggestionRepairService(
             contextual_merge_blocklist=list(
-                document_profile.ai_candidate_review.contextual_merge_blocklist
+                effective_profile.ai_candidate_review.contextual_merge_blocklist
             )
         )
         backend = self._build_backend(
