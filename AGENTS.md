@@ -78,7 +78,8 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - manual queue は最後の避難先として最小化する
 - `subspan_candidate` / `granularity_candidate` / generic warning を持つ候補は AI整理案で merge しても自動統合せず、`needs_human_review` に倒す
 - `concept_alias` / `concept_group` が separate 候補を持つ場合は `concept_split` へ補正し、representative が risky なら safer candidate へ差し替える
-- 文脈語の merge 抑止語彙は service に直書きせず、`document_profile.ai_candidate_review.contextual_merge_blocklist` に置く
+- 文脈語の merge 抑止語彙は service に直書きせず、profile 側の `context_terms` / `suppressed_terms` / `manual_terms` / `contextual_protected_terms` で管理する
+- `contextual_merge_blocklist` は既存互換のため読み込むが、新規設定では使わず deprecated 扱いに寄せる
 - 手動 LLM 出力サンプルでも `approved` は使わない
 - AI候補整理の `review_notes` は日本語で書かせる
 - LLMが `approved` を返しても `needs_review` として扱う
@@ -148,6 +149,8 @@ draft candidate を評価に使うときも、まず temporary resource へ comp
 - profile rule は人間承認なしで自動適用しない
 - `profile_improvement_candidates` は候補であり、正本 profile ではない
 - bootstrap candidate は人間承認前提の draft として扱う
+- generated profile draft は AI/機械生成候補であり、人が削る前提で扱う
+- document profile は本解析用の人確認済み profile として扱う
 - AI候補整理の出力は JSON only に限定し、Markdown やコードフェンスを混ぜさせない
 - AI候補整理の `source_candidate_ids` は入力 `candidates[*].candidate_id` のみに限定する
 - AI候補整理の `review_notes` は日本語で残し、判断理由を evidence と切り分ける
@@ -197,3 +200,6 @@ python scripts/check_dependency_policy.py
 - `README.md` は入口専用に保つ
 - 詳細仕様は `docs/` に寄せる
 - 新しい依存や fallback 方針の変更が入ったら、関連 docs も同時に更新する
+- Profile運用は `bootstrap-profile` で generated draft を作成し、人が削った後に document profile へ反映する。再利用する語だけ `promote-profile-terms` で domain profile へ昇格する
+- base profile は汎用構造ルールだけを置き、domain/base を AI が直接更新しない
+- Profile 種別は `base=全文書共通で用語リストは原則置かない`、`domain=複数文書で再利用できるドメイン語・ルール`、`document=特定文書の approved profile`、`generated=AI/機械生成 draft` として扱う

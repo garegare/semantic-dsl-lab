@@ -49,8 +49,12 @@ def bootstrap_profile_command(args: object) -> None:
         json.dumps(
             {
                 "profile_id": generated_profile.profile_id,
+                "profile_type": generated_profile.profile_type,
+                "status": generated_profile.status,
                 "extends": generated_profile.extends,
+                "source_profile_ids": [generated_profile.extends, generated_profile.profile_id],
                 "target_document": generated_profile.target_document,
+                "output_path": str(output_path),
                 "protected_phrases": len(suggestions.protected_phrases),
                 "context_terms": len(suggestions.context_terms),
                 "suppressed_terms": len(suggestions.suppressed_terms),
@@ -92,12 +96,36 @@ def promote_profile_terms_command(args: object) -> None:
     target_profile = profile_repository.load_resolvable(target_profile_path)
     if target_profile.profile_type != "domain":
         raise SystemExit("--target-domain-profile must point to a domain profile")
+    warnings: list[str] = []
+    if source_profile.profile_type not in {"document", "generated"}:
+        warnings.append(
+            "source profile should usually be document/generated for term promotion"
+        )
 
     promoted, missing = _promote_terms(
         source_profile=source_profile,
         target_profile=target_profile,
         term_type=term_type,
         terms=terms,
+    )
+    summary_path = _promotion_summary_path(args, target_profile_path)
+    summary_payload = {
+        "dry_run": not bool(getattr(args, "write", False)),
+        "source_profile": str(source_profile_path),
+        "source_profile_type": source_profile.profile_type,
+        "target_domain_profile": str(target_profile_path),
+        "target_profile_type": target_profile.profile_type,
+        "term_type": term_type,
+        "requested_terms": terms,
+        "promoted_terms": promoted,
+        "missing_terms": missing,
+        "warnings": warnings,
+        "target_terms_after": list(getattr(target_profile.ai_candidate_review, term_type).add),
+    }
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(
+        json.dumps(summary_payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
     )
     if getattr(args, "write", False):
         target_profile_path.write_text(
@@ -112,6 +140,11 @@ def promote_profile_terms_command(args: object) -> None:
     print(f"- term_type: {term_type}")
     print(f"- promoted: {len(promoted)}")
     print(f"- missing_in_source: {len(missing)}")
+    print(f"- summary_json: {summary_path}")
+    if warnings:
+        print("- warnings:")
+        for warning in warnings:
+            print(f"  - {warning}")
     if promoted:
         print("- promoted_terms:")
         for term in promoted:
@@ -148,6 +181,13 @@ def _promote_terms(
 
 def _parse_terms(value: str) -> list[str]:
     return _dedupe_preserve([term.strip() for term in value.split(",") if term.strip()])
+
+
+def _promotion_summary_path(args: object, target_profile_path: Path) -> Path:
+    output_dir = getattr(args, "output_dir", None)
+    if output_dir:
+        return Path(output_dir) / "profile_term_promotion_summary.json"
+    return target_profile_path.parent / "profile_term_promotion_summary.json"
 
 
 def _dedupe_preserve(values: list[str]) -> list[str]:

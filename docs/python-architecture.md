@@ -247,13 +247,33 @@ MVPでは repo 管理下のJSONで十分。
 Profile の CLI 運用例:
 
 - `bootstrap-profile`
-  対象文書から `document_profile.draft.json` と `profile_term_suggestions.json` を生成する
+  対象文書から generated `document_profile.draft.json` と `profile_term_suggestions.json` を生成する
 - `validate-profiles`
-  deprecated field や profile 配置の warning を確認する
+  deprecated field、extends、profile 配置の warning/error を確認する
 - `promote-profile-terms`
-  document/generated profile から selected term を domain profile へ昇格する
+  document/generated profile から selected term を domain profile へ昇格する。既定は dry-run
 - `apply-approved --write`
   approved な profile rule と profile term settings を正本へ反映する
+
+Profile 運用の基本フロー:
+
+1. `bootstrap-profile` で generated draft を作る
+2. 人が generated draft を削る
+3. 本解析用に `documents/*.json` へ反映する
+4. 再利用する語だけ `promote-profile-terms` で domain profile に昇格する
+5. base profile は汎用構造ルールだけを保つ
+6. domain/base を AI が直接更新しない
+
+Profile 種別の扱い:
+
+- `base`
+  全文書共通。用語リストは原則置かない
+- `domain`
+  複数文書で再利用できるドメイン語・ルール
+- `document`
+  特定文書の approved profile。本解析で使う
+- `generated`
+  AI/機械生成 draft。人が削る前提で、本解析の正本ではない
 
 ## 依存方向
 

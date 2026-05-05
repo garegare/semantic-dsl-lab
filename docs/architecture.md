@@ -231,6 +231,8 @@ bootstrap candidates
 - `include-candidates` は検証用途に限る。candidate status を temporary resource に混ぜても approved resource へ反映した扱いにしない。
 - generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
 - profile resource は `resources/profiles/base_profile.json`、`resources/profiles/domains/*.json`、`resources/profiles/documents/*.json`、`resources/profiles/generated/*.draft.json` に分ける
+- `resources/profiles/generated/*.draft.json` は AI/機械生成の候補であり、人が削る前提の検証用とする。`status` は `draft` を基本とし、本解析の正本としては原則使わない
+- `resources/profiles/documents/*.json` は人確認済みの document profile とし、本解析ではこちらを優先して使う。`status=draft` のまま使う場合も、検証用の明示指定として扱う
 - approved resource への実書き込みは dry-run 既定の `apply-approved` からだけ行い、`--write` を付けたときだけファイルを更新する。
 - generated profile draft の最低限フローは `bootstrap-profile` → 人間確認 → `promote-profile-terms` → `apply-approved --write` とする
 - bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
@@ -241,10 +243,19 @@ bootstrap candidates
 
 典型的な profile 運用は次の順で行う。
 
-1. `bootstrap-profile` で対象文書から `document_profile.draft.json` と `profile_term_suggestions.json` を作る
-2. 人間が draft の不要語やカテゴリを削る
-3. 再利用したい語だけ `promote-profile-terms` で `domains/*.json` へ昇格する
-4. `apply-approved --write` で approved な profile rule / profile term diff を正本へ反映する
+1. `bootstrap-profile` で対象文書から generated draft と `profile_term_suggestions.json` を作る
+2. 人間が generated draft の不要語やカテゴリを削る
+3. 本解析で使う内容を `resources/profiles/documents/*.json` へ反映する
+4. 再利用したい語だけ `promote-profile-terms` で `domains/*.json` へ昇格する
+5. `apply-approved --write` で approved な profile rule / profile term diff を正本へ反映する
+
+運用上の原則:
+
+- base profile は汎用構造ルールだけを置き、用語リストは原則置かない
+- domain/base を AI が直接更新しない
+- generated draft をそのまま本解析へ使う場合は検証用と明示する
+- `contextual_merge_blocklist` は既存互換のため読み込むが、新規設定では使わない
+- effective profile では `context_terms` / `suppressed_terms` / `manual_terms` / `contextual_protected_terms` と合わせて merge 抑止語彙へ畳み込む
 
 CLI 例:
 

@@ -27,6 +27,7 @@ from semantic_dsl_lab.models.bootstrap import (
     ConceptCandidate,
     DraftEvaluationResult,
 )
+from semantic_dsl_lab.models.profile import EffectiveProfile
 from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
@@ -204,7 +205,7 @@ def _build_ai_review_input_summary(
     singleton_candidate_items: list[AICandidateManualReviewItem],
     manual_review_items: list[AICandidateManualReviewItem],
     skipped_items: list[AICandidateReviewSkippedItem],
-) -> dict[str, int | dict[str, int]]:
+) -> dict[str, object]:
     queue_counts = _reason_counts(
         [item.queue_type or "unknown" for item in review_inputs]
         + [item.queue_type for item in context_review_items]
@@ -257,6 +258,17 @@ def _print_ai_suggestion_validation_summary(summary: Mapping[str, object]) -> No
     print(f"- empty_suggestion_batches: {summary.get('empty_suggestion_batches', 0)}")
     print(f"- accepted_suggestions: {summary.get('accepted_suggestions', 0)}")
     print(f"- invalid_items: {summary.get('invalid_items', 0)}")
+
+
+def _effective_profile_summary(effective_profile: EffectiveProfile) -> dict[str, object]:
+    return {
+        "effective_profile_id": effective_profile.profile_id,
+        "source_profile_ids": list(effective_profile.source_profile_ids),
+        "protected_phrases": len(effective_profile.ai_candidate_review.protected_phrases),
+        "context_terms": len(effective_profile.ai_candidate_review.context_terms),
+        "suppressed_terms": len(effective_profile.ai_candidate_review.suppressed_terms),
+        "manual_terms": len(effective_profile.ai_candidate_review.manual_terms),
+    }
 
 
 def main() -> None:
@@ -567,6 +579,7 @@ def main() -> None:
             manual_review_items=review_artifacts.ai_manual_review_items,
             skipped_items=review_artifacts.ai_review_input_skipped,
         )
+        summary["effective_profile"] = _effective_profile_summary(effective_profile)
         (output_dir / "ai_review_input_summary.json").write_text(
             json.dumps(summary, ensure_ascii=False, indent=2),
             encoding="utf-8",

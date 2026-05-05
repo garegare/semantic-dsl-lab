@@ -257,8 +257,11 @@ def test_build_ai_review_input_cli_uses_profile_contextual_merge_blocklist(
     manual_items = json.loads(
         (output_dir / "ai_manual_review_items.json").read_text(encoding="utf-8")
     )
+    summary = json.loads((output_dir / "ai_review_input_summary.json").read_text(encoding="utf-8"))
     assert [item["candidates"][0]["surface"] for item in context_items] == ["認証"]
     assert manual_items == []
+    assert summary["effective_profile"]["effective_profile_id"] == "doc"
+    assert summary["effective_profile"]["source_profile_ids"] == ["base_profile", "doc"]
 
 
 def test_build_ai_review_input_summary_counts_unique_skipped_candidates(
@@ -1378,3 +1381,160 @@ def test_run_ai_candidate_review_cli_uses_profile_contextual_merge_blocklist(
     assert "_semantic_guard_flags" not in suggestion
     assert validation_summary["context_merge_rewrites"] == 1
     assert validation_summary["raw_notes_preserved"] == 1
+
+
+def test_run_ai_candidate_review_cli_works_without_base_profile_flag(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    document_profile_path = tmp_path / "document_profile.json"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "token",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        }
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    document_profile_path.write_text(
+        json.dumps(
+            {
+                "profile_id": "doc",
+                "profile_type": "document",
+                "extends": "base_profile",
+                "target_document": "docs/example.md",
+                "rules": [],
+                "status": "draft",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--document-profile",
+            str(document_profile_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+        ],
+    )
+
+    main()
+
+    assert (output_dir / "ai_llm_run_summary.json").exists()
+
+
+def test_run_ai_candidate_review_cli_uses_explicit_base_profile(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    review_input_path = tmp_path / "ai_review_inputs.json"
+    prompt_path = tmp_path / "prompt.md"
+    base_profile_path = tmp_path / "base_profile.json"
+    document_profile_path = tmp_path / "document_profile.json"
+    output_dir = tmp_path / "ai-review-run"
+    review_input_path.write_text(
+        json.dumps(
+            [
+                {
+                    "input_id": "AIRI-001",
+                    "group_id": "CSG-001",
+                    "task": "task",
+                    "candidates": [
+                        {
+                            "candidate_id": "CC-001",
+                            "surface": "token",
+                            "suggested_concept_id": "C_TOKEN",
+                            "suggested_type": "entity",
+                        }
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    base_profile_path.write_text(
+        json.dumps(
+            {
+                "profile_id": "custom_base",
+                "profile_type": "base",
+                "rules": [],
+                "status": "approved",
+                "version": "v1",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    document_profile_path.write_text(
+        json.dumps(
+            {
+                "profile_id": "doc",
+                "profile_type": "document",
+                "extends": "custom_base",
+                "target_document": "docs/example.md",
+                "rules": [],
+                "status": "draft",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    prompt_path.write_text("Prompt\n\n{{INPUT_JSON}}", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "run-ai-candidate-review",
+            "--review-input-file",
+            str(review_input_path),
+            "--base-profile",
+            str(base_profile_path),
+            "--document-profile",
+            str(document_profile_path),
+            "--prompt-file",
+            str(prompt_path),
+            "--backend",
+            "mock",
+            "--output-dir",
+            str(output_dir),
+        ],
+    )
+
+    main()
+
+    assert (output_dir / "ai_llm_run_summary.json").exists()

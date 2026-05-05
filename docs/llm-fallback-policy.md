@@ -114,3 +114,11 @@ LLM 補助は `queue_handling_plans` と `llm_assist_payloads` を経由する�
 LLM 補助の結果も自動適用しない。人間承認前提で扱う。
 
 bootstrap candidate も同様で、`resources/profiles/generated/*.draft.json` を含む draft JSON へ出すだけに留める。
+
+## contextual_merge_blocklist の互換扱い
+
+`contextual_merge_blocklist` は既存互換のため読み込みを続けるが、新規設定では使わない。
+
+- effective profile では `context_terms` / `suppressed_terms` / `manual_terms` / `contextual_protected_terms` と合わせて merge 抑止語彙へ畳み込む
+- 新規 profile では `contextual_merge_blocklist` ではなく term category を使う
+- 将来的には deprecated field として段階的に縮退させる

@@ -2,6 +2,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
+from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.bootstrap import (
     AICandidateReviewInput,
     AICandidateSuggestionBatch,
@@ -57,7 +58,10 @@ def run_ai_candidate_review_command(args: object) -> None:
     document_profile_path = Path(
         _required_arg(args, "document_profile", "run-ai-candidate-review")
     )
-    base_profile_path = Path(_required_arg(args, "base_profile", "run-ai-candidate-review"))
+    base_profile_path = Path(
+        getattr(args, "base_profile", None)
+        or RESOURCES_DIR / "profiles" / "base_profile.json"
+    )
     base_profile = profile_repository.load_base(base_profile_path)
     effective_profile = EffectiveProfileService(profile_repository).resolve(
         base_profile=base_profile,
