@@ -69,12 +69,18 @@ class ModifierSlotService:
         text: str,
         concept_surface_to_id: dict[str, str],
         result_surface_to_id: dict[str, str],
-    ) -> list[ResolvedSlot]:
+        allowed_concept_ids: set[str] | None = None,
+    ) -> tuple[list[ResolvedSlot], list[str]]:
         slots: list[ResolvedSlot] = []
+        unresolved: list[str] = []
+        known_concept_ids = allowed_concept_ids or set(concept_surface_to_id.values())
 
         for rule in self.FIXED_RULES:
             matched_surface = next((surface for surface in rule.surfaces if surface in text), None)
             if matched_surface is None:
+                continue
+            if rule.value not in known_concept_ids:
+                unresolved.append(f"unresolved_modifier_concept:{rule.value}")
                 continue
             self._append_slot(
                 slots,
@@ -110,4 +116,4 @@ class ModifierSlotService:
                         "dynamic_surface_rule",
                     )
 
-        return slots
+        return slots, list(dict.fromkeys(unresolved))

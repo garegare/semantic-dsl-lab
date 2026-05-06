@@ -879,7 +879,11 @@ def test_seedless_bootstrap_review_items_deprioritize_weak_and_partial_concepts(
     }
     candidate_by_surface = {candidate.surface: candidate for candidate in result.concept_candidates}
 
-    assert "API" not in candidate_by_surface
+    assert 34 <= candidate_by_surface["API"].review_priority <= 40
+    assert (
+        candidate_by_surface["API"].parent_candidate_id
+        == candidate_by_surface["API 資格情報"].candidate_id
+    )
     assert (
         candidate_by_surface["セキュリティ"].parent_candidate_id
         == candidate_by_surface["セキュリティ 設定"].candidate_id
@@ -898,6 +902,9 @@ def test_seedless_bootstrap_review_items_deprioritize_weak_and_partial_concepts(
         candidate_by_surface["access token"].review_priority
         <= candidate_by_surface["personal access token"].review_priority - 10
     )
+    assert review_rank_by_id[candidate_by_surface["API"].candidate_id] > review_rank_by_id[
+        candidate_by_surface["認証資格情報"].candidate_id
+    ]
     assert review_rank_by_id[candidate_by_surface["セキュリティ"].candidate_id] > review_rank_by_id[
         candidate_by_surface["セキュリティ 設定"].candidate_id
     ]
@@ -957,7 +964,11 @@ def test_seedless_bootstrap_keeps_major_candidates_and_review_items() -> None:
         warning.warning_label in {"heading_sentence_candidate", "long_heading_candidate"}
         for warning in candidate_by_surface["認証資格情報を安全に保管する"].warnings
     )
-    assert "API" not in candidate_by_surface
+    assert "API" in candidate_by_surface
+    assert any(
+        warning.warning_label in {"weak_context_word", "weak_standalone_candidate"}
+        for warning in candidate_by_surface["API"].warnings
+    )
     assert (
         candidate_by_surface["App"].parent_candidate_id
         == candidate_by_surface["GitHub App"].candidate_id

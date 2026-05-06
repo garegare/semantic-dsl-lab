@@ -167,6 +167,7 @@ class CandidateGraphService:
         concepts: list[Concept],
         results: list[ResultType],
         document_blocks: list[DocumentBlock] | None = None,
+        allowed_concept_ids: set[str] | None = None,
     ) -> CandidateGraph:
         """断片から template 判定用の中間表現を作る。"""
         text = fragment.text
@@ -289,7 +290,13 @@ class CandidateGraphService:
                 node_index += 1
 
         # resolved slot は AST 化で直接使う確定候補を入れる。
-        for slot in self.modifier_slot_service.extract(text, concept_map, result_map):
+        modifier_slots, modifier_unresolved = self.modifier_slot_service.extract(
+            text,
+            concept_map,
+            result_map,
+            allowed_concept_ids=allowed_concept_ids,
+        )
+        for slot in modifier_slots:
             self._append_resolved_slot(
                 resolved_slots,
                 slot.name,
@@ -336,7 +343,9 @@ class CandidateGraphService:
             node_index += 1
 
         # 主要語が一つも取れない場合だけ unresolved とする。
-        unresolved = [] if nodes else ["no_dictionary_match"]
+        unresolved = [*modifier_unresolved]
+        if not nodes:
+            unresolved.append("no_dictionary_match")
         return CandidateGraph(
             graph_id=f"CG-{fragment.fragment_id}",
             fragment_id=fragment.fragment_id,
@@ -352,5 +361,5 @@ class CandidateGraphService:
             slots=[CandidateSlot(name="concepts", node_ids=[node.node_id for node in nodes])],
             resolved_slots=resolved_slots,
             signals=signals,
-            unresolved=unresolved,
+            unresolved=list(dict.fromkeys(unresolved)),
         )

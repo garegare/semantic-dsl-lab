@@ -238,8 +238,18 @@ class ExtractionPipeline:
                 else None
             )
             parsed = self.parse_service.parse(fragment)
+            allowed_concept_ids = {concept.concept_id for concept in concepts}
+            if concept_registry is not None:
+                allowed_concept_ids.update(
+                    concept.concept_id for concept in concept_registry.concepts
+                )
             candidate_graph = self.candidate_graph_service.build(
-                fragment, parsed, concepts, results, document_parse_result.blocks
+                fragment,
+                parsed,
+                concepts,
+                results,
+                document_parse_result.blocks,
+                allowed_concept_ids=allowed_concept_ids,
             )
             if concept_registry is not None:
                 candidate_graph = self.concept_registry_resolver.resolve_candidate_graph(

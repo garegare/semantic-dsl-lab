@@ -374,6 +374,37 @@ def test_pipeline_extracts_should_rule_with_modifiers() -> None:
     )
 
 
+def test_pipeline_marks_unknown_modifier_concept_as_unresolved_review() -> None:
+    pipeline = ExtractionPipeline()
+
+    class StubCandidateGraphService:
+        def build(self, *args: object, **kwargs: object) -> CandidateGraph:
+            return CandidateGraph(
+                graph_id="CG-AF-001",
+                fragment_id="AF-001",
+                text="API経由で資格情報を使用することが望ましい。",
+                resolved_slots=[
+                    ResolvedSlot(name="actor", value="C_IMPLICIT_ACTOR", source="heuristic"),
+                    ResolvedSlot(name="action", value="C_USE", source="dictionary"),
+                    ResolvedSlot(name="object", value="C_CREDENTIAL", source="dictionary"),
+                    ResolvedSlot(name="rule_op", value="SHOULD", source="surface_rule"),
+                ],
+                signals=[CandidateSignal(name="has_recommendation", source="surface_rule")],
+                unresolved=["unresolved_modifier_concept:C_API"],
+            )
+
+    pipeline.candidate_graph_service = StubCandidateGraphService()  # type: ignore[assignment]
+
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="API経由で資格情報を使用することが望ましい。",
+    )
+
+    assert result.rules[0].dsl == "SHOULD(C_IMPLICIT_ACTOR, C_USE, C_CREDENTIAL)"
+    assert "unresolved_modifier_concept:C_API" in result.rules[0].unresolved
+    assert result.rules[0].status == "needs_review"
+
+
 def test_pipeline_marks_t009_as_experimental_review() -> None:
     pipeline = ExtractionPipeline()
 

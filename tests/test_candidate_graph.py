@@ -209,7 +209,15 @@ def test_candidate_graph_extracts_modifier_slots_and_template_match_keeps_option
     graph = CandidateGraphService().build(
         fragment=analysis_fragments[0],
         parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
-        concepts=[],
+        concepts=[
+            Concept(concept_id="C_CODE", type="modifier", canonical_name="コード", aliases=[]),
+            Concept(
+                concept_id="C_SAFELY",
+                type="modifier",
+                canonical_name="安全",
+                aliases=[],
+            ),
+        ],
         results=[],
     )
     template = TemplateDefinition(
@@ -255,7 +263,33 @@ def test_candidate_graph_extracts_broader_fixed_modifier_slots() -> None:
     graph = CandidateGraphService().build(
         fragment=analysis_fragments[0],
         parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
-        concepts=[],
+        concepts=[
+            Concept(concept_id="C_API", type="modifier", canonical_name="API", aliases=[]),
+            Concept(
+                concept_id="C_ADMIN_SCREEN",
+                type="modifier",
+                canonical_name="管理画面",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_SERVER",
+                type="modifier",
+                canonical_name="サーバー",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_PERIODICALLY",
+                type="modifier",
+                canonical_name="定期実行",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_ENCRYPT",
+                type="modifier",
+                canonical_name="暗号化",
+                aliases=[],
+            ),
+        ],
         results=[],
     )
 
@@ -341,3 +375,19 @@ def test_candidate_graph_extracts_dynamic_modifier_slots_from_known_surfaces() -
         slot.name == "timing" and slot.value == "C_LOGIN"
         for slot in graph.resolved_slots
     )
+
+
+def test_candidate_graph_does_not_emit_unknown_fixed_modifier_concepts() -> None:
+    _, analysis_fragments = create_fragments("コードで認証資格情報を安全に使用することが望ましい。")
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[],
+        results=[],
+    )
+
+    assert not any(slot.name == "medium" for slot in graph.resolved_slots)
+    assert not any(slot.name == "manner" for slot in graph.resolved_slots)
+    assert "unresolved_modifier_concept:C_CODE" in graph.unresolved
+    assert "unresolved_modifier_concept:C_SAFELY" in graph.unresolved
