@@ -11,9 +11,9 @@ from semantic_dsl_lab.services.ai_candidate_suggestion_validator import (
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PROMPT_TEMPLATE_PATH = REPO_ROOT / "prompts" / "ai_candidate_review_prompt.md"
-INPUT_SAMPLE_PATH = REPO_ROOT / "examples" / "ai_candidate_review" / "input_sample.json"
+INPUT_SAMPLE_PATH = REPO_ROOT / "tests" / "fixtures" / "ai_candidate_review" / "input_sample.json"
 SUGGESTION_SAMPLE_PATH = (
-    REPO_ROOT / "examples" / "ai_candidate_review" / "suggestion_sample.json"
+    REPO_ROOT / "tests" / "fixtures" / "ai_candidate_review" / "suggestion_sample.json"
 )
 
 
