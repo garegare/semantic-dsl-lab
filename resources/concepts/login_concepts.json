@@ -46,5 +46,53 @@
     "type": "attribute",
     "canonical_name": "最終ログイン日時",
     "aliases": []
+  },
+  {
+    "concept_id": "C_CODE",
+    "type": "modifier",
+    "canonical_name": "コード",
+    "aliases": ["コードで", "コードを使って", "コードを用いて"]
+  },
+  {
+    "concept_id": "C_API",
+    "type": "modifier",
+    "canonical_name": "API",
+    "aliases": ["API経由で", "APIを介して"]
+  },
+  {
+    "concept_id": "C_SAFELY",
+    "type": "modifier",
+    "canonical_name": "安全",
+    "aliases": ["安全に"]
+  },
+  {
+    "concept_id": "C_AUDIT",
+    "type": "modifier",
+    "canonical_name": "監査",
+    "aliases": ["監査のために"]
+  },
+  {
+    "concept_id": "C_ADMIN_SCREEN",
+    "type": "modifier",
+    "canonical_name": "管理画面",
+    "aliases": ["管理画面で"]
+  },
+  {
+    "concept_id": "C_SERVER",
+    "type": "modifier",
+    "canonical_name": "サーバー",
+    "aliases": ["サーバー上で", "サーバー上の", "サーバ側で"]
+  },
+  {
+    "concept_id": "C_PERIODICALLY",
+    "type": "modifier",
+    "canonical_name": "定期実行",
+    "aliases": ["定期的に", "一定間隔で"]
+  },
+  {
+    "concept_id": "C_ENCRYPT",
+    "type": "modifier",
+    "canonical_name": "暗号化",
+    "aliases": ["暗号化して", "暗号化した上で"]
   }
 ]
