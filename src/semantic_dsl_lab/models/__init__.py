@@ -27,6 +27,13 @@ from semantic_dsl_lab.models.bootstrap import (
     TemplateCandidate,
 )
 from semantic_dsl_lab.models.concept import Concept
+from semantic_dsl_lab.models.concept_registry import (
+    ConceptRegistry,
+    RegistryConcept,
+    RegistryMergeBlock,
+    RegistryRelation,
+    ResolvedConcept,
+)
 from semantic_dsl_lab.models.diff import AstDiff, DocumentDiffResult, FragmentDiff
 from semantic_dsl_lab.models.document_block import DocumentBlock, DocumentParseResult
 from semantic_dsl_lab.models.extracted_document import (
@@ -42,6 +49,7 @@ from semantic_dsl_lab.models.queue_handling import (
     QueueHandlingPlan,
     QueueHandlingPolicy,
 )
+from semantic_dsl_lab.models.registry_patch import RegistryPatch
 from semantic_dsl_lab.models.review import ReviewItem
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.models.source_artifact import SourceArtifact
@@ -71,6 +79,7 @@ __all__ = [
     "ConceptCandidate",
     "ConceptSeedEntry",
     "Concept",
+    "ConceptRegistry",
     "DraftEvaluationResult",
     "DocumentDiffResult",
     "DocumentBlock",
@@ -88,7 +97,12 @@ __all__ = [
     "QueueHandlingPlan",
     "QueueHandlingPolicy",
     "RawFragment",
+    "RegistryConcept",
+    "RegistryMergeBlock",
+    "RegistryPatch",
+    "RegistryRelation",
     "ResourceBootstrapResult",
+    "ResolvedConcept",
     "ReviewItem",
     "ResultCandidate",
     "Rule",

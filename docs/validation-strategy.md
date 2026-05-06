@@ -88,3 +88,15 @@ split compile の期待:
 - 代表不明や候補過多のときだけ `needs_human_review` に倒す
 
 validation summary と run summary では、上記 guard の適用件数も監視対象にする。
+
+## Concept Registry Validation
+
+Concept Registry は concept 辞書と別に正本検証を持つ。
+
+- `concept_id` 重複を許容しない
+- active concept 間で canonical name / alias の正規化重複を許容しない
+- `not_alias` relation と alias 集合が矛盾しないことを確認する
+- patch validate は `create_concept` / `add_alias` / `add_relation` / `add_merge_block` の必須 field と参照先 concept を確認する
+- patch 適用後の registry 全体も再検証してから保存する
+
+抽出系では `ConceptRegistryResolver` により、slot が `C_AUTO_*` でも alias や canonical name から approved concept_id に寄せられることを回帰テストで固定する。

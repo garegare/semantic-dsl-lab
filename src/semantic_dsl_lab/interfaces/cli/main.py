@@ -20,6 +20,7 @@ from semantic_dsl_lab.models.bootstrap import (
     AICandidateManualReviewItem,
     AICandidateReviewInput,
     AICandidateReviewSkippedItem,
+    AICandidateSuggestionBatch,
     ApplyResult,
     BootstrapReviewItem,
     CandidateSimilarity,
@@ -27,10 +28,15 @@ from semantic_dsl_lab.models.bootstrap import (
     ConceptCandidate,
     DraftEvaluationResult,
 )
+from semantic_dsl_lab.models.concept_registry import ResolvedConcept
 from semantic_dsl_lab.models.profile import EffectiveProfile
+from semantic_dsl_lab.models.registry_patch import RegistryPatch
 from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
+from semantic_dsl_lab.repositories.concept_registry_repository import (
+    ConceptRegistryRepository,
+)
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.ai_candidate_review_input_builder import (
     AICandidateReviewInputBuilder,
@@ -42,8 +48,13 @@ from semantic_dsl_lab.services.approved_resource_apply_service import (
     ApprovedResourceApplyService,
 )
 from semantic_dsl_lab.services.bootstrap_draft_compiler import BootstrapDraftCompiler
+from semantic_dsl_lab.services.concept_registry_resolver import ConceptRegistryResolver
+from semantic_dsl_lab.services.concept_registry_service import ConceptRegistryService
 from semantic_dsl_lab.services.draft_evaluation_service import DraftEvaluationService
 from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
+from semantic_dsl_lab.services.registry_patch_generator_service import (
+    RegistryPatchGeneratorService,
+)
 
 
 def _load_source_text(value: str) -> tuple[str, str]:
@@ -260,6 +271,31 @@ def _print_ai_suggestion_validation_summary(summary: Mapping[str, object]) -> No
     print(f"- invalid_items: {summary.get('invalid_items', 0)}")
 
 
+def _print_registry_patch_summary(patches: list[RegistryPatch]) -> None:
+    print("Registry patch result:")
+    print(f"- patches: {len(patches)}")
+    for patch in patches:
+        print(f"- {patch.patch_id}: {patch.action}")
+
+
+def _print_registry_validation_summary(errors: list[str]) -> None:
+    print("Registry validation result:")
+    print(f"- errors: {len(errors)}")
+    for error in errors:
+        print(f"- {error}")
+
+
+def _print_resolved_concepts_summary(items: list[ResolvedConcept]) -> None:
+    print("Concept resolution result:")
+    print(f"- resolved_items: {len(items)}")
+    for item in items:
+        print(
+            "- "
+            f"{item.candidate_id}: {item.surface} -> {item.resolved_concept_id} "
+            f"({item.resolution_reason}, confidence={item.confidence:.2f})"
+        )
+
+
 def _effective_profile_summary(effective_profile: EffectiveProfile) -> dict[str, object]:
     return {
         "effective_profile_id": effective_profile.profile_id,
@@ -290,6 +326,10 @@ def main() -> None:
             "validate-ai-suggestions",
             "validate-profiles",
             "diff-documents",
+            "generate-registry-patches",
+            "validate-registry-patches",
+            "apply-registry-patches",
+            "resolve-concepts",
         ],
     )
     parser.add_argument("text", nargs="?", default="")
@@ -342,6 +382,11 @@ def main() -> None:
     parser.add_argument("--old-resources")
     parser.add_argument("--new-resources")
     parser.add_argument("--input-file")
+    parser.add_argument("--suggestions")
+    parser.add_argument("--registry")
+    parser.add_argument("--patch-dir")
+    parser.add_argument("--candidates")
+    parser.add_argument("--output")
     parser.add_argument("--review-input-file")
     parser.add_argument("--split-input-file")
     parser.add_argument("--prompt-file")
@@ -414,6 +459,86 @@ def main() -> None:
         _print_document_diff_summary(result.summary)
         return
 
+    if args.command == "generate-registry-patches":
+        if args.suggestions is None or args.registry is None or args.output_dir is None:
+            raise SystemExit(
+                "--suggestions, --registry and --output-dir are required for "
+                "generate-registry-patches"
+            )
+        suggestion_batches = _load_model_list(Path(args.suggestions), AICandidateSuggestionBatch)
+        registry = ConceptRegistryRepository().load(Path(args.registry))
+        patches = RegistryPatchGeneratorService().generate(suggestion_batches, registry)
+        output_dir = Path(args.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        for patch in patches:
+            (output_dir / f"{patch.patch_id}.json").write_text(
+                json.dumps(patch.model_dump(mode="json"), ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        _print_registry_patch_summary(patches)
+        return
+
+    if args.command == "validate-registry-patches":
+        if args.registry is None or args.patch_dir is None:
+            raise SystemExit(
+                "--registry and --patch-dir are required for validate-registry-patches"
+            )
+        registry = ConceptRegistryRepository().load(Path(args.registry))
+        patches = [
+            RegistryPatch.model_validate(json.loads(path.read_text(encoding="utf-8")))
+            for path in sorted(Path(args.patch_dir).glob("*.json"))
+        ]
+        service = ConceptRegistryService()
+        errors = [
+            *service.validate_patches(registry, patches),
+            *service.validate_registry(service.apply_patches(registry, patches)),
+        ]
+        _print_registry_validation_summary(errors)
+        return
+
+    if args.command == "apply-registry-patches":
+        if args.registry is None or args.patch_dir is None or args.output is None:
+            raise SystemExit(
+                "--registry, --patch-dir and --output are required for apply-registry-patches"
+            )
+        repository = ConceptRegistryRepository()
+        registry = repository.load(Path(args.registry))
+        patches = [
+            RegistryPatch.model_validate(json.loads(path.read_text(encoding="utf-8")))
+            for path in sorted(Path(args.patch_dir).glob("*.json"))
+        ]
+        service = ConceptRegistryService()
+        errors = [
+            *service.validate_patches(registry, patches),
+            *service.validate_registry(service.apply_patches(registry, patches)),
+        ]
+        if errors:
+            _print_registry_validation_summary(errors)
+            raise SystemExit(1)
+        updated = service.apply_patches(registry, patches)
+        repository.save(Path(args.output), updated)
+        _print_registry_patch_summary(patches)
+        return
+
+    if args.command == "resolve-concepts":
+        if args.candidates is None or args.registry is None or args.output is None:
+            raise SystemExit(
+                "--candidates, --registry and --output are required for resolve-concepts"
+            )
+        candidates = _load_model_list(Path(args.candidates), ConceptCandidate)
+        registry = ConceptRegistryRepository().load(Path(args.registry))
+        resolved = ConceptRegistryResolver().resolve_candidates(candidates, registry)
+        Path(args.output).write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in resolved],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        _print_resolved_concepts_summary(resolved)
+        return
+
     if args.command == "extract":
         # MVP では抽出結果をそのまま JSON で確認できれば十分。
         extract_pipeline = ExtractionPipeline()
@@ -423,6 +548,7 @@ def main() -> None:
             base_profile_path=Path(args.base_profile),
             document_profile_path=Path(args.document_profile),
             concepts_path=Path(args.concepts),
+            concept_registry_path=Path(args.registry) if args.registry else None,
             results_path=Path(args.results),
             templates_path=Path(args.templates),
         )

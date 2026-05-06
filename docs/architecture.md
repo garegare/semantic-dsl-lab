@@ -147,6 +147,25 @@ bootstrap candidates
 - `representative_concept_id` は将来の正本 `Concept.concept_id` 候補として必須にする
 - LLM が `approved` を返しても自動承認とは見なさず、`needs_review` として扱う
 
+Concept Registry を使う flow は次のように分離する。
+
+```text
+approved / edited suggestion
+→ RegistryPatchGeneratorService
+→ RegistryPatch
+→ ConceptRegistryService.validate_patches
+→ ConceptRegistryService.apply_patches
+→ ConceptRegistry 更新
+→ ConceptRegistryResolver
+→ ExtractionPipeline で approved concept_id を優先
+```
+
+- `resources/concept_registries/` は承認済み concept の正本を置く
+- `resources/registry_patches/` は review 後 suggestion から作る patch を置く
+- AI suggestion や candidate は registry を直接更新しない
+- `ConceptRegistryResolver` は alias / canonical / concept_id を使って既存 concept へ寄せる
+- 解決できない candidate は document-local concept として downstream に残す
+
 ## 主要コンポーネント責務
 
 - `DocumentParserService`: 文章を `DocumentBlock` 群へ分解する
@@ -175,6 +194,10 @@ bootstrap candidates
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
 - `AICandidateSuggestionValidator`: LLM 出力 JSON を `AICandidateSuggestionBatch` として検証し、未知 `source_candidate_ids`、空の `representative_concept_id`、不正 JSON、`approved` status の丸めを扱う
 - `ApprovedResourceApplyService`: `status=approved` の candidate だけを正本 resource へ反映する。既存 ID は上書きせず、dry-run を既定にする
+- `ConceptRegistryRepository`: `ConceptRegistry` JSON の load/save を担う
+- `RegistryPatchGeneratorService`: approved / edited suggestion を `RegistryPatch` に変換する
+- `ConceptRegistryService`: patch validate / apply と registry 整合性検証を担う
+- `ConceptRegistryResolver`: `ConceptCandidate` や `CandidateGraph.resolved_slots` を approved concept_id へ寄せる
 - `ResourceDraftWriter`: draft candidate を `resources/bootstrap/...` 配下へ JSON 出力する
 - `BootstrapDraftCompiler`: bootstrap candidate JSON と approved resource を merge し、approved resource を変更せず temporary resource を生成する
 - `BootstrapSeedRepository`: bootstrap 用 seed JSON を読み込む

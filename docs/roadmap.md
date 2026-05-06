@@ -103,6 +103,17 @@ generated draft は検証用の候補であり、documents 側の人確認済み
 今回のスコープには LLM API 呼び出しは含めず、次工程で local runner / external runner を接続できる状態を目指す。runner 自体は未実装のまま維持する。
 一方で、人間確認結果の編集反映や候補統合の運用は継続する。
 
+## Concept Registry 運用
+
+複数文書横断で concept を育てるため、concept 辞書とは別に Concept Registry を進める。
+
+- approved / edited suggestion から `RegistryPatch` を生成する
+- patch validation を通したものだけ registry に適用する
+- 新文書の `ConceptCandidate` と extraction slot は `ConceptRegistryResolver` で既存 approved concept_id へ寄せる
+- AST 生成では registry で解決した approved concept_id を優先し、未解決だけ document-local concept に残す
+
+現状評価は ★。patch 生成 / validate / apply / resolve / AST 優先の最小導線は入ったが、`concept_split` の relation 補完や deprecated concept 運用は継続課題として残る。
+
 ## profile_improvement_candidates
 
 `profile_improvement_candidates` は候補であり、正本 profile ではない。

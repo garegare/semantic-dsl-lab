@@ -21,12 +21,16 @@ from semantic_dsl_lab.models.review import QueueItem, ReviewItem
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.models.template import TemplateMatchResult
 from semantic_dsl_lab.models.trace import ConfidenceBreakdown, ParseTrace
+from semantic_dsl_lab.repositories.concept_registry_repository import (
+    ConceptRegistryRepository,
+)
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
 from semantic_dsl_lab.repositories.template_repository import TemplateRepository
 from semantic_dsl_lab.services.ast_builder_service import AstBuilderService
 from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphService
+from semantic_dsl_lab.services.concept_registry_resolver import ConceptRegistryResolver
 from semantic_dsl_lab.services.confidence_service import ConfidenceService
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.document_validation_service import DocumentValidationService
@@ -96,6 +100,7 @@ class ExtractionPipeline:
     def __init__(self) -> None:
         """リソース読み込みと各 service をまとめる入口。"""
         self.concept_repository = ConceptRepository()
+        self.concept_registry_repository = ConceptRegistryRepository()
         self.result_repository = ResultRepository()
         self.template_repository = TemplateRepository()
         self.profile_repository = ProfileRepository()
@@ -114,6 +119,7 @@ class ExtractionPipeline:
         self.template_match_service = TemplateMatchService()
         self.ast_builder_service = AstBuilderService()
         self.confidence_service = ConfidenceService()
+        self.concept_registry_resolver = ConceptRegistryResolver()
         self.rule_service = RuleService()
         self.dsl_renderer_service = DslRendererService()
         self.regeneration_service = RegenerationService()
@@ -130,6 +136,7 @@ class ExtractionPipeline:
         base_profile_path: Path | None = None,
         document_profile_path: Path | None = None,
         concepts_path: Path | None = None,
+        concept_registry_path: Path | None = None,
         results_path: Path | None = None,
         templates_path: Path | None = None,
     ) -> ExtractionResult:
@@ -137,6 +144,11 @@ class ExtractionPipeline:
         # MVP は repo 管理下の固定リソースを読む。
         concepts = self.concept_repository.load(
             concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json"
+        )
+        concept_registry = (
+            self.concept_registry_repository.load(concept_registry_path)
+            if concept_registry_path is not None
+            else None
         )
         results = self.result_repository.load(
             results_path or RESOURCES_DIR / "results" / "default_results.json"
@@ -211,6 +223,11 @@ class ExtractionPipeline:
             candidate_graph = self.candidate_graph_service.build(
                 fragment, parsed, concepts, results, document_parse_result.blocks
             )
+            if concept_registry is not None:
+                candidate_graph = self.concept_registry_resolver.resolve_candidate_graph(
+                    candidate_graph,
+                    concept_registry,
+                )
             candidate_slots_by_fragment_id[fragment.fragment_id] = list(
                 dict.fromkeys(
                     [
