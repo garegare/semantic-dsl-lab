@@ -21,6 +21,7 @@ class ConceptRegistryService:
     def validate_registry(self, registry: ConceptRegistry) -> list[str]:
         errors: list[str] = []
         seen_ids: set[str] = set()
+        concept_ids = {concept.concept_id for concept in registry.concepts}
         active_aliases: dict[str, str] = {}
         active_names: dict[str, str] = {}
         for concept in registry.concepts:
@@ -49,6 +50,16 @@ class ConceptRegistryService:
             concept.concept_id: self._normalized_aliases(concept) for concept in registry.concepts
         }
         for relation in registry.relations:
+            if (
+                relation.left_concept_id not in concept_ids
+                or relation.right_concept_id not in concept_ids
+            ):
+                errors.append(
+                    "unknown_relation_endpoint:"
+                    f"{relation.left_concept_id}:{relation.right_concept_id}"
+                )
+            if relation.left_concept_id == relation.right_concept_id:
+                errors.append(f"self_relation:{relation.left_concept_id}")
             if relation.relation_type != "not_alias":
                 continue
             left_aliases = alias_sets.get(relation.left_concept_id, set())
@@ -59,6 +70,17 @@ class ConceptRegistryService:
                     "not_alias_conflicts_with_aliases:"
                     f"{relation.left_concept_id}:{relation.right_concept_id}:{sorted(overlap)[0]}"
                 )
+        for merge_block in registry.merge_blocks:
+            if (
+                merge_block.left_concept_id not in concept_ids
+                or merge_block.right_concept_id not in concept_ids
+            ):
+                errors.append(
+                    "unknown_merge_block_endpoint:"
+                    f"{merge_block.left_concept_id}:{merge_block.right_concept_id}"
+                )
+            if merge_block.left_concept_id == merge_block.right_concept_id:
+                errors.append(f"self_merge_block:{merge_block.left_concept_id}")
         return errors
 
     def validate_patches(

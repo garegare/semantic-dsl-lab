@@ -186,6 +186,22 @@ class RegistryPatchGeneratorService:
                             if separate_existing is not None
                             else separate_candidate.suggested_concept_id
                         )
+                        if separate_existing is None:
+                            patches.append(
+                                RegistryPatch(
+                                    patch_id=f"CRP-{patch_index:04d}",
+                                    action="create_concept",
+                                    concept_id=separate_concept_id,
+                                    canonical_name=separate_candidate.surface,
+                                    type=cast(ConceptType, separate_candidate.suggested_type),
+                                    aliases=self._dedupe_aliases(separate_candidate.aliases),
+                                    source_candidate_ids=[separate_candidate.candidate_id],
+                                    source_refs=list(separate_candidate.evidence),
+                                    reason="generated_from_product_conflict_separate_candidate",
+                                    status="approved",
+                                )
+                            )
+                            patch_index += 1
                         patches.append(
                             RegistryPatch(
                                 patch_id=f"CRP-{patch_index:04d}",
