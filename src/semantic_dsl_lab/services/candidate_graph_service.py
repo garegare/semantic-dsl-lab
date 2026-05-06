@@ -14,23 +14,16 @@ from semantic_dsl_lab.models.document_block import DocumentBlock
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.parse import ParseResult
 from semantic_dsl_lab.models.result_type import ResultType
+from semantic_dsl_lab.services.modifier_slot_service import ModifierSlotService
 from semantic_dsl_lab.services.normalization_service import NormalizationService
 
 
 class CandidateGraphService:
     """解析結果から CandidateGraph を構築する service。"""
 
-    MODIFIER_SLOT_RULES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-        ("medium", "C_CODE", ("コードで",)),
-        ("via", "C_API", ("API経由で",)),
-        ("using", "C_CODE", ("コードを使って",)),
-        ("manner", "C_SAFELY", ("安全に",)),
-        ("purpose", "C_AUDIT", ("監査のために",)),
-        ("interface", "C_ADMIN_SCREEN", ("管理画面で",)),
-    )
-
     def __init__(self) -> None:
         self.normalization_service = NormalizationService()
+        self.modifier_slot_service = ModifierSlotService()
 
     SIGNAL_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("has_exception_clause", ("ただし",)),
@@ -329,17 +322,14 @@ class CandidateGraphService:
                 self._append_signal(signals, signal_name, "surface_rule")
 
         # resolved slot は AST 化で直接使う確定候補を入れる。
-        for slot_name, slot_value, surfaces in self.MODIFIER_SLOT_RULES:
-            matched_surface = next((surface for surface in surfaces if surface in text), None)
-            if matched_surface is None:
-                continue
+        for slot in self.modifier_slot_service.extract(text, concept_map, result_map):
             self._append_resolved_slot(
                 resolved_slots,
-                slot_name,
-                slot_value,
-                "surface_rule",
-                source_text=matched_surface,
-                evidence_refs=[f"surface_rule:{slot_name}={slot_value}:{matched_surface}"],
+                slot.name,
+                slot.value,
+                slot.source,
+                source_text=slot.source_text,
+                evidence_refs=slot.evidence_refs,
             )
 
         count_match = re.search(r"(\d+)回", text)

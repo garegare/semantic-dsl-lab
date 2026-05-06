@@ -35,6 +35,11 @@ class RegenerationService:
         "C_SAFELY": "安全に",
         "C_AUDIT": "監査",
         "C_ADMIN_SCREEN": "管理画面",
+        "C_SERVER": "サーバー",
+        "C_PERIODICALLY": "定期的に",
+        "C_ENCRYPT": "暗号化",
+        "C_INCIDENT": "障害",
+        "C_STORE": "保存",
     }
     RESULT_LABELS = {
         "RESULT_SUCCESS": "成功",

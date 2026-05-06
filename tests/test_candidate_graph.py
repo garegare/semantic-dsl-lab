@@ -245,3 +245,99 @@ def test_candidate_graph_extracts_modifier_slots_and_template_match_keeps_option
         and binding.source_text == "安全に"
         for binding in match_result.bindings
     )
+
+
+def test_candidate_graph_extracts_broader_fixed_modifier_slots() -> None:
+    _, analysis_fragments = create_fragments(
+        "API経由で管理画面でサーバー上の資格情報を定期的に暗号化して更新する。"
+    )
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[],
+        results=[],
+    )
+
+    assert any(slot.name == "via" and slot.value == "C_API" for slot in graph.resolved_slots)
+    assert any(
+        slot.name == "interface" and slot.value == "C_ADMIN_SCREEN"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "location" and slot.value == "C_SERVER"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "frequency" and slot.value == "C_PERIODICALLY"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "constraint" and slot.value == "C_ENCRYPT"
+        for slot in graph.resolved_slots
+    )
+
+
+def test_candidate_graph_extracts_dynamic_modifier_slots_from_known_surfaces() -> None:
+    _, analysis_fragments = create_fragments(
+        "障害の場合に監査のために資格情報に対して保存後にログイン前に確認する。"
+    )
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[
+            Concept(
+                concept_id="C_INCIDENT",
+                type="event",
+                canonical_name="障害",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_AUDIT",
+                type="modifier",
+                canonical_name="監査",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_CREDENTIAL",
+                type="entity",
+                canonical_name="資格情報",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_STORE",
+                type="action",
+                canonical_name="保存",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_LOGIN",
+                type="action",
+                canonical_name="ログイン",
+                aliases=[],
+            ),
+        ],
+        results=[],
+    )
+
+    assert any(
+        slot.name == "condition" and slot.value == "C_INCIDENT"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "purpose" and slot.value == "C_AUDIT"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "scope" and slot.value == "C_CREDENTIAL"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "sequence" and slot.value == "C_STORE"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "timing" and slot.value == "C_LOGIN"
+        for slot in graph.resolved_slots
+    )
