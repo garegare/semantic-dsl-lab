@@ -24,6 +24,7 @@ class TemplateDefinition(BaseModel):
     output_op: str
     constraints: list[TemplateConstraint] = Field(default_factory=list)
     required_bindings: list[str] = Field(default_factory=list)
+    optional_bindings: list[str] = Field(default_factory=list)
 
 
 class TemplateBinding(BaseModel):
@@ -32,6 +33,7 @@ class TemplateBinding(BaseModel):
     name: str
     value: str
     source: str
+    source_text: str | None = None
     score: float = 0.0
     evidence_refs: list[str] = Field(default_factory=list)
 

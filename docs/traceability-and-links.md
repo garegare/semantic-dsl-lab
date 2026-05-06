@@ -39,12 +39,15 @@ AST ノードは `AstNodeProvenance` を持つ。
 - `actor`
 - `action`
 - `object`
+- `modifier.*`
 - `condition.*`
 - `target`
 - `heading_context`
 - `table_header`
 
 `T009` のような表由来 rule は stage1 link が張れても意味確定とは見なさない。`table_header` は traceability 用の局所 link であり、row / column / cell 全体の意味解釈を代表しない。
+
+Rule 系 AST node の `modifiers` は stage1 link でも追跡する。`modifier.medium` や `modifier.manner` のように role を分け、`C_*` は `concept` link、`RESULT_*` は `result` link として扱う。
 
 AST ノードの provenance と、外部 link の役割を混同しないことが重要。
 

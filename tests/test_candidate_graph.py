@@ -2,6 +2,7 @@ from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
 from semantic_dsl_lab.models.result_type import ResultType
+from semantic_dsl_lab.models.template import TemplateDefinition
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
@@ -199,3 +200,48 @@ def test_candidate_graph_bridges_result_surface_to_action_and_result() -> None:
         for slot in graph.resolved_slots
     )
     assert any(slot.name == "action" and slot.value == "C_REVOKE" for slot in graph.resolved_slots)
+
+
+def test_candidate_graph_extracts_modifier_slots_and_template_match_keeps_optional_bindings(
+) -> None:
+    _, analysis_fragments = create_fragments("コードで認証資格情報を安全に使用することが望ましい。")
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[],
+        results=[],
+    )
+    template = TemplateDefinition(
+        template_id="T-MOD-001",
+        name="modifier aware should",
+        output_op="SHOULD",
+        constraints=[],
+        required_bindings=[],
+        optional_bindings=["medium", "manner"],
+    )
+
+    match_result = TemplateMatchService().match(graph, [template])
+
+    assert any(
+        slot.name == "medium" and slot.value == "C_CODE" and slot.source_text == "コードで"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "manner"
+        and slot.value == "C_SAFELY"
+        and slot.source_text == "安全に"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        binding.name == "medium"
+        and binding.value == "C_CODE"
+        and binding.source_text == "コードで"
+        for binding in match_result.bindings
+    )
+    assert any(
+        binding.name == "manner"
+        and binding.value == "C_SAFELY"
+        and binding.source_text == "安全に"
+        for binding in match_result.bindings
+    )

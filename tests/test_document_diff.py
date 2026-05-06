@@ -1,11 +1,12 @@
 import json
 import sys
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from semantic_dsl_lab.interfaces.cli.main import main
-from semantic_dsl_lab.models.ast import AstNode, MustNotNode
+from semantic_dsl_lab.models.ast import AstModifier, AstNode, MustNotNode
 from semantic_dsl_lab.models.diff import FragmentDiff
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.rule import Rule
@@ -116,6 +117,38 @@ def test_ast_metadata_object_change_updates_ast_key() -> None:
 
     old_ast, _ = _make_rule("R-001", old_fragment, object_id="C_CREDENTIAL")
     new_ast, _ = _make_rule("R-002", new_fragment, object_id="C_TOKEN")
+
+    assert old_ast.ast_key != new_ast.ast_key
+
+
+def test_ast_metadata_modifier_source_text_variation_keeps_ast_key() -> None:
+    left_fragment = _make_fragment("AF-001", "コードで資格情報を使用すること。")
+    right_fragment = _make_fragment("AF-002", "コードを使って資格情報を使用すること。")
+
+    left_ast, _ = _make_rule("R-001", left_fragment, action="C_USE")
+    right_ast, _ = _make_rule("R-002", right_fragment, action="C_USE")
+    left_ast = cast(MustNotNode, left_ast)
+    right_ast = cast(MustNotNode, right_ast)
+    left_ast.modifiers = [AstModifier(kind="medium", value="C_CODE", source_text="コードで")]
+    right_ast.modifiers = [AstModifier(kind="medium", value="C_CODE", source_text="コードを使って")]
+    left_ast = AstMetadataService.assign_metadata(left_ast, left_fragment)
+    right_ast = AstMetadataService.assign_metadata(right_ast, right_fragment)
+
+    assert left_ast.ast_key == right_ast.ast_key
+
+
+def test_ast_metadata_modifier_value_change_updates_ast_key() -> None:
+    old_fragment = _make_fragment("AF-001", "コードで資格情報を使用すること。")
+    new_fragment = _make_fragment("AF-002", "API経由で資格情報を使用すること。")
+
+    old_ast, _ = _make_rule("R-001", old_fragment, action="C_USE")
+    new_ast, _ = _make_rule("R-002", new_fragment, action="C_USE")
+    old_ast = cast(MustNotNode, old_ast)
+    new_ast = cast(MustNotNode, new_ast)
+    old_ast.modifiers = [AstModifier(kind="medium", value="C_CODE", source_text="コードで")]
+    new_ast.modifiers = [AstModifier(kind="via", value="C_API", source_text="API経由で")]
+    old_ast = AstMetadataService.assign_metadata(old_ast, old_fragment)
+    new_ast = AstMetadataService.assign_metadata(new_ast, new_fragment)
 
     assert old_ast.ast_key != new_ast.ast_key
 

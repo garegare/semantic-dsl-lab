@@ -1,4 +1,5 @@
 from semantic_dsl_lab.models.ast import (
+    AstModifier,
     AstNode,
     ClearNode,
     ConsecutiveNode,
@@ -20,6 +21,13 @@ from semantic_dsl_lab.models.ast import (
 class DslRendererService:
     """AST を DSL 文字列へレンダリングする service。"""
 
+    @staticmethod
+    def _render_modifiers(modifiers: list[AstModifier]) -> str:
+        if not modifiers:
+            return ""
+        rendered = ", ".join(f"{modifier.kind}={modifier.value}" for modifier in modifiers)
+        return f", modifiers=[{rendered}]"
+
     def render(self, node: AstNode) -> str:
         """AST を確認用 DSL 文字列へ変換する。"""
         if isinstance(node, EventNode):
@@ -34,19 +42,40 @@ class DslRendererService:
         if isinstance(node, CountNode):
             return f"COUNT({self.render(node.target)}, {node.value})"
         if isinstance(node, ShallNode):
-            return f"SHALL({node.actor}, {node.action}, {node.object})"
+            return (
+                f"SHALL({node.actor}, {node.action}, {node.object}"
+                f"{self._render_modifiers(node.modifiers)})"
+            )
         if isinstance(node, MayNode):
-            return f"MAY({node.actor}, {node.action}, {node.object})"
+            return (
+                f"MAY({node.actor}, {node.action}, {node.object}"
+                f"{self._render_modifiers(node.modifiers)})"
+            )
         if isinstance(node, MustNotNode):
-            return f"MUST_NOT({node.actor}, {node.action}, {node.object})"
+            return (
+                f"MUST_NOT({node.actor}, {node.action}, {node.object}"
+                f"{self._render_modifiers(node.modifiers)})"
+            )
         if isinstance(node, ShouldNode):
-            return f"SHOULD({node.actor}, {node.action}, {node.object})"
+            return (
+                f"SHOULD({node.actor}, {node.action}, {node.object}"
+                f"{self._render_modifiers(node.modifiers)})"
+            )
         if isinstance(node, UpdateNode):
-            return f"UPDATE({node.actor}, {node.attribute}, {node.target})"
+            return (
+                f"UPDATE({node.actor}, {node.attribute}, {node.target}"
+                f"{self._render_modifiers(node.modifiers)})"
+            )
         if isinstance(node, SetNode):
-            return f"SET({node.actor}, {node.attribute}, {node.target})"
+            return (
+                f"SET({node.actor}, {node.attribute}, {node.target}"
+                f"{self._render_modifiers(node.modifiers)})"
+            )
         if isinstance(node, ClearNode):
-            return f"CLEAR({node.actor}, {node.attribute}, {node.target})"
+            return (
+                f"CLEAR({node.actor}, {node.attribute}, {node.target}"
+                f"{self._render_modifiers(node.modifiers)})"
+            )
         if isinstance(node, WhenNode):
             return f"WHEN({self.render(node.condition)}, {self.render(node.rule)})"
         if isinstance(node, ExceptNode):

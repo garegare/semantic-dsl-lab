@@ -316,6 +316,64 @@ def test_pipeline_extracts_should_rule() -> None:
     assert result.review_items[0].template_match_summary.selected_template_id == "T007"
 
 
+def test_pipeline_extracts_should_rule_with_modifiers() -> None:
+    pipeline = ExtractionPipeline()
+
+    class StubCandidateGraphService:
+        def build(self, *args: object, **kwargs: object) -> CandidateGraph:
+            return CandidateGraph(
+                graph_id="CG-AF-001",
+                fragment_id="AF-001",
+                text="コードで認証資格情報を安全に使用することが望ましい。",
+                resolved_slots=[
+                    ResolvedSlot(name="actor", value="C_IMPLICIT_ACTOR", source="heuristic"),
+                    ResolvedSlot(name="action", value="C_USE", source="dictionary"),
+                    ResolvedSlot(name="object", value="C_CREDENTIAL", source="dictionary"),
+                    ResolvedSlot(
+                        name="medium",
+                        value="C_CODE",
+                        source="surface_rule",
+                        source_text="コードで",
+                        evidence_refs=["surface_rule:medium=C_CODE:コードで"],
+                    ),
+                    ResolvedSlot(
+                        name="manner",
+                        value="C_SAFELY",
+                        source="surface_rule",
+                        source_text="安全に",
+                        evidence_refs=["surface_rule:manner=C_SAFELY:安全に"],
+                    ),
+                    ResolvedSlot(name="rule_op", value="SHOULD", source="surface_rule"),
+                ],
+                signals=[CandidateSignal(name="has_recommendation", source="surface_rule")],
+            )
+
+    pipeline.candidate_graph_service = StubCandidateGraphService()  # type: ignore[assignment]
+
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="コードで認証資格情報を安全に使用することが望ましい。",
+    )
+
+    assert result.rules[0].dsl == (
+        "SHOULD(C_IMPLICIT_ACTOR, C_USE, C_CREDENTIAL, "
+        "modifiers=[medium=C_CODE, manner=C_SAFELY])"
+    )
+    assert result.rules[0].generated_text.startswith("コードで、安全に、")
+    assert any(
+        binding == "medium=C_CODE (surface_rule, score=0.00)"
+        for binding in result.review_items[0].template_match_summary.binding_summaries
+    )
+    assert any(
+        link.role == "modifier.medium" and link.to_id == "C_CODE"
+        for link in result.links
+    )
+    assert any(
+        link.role == "modifier.manner" and link.to_id == "C_SAFELY"
+        for link in result.links
+    )
+
+
 def test_pipeline_marks_t009_as_experimental_review() -> None:
     pipeline = ExtractionPipeline()
 

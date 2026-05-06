@@ -45,6 +45,7 @@ class ResolvedSlot(BaseModel):
     name: str
     value: str
     source: str
+    source_text: str | None = None
     score: float = 0.0
     evidence_refs: list[str] = Field(default_factory=list)
 

@@ -16,6 +16,7 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 - `Normalization` 層で concept / result / template / profile / extract をまたぐ名寄せ cluster を管理する
 - `CandidateGraph` 層で辞書一致と特徴量を集約する
 - `AST` 層で `WHEN / EVENT / STATE / COUNT / CONSECUTIVE / EXCEPT / TARGET / SHALL / MAY / MUST_NOT / SHOULD / UPDATE / SET / CLEAR` の正準構造に変換する
+- Rule 系 AST node は `modifiers` を持てる。`medium / via / using / manner / purpose / scope / location / interface / timing` などの意味修飾句は個別フィールドへ増殖させず、`kind / value / source_text` の list で保持する
 - `AstDiff` 層で意味差分を扱う
 - `Rule` / `Link` 層で保存と追跡を可能にする
 - `Review` / `fallback` 層で人間確認へ流す
@@ -91,7 +92,9 @@ source_text
 → ParseService
 → CandidateGraphService
 → TemplateMatchService
+  `required_bindings` に加えて optional modifier binding も返す
 → AstBuilderService
+  Rule 系 node の `modifiers` を組み立てる
 → DocumentDiffPipeline では `ast_key` で旧新 AST を照合
 → ConfidenceService
 → RuleService

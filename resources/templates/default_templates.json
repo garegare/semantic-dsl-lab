@@ -24,7 +24,8 @@
       {"key": "slot", "value": "object"},
       {"key": "slot_equals", "value": "rule_op=MAY"}
     ],
-    "required_bindings": ["target", "state", "actor", "action", "object"]
+    "required_bindings": ["target", "state", "actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
   },
   {
     "template_id": "T004",
@@ -38,7 +39,8 @@
       {"key": "slot", "value": "actor"},
       {"key": "slot", "value": "attribute"}
     ],
-    "required_bindings": ["event_action", "event_result", "actor", "attribute", "target"]
+    "required_bindings": ["event_action", "event_result", "actor", "attribute", "target"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
   },
   {
     "template_id": "T008",
@@ -52,7 +54,8 @@
       {"key": "slot", "value": "actor"},
       {"key": "slot", "value": "attribute"}
     ],
-    "required_bindings": ["event_action", "event_result", "actor", "attribute", "target"]
+    "required_bindings": ["event_action", "event_result", "actor", "attribute", "target"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
   },
   {
     "template_id": "T001",
@@ -68,7 +71,8 @@
       {"key": "slot", "value": "action"},
       {"key": "slot", "value": "object"}
     ],
-    "required_bindings": ["event_action", "event_result", "actor", "action", "object", "count"]
+    "required_bindings": ["event_action", "event_result", "actor", "action", "object", "count"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
   },
   {
     "template_id": "T006",
@@ -83,7 +87,8 @@
       {"key": "slot", "value": "object"},
       {"key": "slot_equals", "value": "rule_op=MUST_NOT"}
     ],
-    "required_bindings": ["event_action", "event_result", "actor", "action", "object"]
+    "required_bindings": ["event_action", "event_result", "actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
   },
   {
     "template_id": "T009",
@@ -98,7 +103,8 @@
       {"key": "slot", "value": "action"},
       {"key": "slot", "value": "object"}
     ],
-    "required_bindings": ["table_header", "event_action", "event_result", "actor", "action", "object"]
+    "required_bindings": ["table_header", "event_action", "event_result", "actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
   },
   {
     "template_id": "T002",
@@ -111,7 +117,8 @@
       {"key": "slot", "value": "object"},
       {"key": "slot_equals", "value": "rule_op=MAY"}
     ],
-    "required_bindings": ["actor", "action", "object"]
+    "required_bindings": ["actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
   },
   {
     "template_id": "T007",
@@ -125,6 +132,7 @@
       {"key": "slot", "value": "object"},
       {"key": "slot_equals", "value": "rule_op=SHOULD"}
     ],
-    "required_bindings": ["actor", "action", "object"]
+    "required_bindings": ["actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
   }
 ]

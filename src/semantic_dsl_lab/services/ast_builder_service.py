@@ -1,4 +1,6 @@
 from semantic_dsl_lab.models.ast import (
+    AstModifier,
+    AstModifierKind,
     AstNode,
     AstNodeProvenance,
     ClearNode,
@@ -23,6 +25,22 @@ from semantic_dsl_lab.services.ast_metadata_service import AstMetadataService
 
 class AstBuilderService:
     """template と resolved slot から AST を構築する service。"""
+
+    MODIFIER_BINDING_NAMES: tuple[AstModifierKind, ...] = (
+        "condition",
+        "scope",
+        "medium",
+        "via",
+        "using",
+        "location",
+        "interface",
+        "timing",
+        "purpose",
+        "manner",
+        "constraint",
+        "frequency",
+        "sequence",
+    )
 
     @staticmethod
     def _get_binding(match_result: TemplateMatchResult, name: str) -> TemplateBinding | None:
@@ -74,6 +92,18 @@ class AstBuilderService:
             resolved[name] = binding
         return resolved, unresolved
 
+    def _merge_modifier_bindings(
+        self,
+        match_result: TemplateMatchResult,
+        bindings: dict[str, TemplateBinding],
+    ) -> dict[str, TemplateBinding]:
+        merged = dict(bindings)
+        for name in self.MODIFIER_BINDING_NAMES:
+            binding = self._get_binding(match_result, name)
+            if binding is not None:
+                merged[name] = binding
+        return merged
+
     def _build_event_condition(
         self,
         fragment: AnalysisFragment,
@@ -93,6 +123,20 @@ class AstBuilderService:
             action=bindings["event_action"].value,
             result=event_result,
         )
+
+    def _build_modifiers(
+        self,
+        bindings: dict[str, TemplateBinding],
+    ) -> list[AstModifier]:
+        return [
+            AstModifier(
+                kind=name,
+                value=bindings[name].value,
+                source_text=bindings[name].source_text,
+            )
+            for name in self.MODIFIER_BINDING_NAMES
+            if name in bindings
+        ]
 
     def _build_condition(
         self,
@@ -133,8 +177,13 @@ class AstBuilderService:
         raw_fragments: list[RawFragment],
         bindings: dict[str, TemplateBinding],
     ) -> AstNode:
+        modifiers = self._build_modifiers(bindings)
         if op in {"SHALL", "MAY", "MUST_NOT", "SHOULD"}:
-            rule_bindings = [bindings["actor"], bindings["action"], bindings["object"]]
+            rule_bindings = [
+                bindings[name]
+                for name in ("actor", "action", "object", *self.MODIFIER_BINDING_NAMES)
+                if name in bindings
+            ]
             provenance = self._build_provenance(fragment, raw_fragments, rule_bindings)
             if op == "SHALL":
                 return ShallNode(
@@ -143,6 +192,7 @@ class AstBuilderService:
                     actor=bindings["actor"].value,
                     action=bindings["action"].value,
                     object=bindings["object"].value,
+                    modifiers=modifiers,
                 )
             if op == "MAY":
                 return MayNode(
@@ -151,6 +201,7 @@ class AstBuilderService:
                     actor=bindings["actor"].value,
                     action=bindings["action"].value,
                     object=bindings["object"].value,
+                    modifiers=modifiers,
                 )
             if op == "MUST_NOT":
                 return MustNotNode(
@@ -159,6 +210,7 @@ class AstBuilderService:
                     actor=bindings["actor"].value,
                     action=bindings["action"].value,
                     object=bindings["object"].value,
+                    modifiers=modifiers,
                 )
             return ShouldNode(
                 op="SHOULD",
@@ -166,10 +218,13 @@ class AstBuilderService:
                 actor=bindings["actor"].value,
                 action=bindings["action"].value,
                 object=bindings["object"].value,
+                modifiers=modifiers,
             )
         if op in {"UPDATE", "SET", "CLEAR"}:
             rule_bindings = [
-                bindings[name] for name in ("actor", "attribute", "target") if name in bindings
+                bindings[name]
+                for name in ("actor", "attribute", "target", *self.MODIFIER_BINDING_NAMES)
+                if name in bindings
             ]
             provenance = self._build_provenance(fragment, raw_fragments, rule_bindings)
             target = bindings["target"].value if "target" in bindings else None
@@ -180,6 +235,7 @@ class AstBuilderService:
                     actor=bindings["actor"].value,
                     attribute=bindings["attribute"].value,
                     target=target,
+                    modifiers=modifiers,
                 )
             if op == "SET":
                 return SetNode(
@@ -188,6 +244,7 @@ class AstBuilderService:
                     actor=bindings["actor"].value,
                     attribute=bindings["attribute"].value,
                     target=target,
+                    modifiers=modifiers,
                 )
             return ClearNode(
                 op="CLEAR",
@@ -195,6 +252,7 @@ class AstBuilderService:
                 actor=bindings["actor"].value,
                 attribute=bindings["attribute"].value,
                 target=target,
+                modifiers=modifiers,
             )
         raise ValueError(f"unsupported rule op: {op}")
 
@@ -260,6 +318,7 @@ class AstBuilderService:
             if unresolved:
                 return None, list(dict.fromkeys(unresolved))
 
+            bindings = self._merge_modifier_bindings(match_result, bindings)
             rule_op = {
                 "T001": "SHALL",
                 "T004": "UPDATE",
@@ -293,6 +352,7 @@ class AstBuilderService:
             unresolved.extend(missing)
             if unresolved:
                 return None, list(dict.fromkeys(unresolved))
+            bindings = self._merge_modifier_bindings(match_result, bindings)
             rule_node = self._build_rule_node(rule_op, fragment, raw_fragments, bindings)
             return AstMetadataService.assign_metadata(rule_node, fragment), []
 
@@ -308,6 +368,7 @@ class AstBuilderService:
                 if unresolved:
                     return None, list(dict.fromkeys(unresolved))
                 condition = self._build_event_condition(fragment, raw_fragments, bindings)
+                bindings = self._merge_modifier_bindings(match_result, bindings)
                 rule_op_binding = self._get_binding(match_result, "rule_op")
                 rule_op = (
                     "MUST_NOT"
@@ -336,6 +397,7 @@ class AstBuilderService:
                 unresolved.extend(missing)
                 if unresolved:
                     return None, list(dict.fromkeys(unresolved))
+                bindings = self._merge_modifier_bindings(match_result, bindings)
                 for marker, rule_op in (
                     ("_SHALL_", "SHALL"),
                     ("_MUST_NOT_", "MUST_NOT"),
