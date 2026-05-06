@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -96,6 +97,23 @@ class ExtractionPipeline:
     """resource 読み込みから Rule 生成までを束ねる pipeline。"""
 
     EXPERIMENTAL_TEMPLATE_IDS = {"T009"}
+
+    @staticmethod
+    def _collect_ast_concept_ids(payload: Any) -> list[str]:
+        concept_ids: list[str] = []
+        if isinstance(payload, str):
+            if payload.startswith("C_"):
+                concept_ids.append(payload)
+            return concept_ids
+        if isinstance(payload, list):
+            for item in payload:
+                concept_ids.extend(ExtractionPipeline._collect_ast_concept_ids(item))
+            return concept_ids
+        if isinstance(payload, dict):
+            for value in payload.values():
+                concept_ids.extend(ExtractionPipeline._collect_ast_concept_ids(value))
+            return concept_ids
+        return concept_ids
 
     def __init__(self) -> None:
         """リソース読み込みと各 service をまとめる入口。"""
@@ -274,6 +292,23 @@ class ExtractionPipeline:
                     ]
                 )
             )
+            if concept_registry is not None:
+                registry_status_by_id = {
+                    concept.concept_id: concept.status for concept in concept_registry.concepts
+                }
+                deprecated_concepts = [
+                    concept_id
+                    for concept_id in self._collect_ast_concept_ids(ast.model_dump(mode="json"))
+                    if registry_status_by_id.get(concept_id) == "deprecated"
+                ]
+                if deprecated_concepts:
+                    combined_unresolved.extend(
+                        [
+                            f"deprecated_concept_in_ast:{concept_id}"
+                            for concept_id in sorted(set(deprecated_concepts))
+                        ]
+                    )
+                    combined_unresolved = list(dict.fromkeys(combined_unresolved))
             if match_result.template_id in self.EXPERIMENTAL_TEMPLATE_IDS:
                 combined_unresolved.append("experimental_table_template")
                 combined_unresolved = list(dict.fromkeys(combined_unresolved))

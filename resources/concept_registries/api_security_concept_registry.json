@@ -1,0 +1,70 @@
+{
+  "registry_id": "api_security_concept_registry",
+  "version": "2026-05-06",
+  "concepts": [
+    {
+      "concept_id": "C_CREDENTIAL",
+      "canonical_name": "認証資格情報",
+      "type": "entity",
+      "aliases": [
+        "API 資格情報",
+        "credential",
+        "credentials"
+      ],
+      "status": "active",
+      "description": "API やシステム認証に使う資格情報。",
+      "source_refs": [
+        "docs/api-credential-security-test.md"
+      ],
+      "created_from": [
+        "CC-038"
+      ],
+      "updated_at": "2026-05-06"
+    },
+    {
+      "concept_id": "C_AZURE_KEY_VAULT",
+      "canonical_name": "Azure Key Vault",
+      "type": "entity",
+      "aliases": [],
+      "status": "active",
+      "description": "Microsoft Azure の secret 管理サービス。",
+      "source_refs": [
+        "docs/api-credential-security-test.md"
+      ],
+      "created_from": [
+        "CC-101"
+      ],
+      "updated_at": "2026-05-06"
+    },
+    {
+      "concept_id": "C_HASHICORP_VAULT",
+      "canonical_name": "HashiCorp Vault",
+      "type": "entity",
+      "aliases": [],
+      "status": "active",
+      "description": "HashiCorp の secret 管理サービス。",
+      "source_refs": [
+        "docs/api-credential-security-test.md"
+      ],
+      "created_from": [
+        "CC-102"
+      ],
+      "updated_at": "2026-05-06"
+    }
+  ],
+  "relations": [
+    {
+      "left_concept_id": "C_AZURE_KEY_VAULT",
+      "right_concept_id": "C_HASHICORP_VAULT",
+      "relation_type": "not_alias",
+      "reason": "different_vendor_product"
+    }
+  ],
+  "merge_blocks": [
+    {
+      "left_concept_id": "C_AZURE_KEY_VAULT",
+      "right_concept_id": "C_HASHICORP_VAULT",
+      "reason": "different_vendor_product"
+    }
+  ]
+}

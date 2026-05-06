@@ -164,6 +164,7 @@ approved / edited suggestion
 - `resources/registry_patches/` は review 後 suggestion から作る patch を置く
 - AI suggestion や candidate は registry を直接更新しない
 - `ConceptRegistryResolver` は alias / canonical / concept_id を使って既存 concept へ寄せる
+- `not_alias` / `merge_block` に反する suggestion は resolver で document-local fallback へ倒す
 - 解決できない candidate は document-local concept として downstream に残す
 
 ## 主要コンポーネント責務
@@ -198,6 +199,7 @@ approved / edited suggestion
 - `RegistryPatchGeneratorService`: approved / edited suggestion を `RegistryPatch` に変換する
 - `ConceptRegistryService`: patch validate / apply と registry 整合性検証を担う
 - `ConceptRegistryResolver`: `ConceptCandidate` や `CandidateGraph.resolved_slots` を approved concept_id へ寄せる
+- `ExtractionPipeline`: registry 解決済み slot を使い、deprecated concept が AST に残った場合は review warning として流す
 - `ResourceDraftWriter`: draft candidate を `resources/bootstrap/...` 配下へ JSON 出力する
 - `BootstrapDraftCompiler`: bootstrap candidate JSON と approved resource を merge し、approved resource を変更せず temporary resource を生成する
 - `BootstrapSeedRepository`: bootstrap 用 seed JSON を読み込む

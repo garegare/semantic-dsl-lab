@@ -1,0 +1,23 @@
+{
+  "registry_id": "base_concept_registry",
+  "version": "2026-05-06",
+  "concepts": [
+    {
+      "concept_id": "C_SYSTEM",
+      "canonical_name": "システム",
+      "type": "role",
+      "aliases": [
+        "system"
+      ],
+      "status": "active",
+      "description": "抽出 DSL で共通に使う基本ロール。",
+      "source_refs": [
+        "resources/concept_registries/base_concept_registry.json"
+      ],
+      "created_from": [],
+      "updated_at": "2026-05-06"
+    }
+  ],
+  "relations": [],
+  "merge_blocks": []
+}

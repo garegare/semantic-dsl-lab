@@ -1,0 +1,20 @@
+{
+  "patch_id": "CRP-0002",
+  "action": "add_merge_block",
+  "concept_id": null,
+  "canonical_name": null,
+  "type": null,
+  "aliases": [],
+  "left_concept_id": "C_AZURE_KEY_VAULT",
+  "right_concept_id": "C_HASHICORP_VAULT",
+  "relation_type": null,
+  "reason": "different_vendor_product",
+  "source_candidate_ids": [
+    "CC-101",
+    "CC-102"
+  ],
+  "source_refs": [
+    "docs/api-credential-security-test.md"
+  ],
+  "status": "approved"
+}

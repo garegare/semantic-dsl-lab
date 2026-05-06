@@ -9,6 +9,8 @@ from semantic_dsl_lab.models.concept import ConceptType
 from semantic_dsl_lab.models.concept_registry import (
     ConceptRegistry,
     RegistryConcept,
+    RegistryMergeBlock,
+    RegistryRelation,
     ResolvedConcept,
 )
 from semantic_dsl_lab.services.normalization_service import NormalizationService
@@ -46,12 +48,18 @@ class ConceptRegistryResolver:
                 candidate.suggested_concept_id,
                 candidate.surface,
             )
+            blocked_by_merge_guard = reason == "blocked_by_merge_guard"
             return ResolvedConcept(
                 candidate_id=candidate.candidate_id,
                 surface=candidate.surface,
                 resolved_concept_id=resolved_concept_id,
-                resolution_reason="unresolved_document_local",
+                resolution_reason=(
+                    "blocked_by_merge_guard"
+                    if blocked_by_merge_guard
+                    else "unresolved_document_local"
+                ),
                 confidence=0.0,
+                blocked_by_merge_guard=blocked_by_merge_guard,
             )
         return ResolvedConcept(
             candidate_id=candidate.candidate_id,
@@ -113,21 +121,48 @@ class ConceptRegistryResolver:
         suggested_type: str | None,
     ) -> tuple[RegistryConcept | None, str, float]:
         active_concepts = [concept for concept in registry.concepts if concept.status == "active"]
-        if suggested_concept_id:
-            for concept in active_concepts:
-                if concept.concept_id == suggested_concept_id:
-                    return concept, "concept_id_match", 1.0
         normalized_surface = self._normalize_term(surface)
-        for concept in active_concepts:
-            if normalized_surface == self._normalize_term(concept.canonical_name):
-                if suggested_type is None or concept.type == cast(ConceptType, suggested_type):
-                    return concept, "canonical_name_match", 0.99
-        for concept in active_concepts:
-            aliases = {self._normalize_term(alias) for alias in concept.aliases}
-            if normalized_surface in aliases and (
-                suggested_type is None or concept.type == cast(ConceptType, suggested_type)
+        exact_matches = [
+            concept
+            for concept in active_concepts
+            if normalized_surface == self._normalize_term(concept.canonical_name)
+            and (suggested_type is None or concept.type == cast(ConceptType, suggested_type))
+        ]
+        if exact_matches:
+            surface_match = exact_matches[0]
+            if (
+                suggested_concept_id
+                and suggested_concept_id != surface_match.concept_id
+                and self._is_blocked_pair(
+                    registry,
+                    suggested_concept_id,
+                    surface_match.concept_id,
+                )
             ):
-                return concept, "alias_match", 0.98
+                return None, "blocked_by_merge_guard", 0.0
+            return surface_match, "canonical_name_match", 0.99
+        alias_matches = [
+            concept
+            for concept in active_concepts
+            if normalized_surface in {self._normalize_term(alias) for alias in concept.aliases}
+            and (suggested_type is None or concept.type == cast(ConceptType, suggested_type))
+        ]
+        if alias_matches:
+            surface_match = alias_matches[0]
+            if (
+                suggested_concept_id
+                and suggested_concept_id != surface_match.concept_id
+                and self._is_blocked_pair(
+                    registry,
+                    suggested_concept_id,
+                    surface_match.concept_id,
+                )
+            ):
+                return None, "blocked_by_merge_guard", 0.0
+            return surface_match, "alias_match", 0.98
+        for concept in active_concepts:
+            if concept.concept_id == suggested_concept_id:
+                return concept, "concept_id_match", 1.0
         return None, "unresolved", 0.0
 
     def _normalize_term(self, value: str) -> str:
@@ -144,3 +179,27 @@ class ConceptRegistryResolver:
         else:
             slug = re.sub(r"[^A-Z0-9]+", "_", surface.upper()).strip("_")
         return f"DOC_LOCAL:{slug or 'UNRESOLVED'}"
+
+    def _is_blocked_pair(
+        self,
+        registry: ConceptRegistry,
+        left_concept_id: str,
+        right_concept_id: str,
+    ) -> bool:
+        pair = frozenset((left_concept_id, right_concept_id))
+        blocked_relations = [
+            relation
+            for relation in registry.relations
+            if relation.relation_type == "not_alias"
+        ]
+        if any(pair == self._relation_pair(relation) for relation in blocked_relations):
+            return True
+        return any(pair == self._merge_block_pair(block) for block in registry.merge_blocks)
+
+    @staticmethod
+    def _relation_pair(relation: RegistryRelation) -> frozenset[str]:
+        return frozenset((relation.left_concept_id, relation.right_concept_id))
+
+    @staticmethod
+    def _merge_block_pair(block: RegistryMergeBlock) -> frozenset[str]:
+        return frozenset((block.left_concept_id, block.right_concept_id))

@@ -112,7 +112,7 @@ generated draft は検証用の候補であり、documents 側の人確認済み
 - 新文書の `ConceptCandidate` と extraction slot は `ConceptRegistryResolver` で既存 approved concept_id へ寄せる
 - AST 生成では registry で解決した approved concept_id を優先し、未解決だけ document-local concept に残す
 
-現状評価は ★。patch 生成 / validate / apply / resolve / AST 優先の最小導線は入ったが、`concept_split` の relation 補完や deprecated concept 運用は継続課題として残る。
+現状評価は ☆ 寄りの ★。patch 生成 / validate / apply / resolve / AST 優先に加え、`concept_split` の separate concept + relation 生成、product conflict の `not_alias` / `merge_block` patch 生成、resolver の merge guard、deprecated concept 利用 warning まで入った。残るのは relation の高度化や review UX 拡張のような運用改善寄りの論点で、Issue #9 の MVP 完了条件は満たしている。
 
 ## profile_improvement_candidates
 

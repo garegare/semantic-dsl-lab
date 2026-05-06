@@ -100,3 +100,8 @@ Concept Registry は concept 辞書と別に正本検証を持つ。
 - patch 適用後の registry 全体も再検証してから保存する
 
 抽出系では `ConceptRegistryResolver` により、slot が `C_AUTO_*` でも alias や canonical name から approved concept_id に寄せられることを回帰テストで固定する。
+
+さらに次を回帰テストに含める。
+
+- `not_alias` / `merge_block` に反する suggested concept_id は `blocked_by_merge_guard` として document-local fallback に倒す
+- deprecated concept が AST に残った場合は `deprecated_concept_in_ast:<concept_id>` を review reason に載せる

@@ -467,7 +467,16 @@ def main() -> None:
             )
         suggestion_batches = _load_model_list(Path(args.suggestions), AICandidateSuggestionBatch)
         registry = ConceptRegistryRepository().load(Path(args.registry))
-        patches = RegistryPatchGeneratorService().generate(suggestion_batches, registry)
+        concept_candidates = (
+            _load_model_list(Path(args.candidates), ConceptCandidate)
+            if args.candidates
+            else None
+        )
+        patches = RegistryPatchGeneratorService().generate(
+            suggestion_batches,
+            registry,
+            concept_candidates=concept_candidates,
+        )
         output_dir = Path(args.output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
         for patch in patches:

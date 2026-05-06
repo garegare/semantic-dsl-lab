@@ -145,6 +145,98 @@ def test_registry_service_applies_patch_and_validates_registry() -> None:
     assert service.validate_registry(registry) == []
 
 
+def test_registry_patch_generator_creates_separate_concept_and_relation_for_split() -> None:
+    patches = RegistryPatchGeneratorService().generate(
+        [
+            AICandidateSuggestionBatch(
+                batch_id="B-001",
+                input_id="I-001",
+                suggestions=[
+                    AICandidateSuggestion(
+                        suggestion_id="S-001",
+                        suggestion_type="concept_split",
+                        representative_concept_id="C_CREDENTIAL",
+                        canonical_name="認証資格情報",
+                        type="entity",
+                        aliases=["credential"],
+                        source_candidate_ids=["CC-001"],
+                        merge_candidate_ids=[],
+                        merge_candidates=[],
+                        separate_candidate_ids=["CC-002"],
+                        separate_candidates=["personal access token"],
+                        review_notes=["下位概念なので分離する。"],
+                        evidence=["candidate_relation=child"],
+                        confidence=0.95,
+                        status="approved",
+                    )
+                ],
+            )
+        ],
+        _registry(),
+        concept_candidates=[
+            ConceptCandidate(
+                candidate_id="CC-002",
+                surface="personal access token",
+                suggested_concept_id="C_PAT",
+                suggested_type="entity",
+                parent_candidate_id="CC-001",
+                evidence=["AF-002:personal access token"],
+            )
+        ],
+    )
+
+    assert [patch.action for patch in patches] == ["create_concept", "add_relation"]
+    assert patches[0].concept_id == "C_PAT"
+    assert patches[1].relation_type == "parent_child"
+    assert patches[1].right_concept_id == "C_PAT"
+
+
+def test_registry_patch_generator_creates_not_alias_and_merge_block_for_product_conflict() -> None:
+    patches = RegistryPatchGeneratorService().generate(
+        [
+            AICandidateSuggestionBatch(
+                batch_id="B-001",
+                input_id="I-001",
+                suggestions=[
+                    AICandidateSuggestion(
+                        suggestion_id="S-001",
+                        suggestion_type="needs_human_review",
+                        representative_concept_id="C_AZURE_KEY_VAULT",
+                        canonical_name="Azure Key Vault",
+                        type="entity",
+                        aliases=[],
+                        source_candidate_ids=["CC-001"],
+                        merge_candidate_ids=[],
+                        merge_candidates=[],
+                        separate_candidate_ids=["CC-002"],
+                        separate_candidates=["HashiCorp Vault"],
+                        review_notes=["vendor / product conflict のため同一概念にしない。"],
+                        evidence=["vendor_product_conflict"],
+                        confidence=0.9,
+                        status="approved",
+                    )
+                ],
+            )
+        ],
+        _registry(),
+        concept_candidates=[
+            ConceptCandidate(
+                candidate_id="CC-002",
+                surface="HashiCorp Vault",
+                suggested_concept_id="C_HASHICORP_VAULT",
+                suggested_type="entity",
+                evidence=["AF-002:HashiCorp Vault"],
+            )
+        ],
+    )
+
+    assert [patch.action for patch in patches] == ["add_relation", "add_merge_block"]
+    assert patches[0].relation_type == "not_alias"
+    assert patches[0].left_concept_id == "C_AZURE_KEY_VAULT"
+    assert patches[0].right_concept_id == "C_HASHICORP_VAULT"
+    assert patches[1].action == "add_merge_block"
+
+
 def test_registry_resolver_matches_alias_and_document_local_fallback() -> None:
     resolver = ConceptRegistryResolver()
     registry = _registry()
@@ -169,6 +261,25 @@ def test_registry_resolver_matches_alias_and_document_local_fallback() -> None:
     assert resolved[0].resolved_concept_id == "C_CREDENTIAL"
     assert resolved[0].resolution_reason == "alias_match"
     assert resolved[1].resolved_concept_id.startswith("DOC_LOCAL:")
+
+
+def test_registry_resolver_rejects_blocked_merge_candidate() -> None:
+    resolver = ConceptRegistryResolver()
+    registry = _registry()
+
+    resolved = resolver.resolve_candidate(
+        ConceptCandidate(
+            candidate_id="CC-003",
+            surface="HashiCorp Vault",
+            suggested_concept_id="C_AZURE_KEY_VAULT",
+            suggested_type="entity",
+        ),
+        registry,
+    )
+
+    assert resolved.blocked_by_merge_guard is True
+    assert resolved.resolution_reason == "blocked_by_merge_guard"
+    assert resolved.resolved_concept_id.startswith("DOC_LOCAL:")
 
 
 def test_registry_resolver_rewrites_candidate_graph_slots() -> None:
@@ -330,3 +441,86 @@ def test_registry_cli_commands_round_trip(
 
     resolved = json.loads(resolved_path.read_text(encoding="utf-8"))
     assert resolved[0]["resolved_concept_id"] == "C_CREDENTIAL"
+
+
+def test_registry_cli_generates_product_conflict_patches_with_candidates(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    registry_path = tmp_path / "registry.json"
+    suggestions_path = tmp_path / "suggestions.json"
+    candidates_path = tmp_path / "candidates.json"
+    patch_dir = tmp_path / "patches"
+    _write_registry(registry_path)
+    suggestions_path.write_text(
+        json.dumps(
+            [
+                {
+                    "batch_id": "B-001",
+                    "input_id": "I-001",
+                    "suggestions": [
+                        {
+                            "suggestion_id": "S-001",
+                            "suggestion_type": "needs_human_review",
+                            "representative_concept_id": "C_AZURE_KEY_VAULT",
+                            "canonical_name": "Azure Key Vault",
+                            "type": "entity",
+                            "aliases": [],
+                            "source_candidate_ids": ["CC-001"],
+                            "merge_candidate_ids": [],
+                            "merge_candidates": [],
+                            "separate_candidate_ids": ["CC-002"],
+                            "separate_candidates": ["HashiCorp Vault"],
+                            "raw_review_notes": [],
+                            "review_notes": ["vendor / product conflict のため同一概念にしない。"],
+                            "evidence": ["vendor_product_conflict"],
+                            "confidence": 0.98,
+                            "status": "approved",
+                        }
+                    ],
+                    "invalid_items": [],
+                    "status": "valid",
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    candidates_path.write_text(
+        json.dumps(
+            [
+                {
+                    "candidate_id": "CC-002",
+                    "surface": "HashiCorp Vault",
+                    "suggested_concept_id": "C_HASHICORP_VAULT",
+                    "suggested_type": "entity",
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "generate-registry-patches",
+            "--suggestions",
+            str(suggestions_path),
+            "--registry",
+            str(registry_path),
+            "--candidates",
+            str(candidates_path),
+            "--output-dir",
+            str(patch_dir),
+        ],
+    )
+    main()
+
+    patch_payloads = [
+        json.loads(path.read_text(encoding="utf-8")) for path in sorted(patch_dir.glob("*.json"))
+    ]
+    assert [item["action"] for item in patch_payloads] == ["add_relation", "add_merge_block"]
