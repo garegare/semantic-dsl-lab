@@ -85,6 +85,11 @@ class AstMetadataService:
                 key: cls._normalize_payload(value)
                 for key, value in sorted(payload.items())
                 if key not in cls.EXCLUDED_KEYS
+                and not (
+                    key == "source_text"
+                    and "kind" in payload
+                    and "value" in payload
+                )
             }
         if isinstance(payload, list):
             return [cls._normalize_payload(value) for value in payload]

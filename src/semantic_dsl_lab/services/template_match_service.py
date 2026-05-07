@@ -77,6 +77,7 @@ class TemplateMatchService:
                     name=name,
                     value=slot.value,
                     source=slot.source,
+                    source_text=slot.source_text,
                     score=slot.score,
                     evidence_refs=slot.evidence_refs,
                 )
@@ -115,9 +116,12 @@ class TemplateMatchService:
         reasons: list[str],
         candidate_scores: list[TemplateCandidateScore],
     ) -> TemplateMatchResult:
+        requested_bindings = list(
+            dict.fromkeys([*template.required_bindings, *template.optional_bindings])
+        )
         bindings = [
             binding
-            for binding_name in template.required_bindings
+            for binding_name in requested_bindings
             if (binding := self._find_slot(candidate_graph, binding_name)) is not None
         ]
         missing_bindings = [

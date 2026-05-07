@@ -1,4 +1,5 @@
 from semantic_dsl_lab.models.ast import (
+    AstModifier,
     AstNode,
     ClearNode,
     ConsecutiveNode,
@@ -23,6 +24,10 @@ from semantic_dsl_lab.models.rule import Rule
 
 class LinkService:
     """Rule 単体から確定できる link を生成する service。"""
+
+    @staticmethod
+    def _modifier_link_type(modifier: AstModifier) -> LinkToType:
+        return "concept" if modifier.value.startswith("C_") else "result"
 
     @staticmethod
     def _append_link(
@@ -195,6 +200,18 @@ class LinkService:
                         source="ast",
                         evidence=evidence,
                     )
+                for modifier in node.modifiers:
+                    self._append_link(
+                        links,
+                        rule.rule_id,
+                        self._modifier_link_type(modifier),
+                        modifier.value,
+                        f"modifier.{modifier.kind}",
+                        confidence=1.0,
+                        status="confirmed",
+                        source="ast",
+                        evidence=evidence,
+                    )
             elif isinstance(node, (UpdateNode, SetNode, ClearNode)):
                 self._append_link(
                     links,
@@ -225,6 +242,18 @@ class LinkService:
                         "concept",
                         node.target,
                         "target",
+                        confidence=1.0,
+                        status="confirmed",
+                        source="ast",
+                        evidence=evidence,
+                    )
+                for modifier in node.modifiers:
+                    self._append_link(
+                        links,
+                        rule.rule_id,
+                        self._modifier_link_type(modifier),
+                        modifier.value,
+                        f"modifier.{modifier.kind}",
                         confidence=1.0,
                         status="confirmed",
                         source="ast",

@@ -2,6 +2,7 @@ from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
 from semantic_dsl_lab.models.result_type import ResultType
+from semantic_dsl_lab.models.template import TemplateDefinition
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
@@ -199,3 +200,194 @@ def test_candidate_graph_bridges_result_surface_to_action_and_result() -> None:
         for slot in graph.resolved_slots
     )
     assert any(slot.name == "action" and slot.value == "C_REVOKE" for slot in graph.resolved_slots)
+
+
+def test_candidate_graph_extracts_modifier_slots_and_template_match_keeps_optional_bindings(
+) -> None:
+    _, analysis_fragments = create_fragments("コードで認証資格情報を安全に使用することが望ましい。")
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[
+            Concept(concept_id="C_CODE", type="modifier", canonical_name="コード", aliases=[]),
+            Concept(
+                concept_id="C_SAFELY",
+                type="modifier",
+                canonical_name="安全",
+                aliases=[],
+            ),
+        ],
+        results=[],
+    )
+    template = TemplateDefinition(
+        template_id="T-MOD-001",
+        name="modifier aware should",
+        output_op="SHOULD",
+        constraints=[],
+        required_bindings=[],
+        optional_bindings=["medium", "manner"],
+    )
+
+    match_result = TemplateMatchService().match(graph, [template])
+
+    assert any(
+        slot.name == "medium" and slot.value == "C_CODE" and slot.source_text == "コードで"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "manner"
+        and slot.value == "C_SAFELY"
+        and slot.source_text == "安全に"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        binding.name == "medium"
+        and binding.value == "C_CODE"
+        and binding.source_text == "コードで"
+        for binding in match_result.bindings
+    )
+    assert any(
+        binding.name == "manner"
+        and binding.value == "C_SAFELY"
+        and binding.source_text == "安全に"
+        for binding in match_result.bindings
+    )
+
+
+def test_candidate_graph_extracts_broader_fixed_modifier_slots() -> None:
+    _, analysis_fragments = create_fragments(
+        "API経由で管理画面でサーバー上の資格情報を定期的に暗号化して更新する。"
+    )
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[
+            Concept(concept_id="C_API", type="modifier", canonical_name="API", aliases=[]),
+            Concept(
+                concept_id="C_ADMIN_SCREEN",
+                type="modifier",
+                canonical_name="管理画面",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_SERVER",
+                type="modifier",
+                canonical_name="サーバー",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_PERIODICALLY",
+                type="modifier",
+                canonical_name="定期実行",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_ENCRYPT",
+                type="modifier",
+                canonical_name="暗号化",
+                aliases=[],
+            ),
+        ],
+        results=[],
+    )
+
+    assert any(slot.name == "via" and slot.value == "C_API" for slot in graph.resolved_slots)
+    assert any(
+        slot.name == "interface" and slot.value == "C_ADMIN_SCREEN"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "location" and slot.value == "C_SERVER"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "frequency" and slot.value == "C_PERIODICALLY"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "constraint" and slot.value == "C_ENCRYPT"
+        for slot in graph.resolved_slots
+    )
+
+
+def test_candidate_graph_extracts_dynamic_modifier_slots_from_known_surfaces() -> None:
+    _, analysis_fragments = create_fragments(
+        "障害の場合に監査のために資格情報に対して保存後にログイン前に確認する。"
+    )
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[
+            Concept(
+                concept_id="C_INCIDENT",
+                type="event",
+                canonical_name="障害",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_AUDIT",
+                type="modifier",
+                canonical_name="監査",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_CREDENTIAL",
+                type="entity",
+                canonical_name="資格情報",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_STORE",
+                type="action",
+                canonical_name="保存",
+                aliases=[],
+            ),
+            Concept(
+                concept_id="C_LOGIN",
+                type="action",
+                canonical_name="ログイン",
+                aliases=[],
+            ),
+        ],
+        results=[],
+    )
+
+    assert any(
+        slot.name == "condition" and slot.value == "C_INCIDENT"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "purpose" and slot.value == "C_AUDIT"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "scope" and slot.value == "C_CREDENTIAL"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "sequence" and slot.value == "C_STORE"
+        for slot in graph.resolved_slots
+    )
+    assert any(
+        slot.name == "timing" and slot.value == "C_LOGIN"
+        for slot in graph.resolved_slots
+    )
+
+
+def test_candidate_graph_does_not_emit_unknown_fixed_modifier_concepts() -> None:
+    _, analysis_fragments = create_fragments("コードで認証資格情報を安全に使用することが望ましい。")
+
+    graph = CandidateGraphService().build(
+        fragment=analysis_fragments[0],
+        parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
+        concepts=[],
+        results=[],
+    )
+
+    assert not any(slot.name == "medium" for slot in graph.resolved_slots)
+    assert not any(slot.name == "manner" for slot in graph.resolved_slots)
+    assert "unresolved_modifier_concept:C_CODE" in graph.unresolved
+    assert "unresolved_modifier_concept:C_SAFELY" in graph.unresolved

@@ -1,4 +1,5 @@
 from semantic_dsl_lab.models.ast import (
+    AstModifier,
     AstNode,
     ClearNode,
     ConsecutiveNode,
@@ -29,6 +30,16 @@ class RegenerationService:
         "C_LOCK": "ロック",
         "C_UNLOCK": "ロック解除",
         "C_LAST_LOGIN_AT": "最終ログイン日時",
+        "C_CODE": "コード",
+        "C_API": "API",
+        "C_SAFELY": "安全に",
+        "C_AUDIT": "監査",
+        "C_ADMIN_SCREEN": "管理画面",
+        "C_SERVER": "サーバー",
+        "C_PERIODICALLY": "定期的に",
+        "C_ENCRYPT": "暗号化",
+        "C_INCIDENT": "障害",
+        "C_STORE": "保存",
     }
     RESULT_LABELS = {
         "RESULT_SUCCESS": "成功",
@@ -76,38 +87,47 @@ class RegenerationService:
             return f"{self._label(actor)}は{target_label}の{self._label(attribute)}を{verb}"
         return f"{self._label(actor)}は{self._label(attribute)}を{verb}"
 
+    def _render_modifier_prefix(self, modifiers: list[AstModifier]) -> str:
+        if not modifiers:
+            return ""
+        surfaces = [
+            modifier.source_text or self._label(modifier.value)
+            for modifier in modifiers
+            if modifier.source_text or modifier.value
+        ]
+        return f"{'、'.join(surfaces)}、" if surfaces else ""
+
     def regenerate(self, node: AstNode) -> str:
         """AST から review 用の自然文を再生成する。"""
         if isinstance(node, WhenNode):
             return f"{self._render_condition(node.condition)}、{self.regenerate(node.rule)}"
         if isinstance(node, ShallNode):
-            return self._render_norm(node.actor, node.action, node.object, "しなければならない。")
+            return self._render_modifier_prefix(node.modifiers) + self._render_norm(
+                node.actor, node.action, node.object, "しなければならない。"
+            )
         if isinstance(node, MayNode):
-            return self._render_norm(node.actor, node.action, node.object, "できる。")
+            return self._render_modifier_prefix(node.modifiers) + self._render_norm(
+                node.actor, node.action, node.object, "できる。"
+            )
         if isinstance(node, MustNotNode):
-            return self._render_norm(node.actor, node.action, node.object, "してはならない。")
+            return self._render_modifier_prefix(node.modifiers) + self._render_norm(
+                node.actor, node.action, node.object, "してはならない。"
+            )
         if isinstance(node, ShouldNode):
-            return self._render_norm(node.actor, node.action, node.object, "することが望ましい。")
+            return self._render_modifier_prefix(node.modifiers) + self._render_norm(
+                node.actor, node.action, node.object, "することが望ましい。"
+            )
         if isinstance(node, UpdateNode):
-            return self._render_update(
-                node.actor,
-                node.attribute,
-                node.target,
-                "更新しなければならない。",
+            return self._render_modifier_prefix(node.modifiers) + self._render_update(
+                node.actor, node.attribute, node.target, "更新しなければならない。"
             )
         if isinstance(node, SetNode):
-            return self._render_update(
-                node.actor,
-                node.attribute,
-                node.target,
-                "設定しなければならない。",
+            return self._render_modifier_prefix(node.modifiers) + self._render_update(
+                node.actor, node.attribute, node.target, "設定しなければならない。"
             )
         if isinstance(node, ClearNode):
-            return self._render_update(
-                node.actor,
-                node.attribute,
-                node.target,
-                "解除しなければならない。",
+            return self._render_modifier_prefix(node.modifiers) + self._render_update(
+                node.actor, node.attribute, node.target, "解除しなければならない。"
             )
         if isinstance(node, ExceptNode) and isinstance(node.target, TargetNode):
             return f"ただし、{self._label(node.target.concept)}は対象外とする。"

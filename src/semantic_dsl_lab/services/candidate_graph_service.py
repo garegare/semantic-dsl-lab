@@ -1,5 +1,3 @@
-import re
-
 from semantic_dsl_lab.models.candidate_graph import (
     CandidateEdge,
     CandidateEvidence,
@@ -14,6 +12,13 @@ from semantic_dsl_lab.models.document_block import DocumentBlock
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.parse import ParseResult
 from semantic_dsl_lab.models.result_type import ResultType
+from semantic_dsl_lab.services.candidate_graph_rule_hint_service import (
+    CandidateGraphRuleHintService,
+)
+from semantic_dsl_lab.services.candidate_graph_table_context_service import (
+    CandidateGraphTableContextService,
+)
+from semantic_dsl_lab.services.modifier_slot_service import ModifierSlotService
 from semantic_dsl_lab.services.normalization_service import NormalizationService
 
 
@@ -22,31 +27,9 @@ class CandidateGraphService:
 
     def __init__(self) -> None:
         self.normalization_service = NormalizationService()
-
-    SIGNAL_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
-        ("has_exception_clause", ("ただし",)),
-        ("has_exclusion", ("対象外",)),
-        ("has_consecutive", ("連続",)),
-        ("has_permission", ("できる",)),
-        ("has_success_condition", ("成功",)),
-        ("has_failure_condition", ("失敗",)),
-        ("has_update_action", ("更新",)),
-        ("has_set_action", ("設定", "有効化", "付与")),
-        ("has_clear_action", ("解除", "無効化", "クリア")),
-        ("has_locked_state", ("ロックされた",)),
-        ("has_prohibition", ("してはならない", "禁止", "できない", "しないでください")),
-        ("has_recommendation", ("望ましい", "べき", "推奨")),
-        (
-            "has_obligation",
-            (
-                "しなければならない",
-                "必要がある",
-                "ものとする",
-                "してください",
-                "する必要があります",
-            ),
-        ),
-    )
+        self.modifier_slot_service = ModifierSlotService()
+        self.rule_hint_service = CandidateGraphRuleHintService()
+        self.table_context_service = CandidateGraphTableContextService()
 
     @staticmethod
     def _append_signal(signals: list[CandidateSignal], name: str, source: str) -> None:
@@ -61,6 +44,7 @@ class CandidateGraphService:
         name: str,
         value: str,
         source: str,
+        source_text: str | None = None,
         score: float = 1.0,
         evidence_refs: list[str] | None = None,
     ) -> None:
@@ -72,19 +56,11 @@ class CandidateGraphService:
                 name=name,
                 value=value,
                 source=source,
+                source_text=source_text,
                 score=score,
                 evidence_refs=list(evidence_refs or []),
             )
         )
-
-    @staticmethod
-    def _find_block(
-        blocks_by_id: dict[str, DocumentBlock],
-        block_id: str | None,
-    ) -> DocumentBlock | None:
-        if block_id is None:
-            return None
-        return blocks_by_id.get(block_id)
 
     def _infer_generic_slots(
         self,
@@ -191,6 +167,7 @@ class CandidateGraphService:
         concepts: list[Concept],
         results: list[ResultType],
         document_blocks: list[DocumentBlock] | None = None,
+        allowed_concept_ids: set[str] | None = None,
     ) -> CandidateGraph:
         """断片から template 判定用の中間表現を作る。"""
         text = fragment.text
@@ -312,296 +289,34 @@ class CandidateGraphService:
                     )
                 node_index += 1
 
-        # signal は文の特徴を表す軽量なフラグで、template matching 側が参照する。
-        for signal_name, patterns in self.SIGNAL_PATTERNS:
-            if any(pattern in text for pattern in patterns):
-                self._append_signal(signals, signal_name, "surface_rule")
-
         # resolved slot は AST 化で直接使う確定候補を入れる。
-        count_match = re.search(r"(\d+)回", text)
-        if count_match:
+        modifier_slots, modifier_unresolved = self.modifier_slot_service.extract(
+            text,
+            concept_map,
+            result_map,
+            allowed_concept_ids=allowed_concept_ids,
+        )
+        for slot in modifier_slots:
             self._append_resolved_slot(
                 resolved_slots,
-                "count",
-                count_match.group(1),
-                "surface_rule",
-                evidence_refs=[f"surface_rule:count={count_match.group(1)}"],
+                slot.name,
+                slot.value,
+                slot.source,
+                source_text=slot.source_text,
+                evidence_refs=slot.evidence_refs,
             )
-
-        if "ログイン" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "event_action",
-                "C_LOGIN",
-                "dictionary",
-                evidence_refs=["dictionary:ログイン->C_LOGIN"],
-            )
-        if "失敗" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "event_result",
-                "RESULT_FAILURE",
-                "result_dictionary",
-                evidence_refs=["result_dictionary:失敗->RESULT_FAILURE"],
-            )
-        if "成功" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "event_result",
-                "RESULT_SUCCESS",
-                "result_dictionary",
-                evidence_refs=["result_dictionary:成功->RESULT_SUCCESS"],
-            )
-        if "システム" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "actor",
-                "C_SYSTEM",
-                "dictionary",
-                evidence_refs=["dictionary:システム->C_SYSTEM"],
-            )
-        if "管理者" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "actor",
-                "C_ADMIN",
-                "dictionary",
-                evidence_refs=["dictionary:管理者->C_ADMIN"],
-            )
-        if "アカウント" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "object",
-                "C_ACCOUNT",
-                "dictionary",
-                evidence_refs=["dictionary:アカウント->C_ACCOUNT"],
-            )
-            self._append_resolved_slot(
-                resolved_slots,
-                "target",
-                "C_ACCOUNT",
-                "dictionary",
-                evidence_refs=["dictionary:アカウント->C_ACCOUNT"],
-            )
-        if "管理者アカウント" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "exception_target",
-                "C_ADMIN_ACCOUNT",
-                "dictionary",
-                evidence_refs=["dictionary:管理者アカウント->C_ADMIN_ACCOUNT"],
-            )
-        if "ロック解除" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "action",
-                "C_UNLOCK",
-                "dictionary",
-                evidence_refs=["dictionary:ロック解除->C_UNLOCK"],
-            )
-        elif "ロック" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "action",
-                "C_LOCK",
-                "dictionary",
-                evidence_refs=["dictionary:ロック->C_LOCK"],
-            )
-        if "最終ログイン日時" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "attribute",
-                "C_LAST_LOGIN_AT",
-                "dictionary",
-                evidence_refs=["dictionary:最終ログイン日時->C_LAST_LOGIN_AT"],
-            )
-        if "最終ログイン日時" in text and "ログイン" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "target",
-                "C_ACCOUNT",
-                "heuristic",
-                evidence_refs=["heuristic:最終ログイン日時+ログイン->C_ACCOUNT"],
-            )
-        if "ロックされた" in text:
-            self._append_resolved_slot(
-                resolved_slots,
-                "state",
-                "LOCKED",
-                "surface_rule",
-                evidence_refs=["surface_rule:ロックされた->LOCKED"],
-            )
-        if self._has_signal(signals, "has_prohibition"):
-            self._append_resolved_slot(
-                resolved_slots,
-                "rule_op",
-                "MUST_NOT",
-                "surface_rule",
-                evidence_refs=["surface_rule:prohibition->MUST_NOT"],
-            )
-        elif self._has_signal(signals, "has_permission"):
-            self._append_resolved_slot(
-                resolved_slots,
-                "rule_op",
-                "MAY",
-                "surface_rule",
-                evidence_refs=["surface_rule:permission->MAY"],
-            )
-        elif self._has_signal(signals, "has_recommendation"):
-            self._append_resolved_slot(
-                resolved_slots,
-                "rule_op",
-                "SHOULD",
-                "surface_rule",
-                evidence_refs=["surface_rule:recommendation->SHOULD"],
-            )
-        elif self._has_signal(signals, "has_obligation"):
-            self._append_resolved_slot(
-                resolved_slots,
-                "rule_op",
-                "SHALL",
-                "surface_rule",
-                evidence_refs=["surface_rule:obligation->SHALL"],
-            )
-
-        if self._has_signal(signals, "has_clear_action"):
-            self._append_resolved_slot(
-                resolved_slots,
-                "update_op",
-                "CLEAR",
-                "surface_rule",
-                evidence_refs=["surface_rule:clear_action->CLEAR"],
-            )
-        elif self._has_signal(signals, "has_set_action"):
-            self._append_resolved_slot(
-                resolved_slots,
-                "update_op",
-                "SET",
-                "surface_rule",
-                evidence_refs=["surface_rule:set_action->SET"],
-            )
-        elif self._has_signal(signals, "has_update_action"):
-            self._append_resolved_slot(
-                resolved_slots,
-                "update_op",
-                "UPDATE",
-                "surface_rule",
-                evidence_refs=["surface_rule:update_action->UPDATE"],
-            )
+        self.rule_hint_service.apply(text, signals, resolved_slots)
 
         self._infer_generic_slots(text, concepts, resolved_slots)
-
-        source_block = (
-            self._find_block(blocks_by_id, fragment.source_block_ids[0])
-            if fragment.source_block_ids
-            else None
+        node_index = self.table_context_service.apply(
+            fragment,
+            document_blocks,
+            blocks_by_id,
+            nodes,
+            node_index,
+            signals,
+            resolved_slots,
         )
-        if source_block is not None and source_block.block_type == "table_cell":
-            row_block = self._find_block(blocks_by_id, source_block.parent_block_id)
-            table_block = self._find_block(
-                blocks_by_id,
-                source_block.metadata.get("table_block_id"),
-            )
-            header_label = None
-            if table_block is not None:
-                header_row_id = f"{table_block.block_id}-R01"
-                column_index = source_block.metadata.get("column_index")
-                if column_index is not None:
-                    header_cell = self._find_block(
-                        blocks_by_id,
-                        f"{header_row_id}-C{int(column_index):02d}",
-                    )
-                    header_label = header_cell.text if header_cell is not None else None
-            if header_label:
-                self._append_signal(signals, "has_table_header_context", "table_header")
-                self._append_signal(signals, "has_table_condition", "table_header")
-                self._append_resolved_slot(
-                    resolved_slots,
-                    "table_header",
-                    header_label,
-                    "table_header",
-                    score=0.8,
-                    evidence_refs=[f"table_header:{header_label}"],
-                )
-                self._append_resolved_slot(
-                    resolved_slots,
-                    "column_header",
-                    header_label,
-                    "table_header",
-                    score=0.8,
-                    evidence_refs=[f"table_header:{header_label}"],
-                )
-                nodes.append(
-                    CandidateNode(
-                        node_id=f"N-{node_index:03d}",
-                        role="context",
-                        surface=header_label,
-                        evidences=[
-                            CandidateEvidence(
-                                source="table_header",
-                                detail=header_label,
-                                score=0.8,
-                                source_block_id=source_block.block_id,
-                                source_fragment_id=fragment.fragment_id,
-                                heading_path=fragment.heading_path,
-                                evidence_type="table_header_context",
-                            )
-                        ],
-                    )
-                )
-                node_index += 1
-            if row_block is not None:
-                row_cells = [
-                    block
-                    for block in (document_blocks or [])
-                    if block.parent_block_id == row_block.block_id
-                    and block.block_type == "table_cell"
-                ]
-                row_cells = sorted(
-                    row_cells,
-                    key=lambda block: int(block.metadata.get("column_index", "0")),
-                )
-                row_context = " | ".join(
-                    cell.text for cell in row_cells if cell.block_id != source_block.block_id
-                ).strip()
-                if row_context:
-                    self._append_resolved_slot(
-                        resolved_slots,
-                        "table_row_context",
-                        row_context,
-                        "table_row",
-                        score=0.55,
-                        evidence_refs=[f"table_row_context:{row_context}"],
-                    )
-                self._append_resolved_slot(
-                    resolved_slots,
-                    "table_cell_context",
-                    source_block.text,
-                    "table_cell",
-                    score=0.7,
-                    evidence_refs=[f"table_cell_context:{source_block.text}"],
-                )
-                if row_cells and source_block.metadata.get("column_index") != "1":
-                    row_header_cell = row_cells[0]
-                    if row_header_cell.block_id != source_block.block_id and row_header_cell.text:
-                        self._append_resolved_slot(
-                            resolved_slots,
-                            "row_header",
-                            row_header_cell.text,
-                            "table_row",
-                            score=0.65,
-                            evidence_refs=[f"row_header:{row_header_cell.text}"],
-                        )
-                self._append_resolved_slot(
-                    resolved_slots,
-                    "table_row_index",
-                    row_block.metadata.get("row_index", "0"),
-                    "table_row",
-                    score=0.6,
-                    evidence_refs=[
-                        f"table_row:{row_block.metadata.get('row_index', '0')}"
-                    ],
-                )
 
         if any("ログイン" in heading for heading in fragment.heading_path):
             nodes.append(
@@ -628,7 +343,9 @@ class CandidateGraphService:
             node_index += 1
 
         # 主要語が一つも取れない場合だけ unresolved とする。
-        unresolved = [] if nodes else ["no_dictionary_match"]
+        unresolved = [*modifier_unresolved]
+        if not nodes:
+            unresolved.append("no_dictionary_match")
         return CandidateGraph(
             graph_id=f"CG-{fragment.fragment_id}",
             fragment_id=fragment.fragment_id,
@@ -644,9 +361,5 @@ class CandidateGraphService:
             slots=[CandidateSlot(name="concepts", node_ids=[node.node_id for node in nodes])],
             resolved_slots=resolved_slots,
             signals=signals,
-            unresolved=unresolved,
+            unresolved=list(dict.fromkeys(unresolved)),
         )
-
-    @staticmethod
-    def _has_signal(signals: list[CandidateSignal], name: str) -> bool:
-        return any(signal.name == name and signal.value for signal in signals)
