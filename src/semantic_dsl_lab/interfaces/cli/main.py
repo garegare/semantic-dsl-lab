@@ -289,10 +289,11 @@ def _print_resolved_concepts_summary(items: list[ResolvedConcept]) -> None:
     print("Concept resolution result:")
     print(f"- resolved_items: {len(items)}")
     for item in items:
+        local_label = f", local={item.local_concept_id}" if item.local_concept_id else ""
         print(
             "- "
             f"{item.candidate_id}: {item.surface} -> {item.resolved_concept_id} "
-            f"({item.resolution_reason}, confidence={item.confidence:.2f})"
+            f"({item.resolution_reason}, confidence={item.confidence:.2f}{local_label})"
         )
 
 

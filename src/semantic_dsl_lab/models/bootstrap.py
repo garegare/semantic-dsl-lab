@@ -23,6 +23,7 @@ class ConceptCandidate(BaseModel):
     candidate_id: str
     surface: str
     normalization_cluster_id: str | None = None
+    local_concept_id: str = ""
     suggested_concept_id: str
     suggested_type: str
     aliases: list[str] = Field(default_factory=list)
@@ -179,6 +180,7 @@ class AICandidateInputCandidate(BaseModel):
 
     candidate_id: str
     surface: str
+    local_concept_id: str | None = None
     suggested_concept_id: str | None = None
     suggested_type: str | None = None
     aliases: list[str] = Field(default_factory=list)

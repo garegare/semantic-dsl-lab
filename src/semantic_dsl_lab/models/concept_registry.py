@@ -62,8 +62,8 @@ class ResolvedConcept(BaseModel):
 
     candidate_id: str
     surface: str
+    local_concept_id: str = ""
     resolved_concept_id: str
     resolution_reason: str
     confidence: float
     blocked_by_merge_guard: bool = False
-

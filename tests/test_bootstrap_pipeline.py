@@ -1159,6 +1159,7 @@ def test_bootstrap_review_service_sorts_by_review_priority_and_includes_warnings
         reverse=True,
     )
     assert any(item.warnings for item in review_items)
+    assert all("[local=DOC_CONCEPT:" in item.suggestion for item in review_items)
 
 
 def test_template_candidate_extractor_builds_must_not_candidate() -> None:

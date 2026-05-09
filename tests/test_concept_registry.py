@@ -393,6 +393,7 @@ def test_registry_resolver_matches_alias_and_document_local_fallback() -> None:
             ConceptCandidate(
                 candidate_id="CC-002",
                 surface="Granted Scope",
+                local_concept_id="DOC_CONCEPT:GRANTED_SCOPE:ABCD1234",
                 suggested_concept_id="C_AUTO_GRANTED_SCOPE",
                 suggested_type="entity",
             ),
@@ -402,7 +403,9 @@ def test_registry_resolver_matches_alias_and_document_local_fallback() -> None:
 
     assert resolved[0].resolved_concept_id == "C_CREDENTIAL"
     assert resolved[0].resolution_reason == "alias_match"
-    assert resolved[1].resolved_concept_id.startswith("DOC_LOCAL:")
+    assert resolved[0].local_concept_id == ""
+    assert resolved[1].resolved_concept_id == "DOC_LOCAL:GRANTED_SCOPE:ABCD1234"
+    assert resolved[1].local_concept_id == "DOC_CONCEPT:GRANTED_SCOPE:ABCD1234"
 
 
 def test_registry_resolver_rejects_blocked_merge_candidate() -> None:
@@ -583,6 +586,51 @@ def test_registry_cli_commands_round_trip(
 
     resolved = json.loads(resolved_path.read_text(encoding="utf-8"))
     assert resolved[0]["resolved_concept_id"] == "C_CREDENTIAL"
+
+
+def test_resolve_concepts_cli_prints_local_concept_id(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    registry_path = tmp_path / "registry.json"
+    candidates_path = tmp_path / "candidates.json"
+    resolved_path = tmp_path / "resolved.json"
+    _write_registry(registry_path)
+    candidates_path.write_text(
+        json.dumps(
+            [
+                {
+                    "candidate_id": "CC-001",
+                    "surface": "Granted Scope",
+                    "local_concept_id": "DOC_CONCEPT:GRANTED_SCOPE:ABCD1234",
+                    "suggested_concept_id": "C_AUTO_GRANTED_SCOPE",
+                    "suggested_type": "entity",
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "resolve-concepts",
+            "--candidates",
+            str(candidates_path),
+            "--registry",
+            str(registry_path),
+            "--output",
+            str(resolved_path),
+        ],
+    )
+    main()
+
+    captured = capsys.readouterr()
+    assert "local=DOC_CONCEPT:GRANTED_SCOPE:ABCD1234" in captured.out
 
 
 def test_registry_cli_generates_product_conflict_patches_with_candidates(

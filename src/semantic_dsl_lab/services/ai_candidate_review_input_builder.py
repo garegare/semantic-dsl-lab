@@ -818,6 +818,7 @@ class AICandidateReviewInputBuilder:
         return AICandidateInputCandidate(
             candidate_id=candidate.candidate_id,
             surface=candidate.surface,
+            local_concept_id=candidate.local_concept_id,
             suggested_concept_id=candidate.suggested_concept_id,
             suggested_type=candidate.suggested_type,
             aliases=candidate.aliases[:10],

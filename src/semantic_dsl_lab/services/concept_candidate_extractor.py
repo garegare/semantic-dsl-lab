@@ -21,6 +21,7 @@ from semantic_dsl_lab.services.normalization_service import NormalizationService
 class ConceptCandidateRecord:
     surface: str
     normalization_cluster_id: str | None
+    local_concept_id: str
     suggested_concept_id: str
     suggested_type: str
     aliases: list[str]
@@ -261,6 +262,15 @@ class ConceptCandidateExtractor:
             return f"C_AUTO_{slug[:40]}"
         digest = sha1(surface.encode("utf-8")).hexdigest()[:10].upper()
         return f"C_AUTO_{digest}"
+
+    @classmethod
+    def _build_local_concept_id(cls, surface: str, suggested_type: str) -> str:
+        normalized_surface = cls._normalize_surface(surface)
+        slug = re.sub(r"[^A-Za-z0-9]+", "_", normalized_surface.upper()).strip("_")
+        digest = sha1(f"{suggested_type}:{normalized_surface}".encode()).hexdigest()
+        if slug:
+            return f"DOC_CONCEPT:{slug[:24]}:{digest[:8].upper()}"
+        return f"DOC_CONCEPT:{digest[:8].upper()}"
 
     @classmethod
     def _heuristic_type_priority(cls, concept_type: str) -> int:
@@ -1330,6 +1340,10 @@ class ConceptCandidateExtractor:
                     ConceptCandidateRecord(
                         surface=canonical,
                         normalization_cluster_id=normalization_cluster_id,
+                        local_concept_id=self._build_local_concept_id(
+                            canonical,
+                            spec.concept_type,
+                        ),
                         suggested_concept_id=spec.concept_id,
                         suggested_type=spec.concept_type,
                         aliases=[],
@@ -1386,6 +1400,10 @@ class ConceptCandidateExtractor:
                     record = ConceptCandidateRecord(
                         surface=canonical_surface,
                         normalization_cluster_id=normalization_cluster_id,
+                        local_concept_id=self._build_local_concept_id(
+                            canonical_surface,
+                            heuristic_match.concept_type,
+                        ),
                         suggested_concept_id=self._build_auto_concept_id(
                             canonical_surface
                         ),
@@ -1478,6 +1496,10 @@ class ConceptCandidateExtractor:
                     ConceptCandidateRecord(
                         surface=canonical_surface,
                         normalization_cluster_id=normalization_cluster_id,
+                        local_concept_id=self._build_local_concept_id(
+                            canonical_surface,
+                            heading_match.concept_type,
+                        ),
                         suggested_concept_id=self._build_auto_concept_id(canonical_surface),
                         suggested_type=heading_match.concept_type,
                         aliases=[],
@@ -1520,6 +1542,7 @@ class ConceptCandidateExtractor:
                 candidate_id="",
                 surface=record.surface,
                 normalization_cluster_id=record.normalization_cluster_id,
+                local_concept_id=record.local_concept_id,
                 suggested_concept_id=record.suggested_concept_id,
                 suggested_type=record.suggested_type,
                 aliases=list(record.aliases),
@@ -1560,6 +1583,7 @@ class ConceptCandidateExtractor:
                     candidate_id=f"CC-{index:03d}",
                     surface=record.surface,
                     normalization_cluster_id=record.normalization_cluster_id,
+                    local_concept_id=record.local_concept_id,
                     suggested_concept_id=record.suggested_concept_id,
                     suggested_type=record.suggested_type,
                     aliases=list(record.aliases),

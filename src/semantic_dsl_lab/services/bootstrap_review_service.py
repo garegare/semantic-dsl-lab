@@ -54,6 +54,7 @@ class BootstrapReviewService:
                     source_text=self._first_evidence_text(candidate.evidence),
                     suggestion=(
                         f"{candidate.surface} -> {candidate.suggested_concept_id}"
+                        f" [local={candidate.local_concept_id}]"
                         f" ({candidate.suggested_type})"
                     ),
                     evidence=candidate.evidence,

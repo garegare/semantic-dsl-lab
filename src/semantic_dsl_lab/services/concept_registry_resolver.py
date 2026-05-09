@@ -45,13 +45,15 @@ class ConceptRegistryResolver:
         )
         if concept is None:
             resolved_concept_id = self._document_local_id(
-                candidate.suggested_concept_id,
+                candidate.local_concept_id,
                 candidate.surface,
+                candidate.suggested_type,
             )
             blocked_by_merge_guard = reason == "blocked_by_merge_guard"
             return ResolvedConcept(
                 candidate_id=candidate.candidate_id,
                 surface=candidate.surface,
+                local_concept_id=candidate.local_concept_id,
                 resolved_concept_id=resolved_concept_id,
                 resolution_reason=(
                     "blocked_by_merge_guard"
@@ -64,6 +66,7 @@ class ConceptRegistryResolver:
         return ResolvedConcept(
             candidate_id=candidate.candidate_id,
             surface=candidate.surface,
+            local_concept_id=candidate.local_concept_id,
             resolved_concept_id=concept.concept_id,
             resolution_reason=reason,
             confidence=confidence,
@@ -171,14 +174,22 @@ class ConceptRegistryResolver:
         return re.sub(r"\s+", "", normalized)
 
     @staticmethod
-    def _document_local_id(suggested_concept_id: str, surface: str) -> str:
-        if suggested_concept_id.startswith("DOC_"):
-            return suggested_concept_id
-        if suggested_concept_id.startswith("C_AUTO_"):
-            slug = re.sub(r"[^A-Z0-9]+", "_", suggested_concept_id.upper()).strip("_")
-        else:
-            slug = re.sub(r"[^A-Z0-9]+", "_", surface.upper()).strip("_")
-        return f"DOC_LOCAL:{slug or 'UNRESOLVED'}"
+    def _document_local_id(
+        local_concept_id: str | None,
+        surface: str,
+        suggested_type: str | None,
+    ) -> str:
+        if local_concept_id:
+            if local_concept_id.startswith("DOC_LOCAL:"):
+                return local_concept_id
+            if local_concept_id.startswith("DOC_CONCEPT:"):
+                return local_concept_id.replace("DOC_CONCEPT:", "DOC_LOCAL:", 1)
+        normalized_surface = re.sub(r"\s+", " ", surface.strip())
+        slug = re.sub(r"[^A-Z0-9]+", "_", normalized_surface.upper()).strip("_")
+        type_prefix = re.sub(r"[^A-Z0-9]+", "_", (suggested_type or "CONCEPT").upper()).strip("_")
+        if slug:
+            return f"DOC_LOCAL:{type_prefix}_{slug[:24]}"
+        return f"DOC_LOCAL:{type_prefix or 'UNRESOLVED'}"
 
     def _is_blocked_pair(
         self,

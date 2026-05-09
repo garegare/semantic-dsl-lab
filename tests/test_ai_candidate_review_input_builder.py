@@ -74,6 +74,7 @@ def _candidate(
     return ConceptCandidate(
         candidate_id=candidate_id,
         surface=surface,
+        local_concept_id=f"DOC_CONCEPT:{candidate_id}",
         suggested_concept_id=suggested_concept_id or f"C_{candidate_id}",
         suggested_type=suggested_type,
         aliases=[surface.upper()],
@@ -163,6 +164,10 @@ def test_build_inputs_uses_similarity_group() -> None:
     assert len(inputs) == 1
     assert inputs[0].group_id == "CSG-001"
     assert {item.candidate_id for item in inputs[0].candidates} == {"CC-001", "CC-002"}
+    assert {item.local_concept_id for item in inputs[0].candidates} == {
+        "DOC_CONCEPT:CC-001",
+        "DOC_CONCEPT:CC-002",
+    }
 
 
 def test_build_inputs_respects_max_candidates_per_input() -> None:
