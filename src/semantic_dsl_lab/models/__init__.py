@@ -42,6 +42,14 @@ from semantic_dsl_lab.models.concept_registry import (
 )
 from semantic_dsl_lab.models.diff import AstDiff, DocumentDiffResult, FragmentDiff
 from semantic_dsl_lab.models.document_block import DocumentBlock, DocumentParseResult
+from semantic_dsl_lab.models.external_document import (
+    AdaptedDocument,
+    AdaptedDocumentSummary,
+    AdapterDiagnostic,
+    ExternalDocumentLocation,
+    ExternalDocumentPayload,
+    ExternalDocumentSegment,
+)
 from semantic_dsl_lab.models.extracted_document import (
     ExtractedDocument,
     ExtractedElement,
@@ -62,8 +70,11 @@ from semantic_dsl_lab.models.source_artifact import SourceArtifact
 
 __all__ = [
     "AnalysisFragment",
+    "AdaptedDocument",
+    "AdaptedDocumentSummary",
     "AnalysisDecisionStore",
     "AnalysisReviewDecision",
+    "AdapterDiagnostic",
     "AnalysisSessionConfig",
     "AnalysisSessionRecord",
     "AICandidateInputCandidate",
@@ -97,6 +108,9 @@ __all__ = [
     "ExtractedDocument",
     "ExtractedElement",
     "ExtractionProvenance",
+    "ExternalDocumentLocation",
+    "ExternalDocumentPayload",
+    "ExternalDocumentSegment",
     "Fragment",
     "FragmentDiff",
     "Link",

@@ -37,6 +37,7 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
   `docx` / `xlsx` / `pptx` / `pdf` / `image` ごとの差はここで吸収する
   `docx` はまず OOXML paragraph / list / table を structure-aware に抽出し、平文へ潰し切らず traceability を保持する
   `docx` の変更履歴は `final/original` 抽出モードを持ち、XML run 分断は extractor 側で再結合する
+  外部 pipeline がすでに Word/Excel を structured JSON へ分解済みの場合は、normal text parser へ混ぜず `ExternalDocumentAdapter` で canonical input へ変換する
 → ☆ 文書構造化
   Markdown / text を見出し・段落・箇条書き・表・コードブロックなどに分ける
 → ☆ フラグメント化
@@ -85,6 +86,9 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 source_text
 → SourceArtifact / ExtractedDocument
 → DocumentParser
+外部 structured JSON
+→ ExternalDocumentAdapter
+→ DocumentParseResult
 → DocumentValidation
 → FragmentService
 → DocumentDiffPipeline では `fragment_key` / `source_fingerprint` で旧新 Fragment を照合
@@ -237,6 +241,9 @@ approved / edited suggestion
 `FullPipeline` 全体の中で、抽出と bootstrap は責務単位で分割している。
 
 - `ExtractionPipeline`: 既存 resource を前提に `AST / Rule / Link / Review / QueueHandlingPlan` を作る。`FullPipeline` 後半と `Extract` 部分実行を担当する
+  parser 入口だけでなく、adapter 済み `DocumentParseResult` を直接受ける `extract_from_document_parse_result()` も持つ
+  adapter が `RawFragment` / `AnalysisFragment` を生成済みのときは `extract_from_adapted_document()` / `extract_from_canonical_inputs()` でそのまま流し、観察用 artifact と実際の抽出入力がずれないようにする
+  使い分けは `extract_from_document_parse_result() = block のみ保持している呼び出し元向け`、`extract_from_canonical_inputs() = block と fragment をすでに保持している呼び出し元向け`、`extract_from_adapted_document() = external adapter 利用者向けの推奨入口` とする
 - `ResourceBootstrapPipeline`: 実文を前提に `concept / result / template / profile` の draft candidate と `BootstrapReviewItem` を作る。`FullPipeline` 前半と `Bootstrap` 部分実行を担当する
   concept 候補は現状 `concept_seed_path` で渡した seed JSON の補助を受けるが、seed は必須入力ではなく任意補助として扱う
   また `CandidateSimilarityService` により、候補統合ではなく確認用の `merge/alias/parent-child/related/review` グループを返し、`BootstrapReviewItem` から辿れるようにする

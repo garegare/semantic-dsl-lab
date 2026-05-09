@@ -14,6 +14,9 @@
 変更履歴は `docx_revision_mode=final|original` で抽出モードを切り替え、挿入/削除の痕跡は metadata に残す。
 list は `numId` / `ilvl` を使って nested parentage を保持し、table header は `tblHeader` と内容 heuristic の両方で判定する。
 
+外部 pipeline が出力した structured JSON を使う場合は、`ExternalDocumentPayload` / `ExternalDocumentSegment` を `ExternalDocumentAdapter` で `DocumentParseResult` へ変換する。
+この経路は parser 本体の special case ではなく、parser の手前に置く独立 adapter 層として扱う。
+
 ## DocumentBlock
 
 `DocumentBlock` は、入力文書を見出し・段落・表・箇条書きなどに正規化した構造単位。
@@ -29,6 +32,9 @@ list は `numId` / `ilvl` を使って nested parentage を保持し、table hea
 
 これにより `Rule -> Fragment -> DocumentBlock -> ExtractedElement -> SourceArtifact` を後から辿れる。
 
+external adapter 経路では `source_element_ids` に upstream `segment_id` を保持し、page / sheet / row / column / cell などの位置情報は `DocumentBlock.metadata` に文字列化して残す。
+`heading_path` や `parent_block_id` も adapter 側で canonical 化してから下流へ渡す。
+
 ## Fragment
 
 `Fragment` は、AST 生成前の分割結果を表す基底モデル。
@@ -37,6 +43,10 @@ list は `numId` / `ilvl` を使って nested parentage を保持し、table hea
 - `AnalysisFragment`: AST 生成に使う、文脈付きの意味単位
 
 `RawFragment` は span、適用 profile、split decision を保持する。`AnalysisFragment` は raw fragment 群と前後文脈を束ねる。
+
+external adapter は downstream compatibility のために raw / analysis fragment の初期形も出力できる。adapter 産物を使って extract する場合は、その fragment を `ExtractionPipeline.extract_from_adapted_document()` にそのまま渡し、artifact 観察結果と実際の抽出入力を一致させる。
+一方で `extract_from_document_parse_result()` は fragment 再生成ルートなので、phase 比較ではなく block 互換性確認に使う。
+`extract_from_canonical_inputs()` は両者の中間で、adapter に限らず canonical block/fragment artifact をすでに持つ呼び出し元が使う共通入口とする。
 
 ## FragmentValidation
 

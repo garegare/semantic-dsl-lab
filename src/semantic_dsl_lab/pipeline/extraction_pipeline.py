@@ -10,6 +10,7 @@ from semantic_dsl_lab.models.document_block import (
     DocumentBlockValidationReport,
     DocumentParseResult,
 )
+from semantic_dsl_lab.models.external_document import AdaptedDocument
 from semantic_dsl_lab.models.fragment import (
     AnalysisFragment,
     FragmentValidationReport,
@@ -147,19 +148,16 @@ class ExtractionPipeline:
         self.link_review_service = LinkReviewService()
         self.rule_relation_resolver = RuleRelationResolver()
 
-    def extract(
+    def _load_resources(
         self,
-        source_ref: str,
-        source_text: str,
-        base_profile_path: Path | None = None,
-        document_profile_path: Path | None = None,
-        concepts_path: Path | None = None,
-        concept_registry_path: Path | None = None,
-        results_path: Path | None = None,
-        templates_path: Path | None = None,
-    ) -> ExtractionResult:
-        """source_text を Fragment / Rule / ReviewItem まで一気通しで変換する。"""
-        # MVP は repo 管理下の固定リソースを読む。
+        *,
+        base_profile_path: Path | None,
+        document_profile_path: Path | None,
+        concepts_path: Path | None,
+        concept_registry_path: Path | None,
+        results_path: Path | None,
+        templates_path: Path | None,
+    ) -> tuple[Any, Any | None, Any, Any, Any, Any]:
         concepts = self.concept_repository.load(
             concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json"
         )
@@ -184,18 +182,25 @@ class ExtractionPipeline:
                 or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
             ),
         )
+        return concepts, concept_registry, results, templates, base_profile, effective_profile
 
-        document_parse_result = self.document_parser_service.parse(
-            source_ref=source_ref,
-            source_text=source_text,
-        )
+    def _extract_from_canonical_inputs(
+        self,
+        document_parse_result: DocumentParseResult,
+        raw_fragments: list[RawFragment],
+        analysis_fragments: list[AnalysisFragment],
+        *,
+        source_ref: str,
+        concepts: Any,
+        concept_registry: Any | None,
+        results: Any,
+        templates: Any,
+        base_profile: Any,
+        effective_profile: Any,
+    ) -> ExtractionResult:
+        """canonical block/fragment input を既存 downstream pipeline へ流す。"""
         document_block_validation_reports = self.document_validation_service.validate(
             document_parse_result
-        )
-        raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
-            parse_result=document_parse_result,
-            base_profile=base_profile,
-            document_profile=effective_profile,
         )
         fragment_validation_reports = self.fragment_validation_service.validate(
             analysis_fragments=analysis_fragments,
@@ -497,4 +502,160 @@ class ExtractionPipeline:
             parse_traces=parse_traces,
             links=links,
             link_review_items=link_review_items,
+        )
+
+    def extract(
+        self,
+        source_ref: str,
+        source_text: str,
+        base_profile_path: Path | None = None,
+        document_profile_path: Path | None = None,
+        concepts_path: Path | None = None,
+        concept_registry_path: Path | None = None,
+        results_path: Path | None = None,
+        templates_path: Path | None = None,
+    ) -> ExtractionResult:
+        """source_text を Fragment / Rule / ReviewItem まで一気通しで変換する。"""
+        concepts, concept_registry, results, templates, base_profile, effective_profile = (
+            self._load_resources(
+                base_profile_path=base_profile_path,
+                document_profile_path=document_profile_path,
+                concepts_path=concepts_path,
+                concept_registry_path=concept_registry_path,
+                results_path=results_path,
+                templates_path=templates_path,
+            )
+        )
+        document_parse_result = self.document_parser_service.parse(
+            source_ref=source_ref,
+            source_text=source_text,
+        )
+        raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
+            parse_result=document_parse_result,
+            base_profile=base_profile,
+            document_profile=effective_profile,
+        )
+        return self._extract_from_canonical_inputs(
+            document_parse_result,
+            raw_fragments,
+            analysis_fragments,
+            source_ref=source_ref,
+            concepts=concepts,
+            concept_registry=concept_registry,
+            results=results,
+            templates=templates,
+            base_profile=base_profile,
+            effective_profile=effective_profile,
+        )
+
+    def extract_from_document_parse_result(
+        self,
+        document_parse_result: DocumentParseResult,
+        base_profile_path: Path | None = None,
+        document_profile_path: Path | None = None,
+        concepts_path: Path | None = None,
+        concept_registry_path: Path | None = None,
+        results_path: Path | None = None,
+        templates_path: Path | None = None,
+    ) -> ExtractionResult:
+        """canonical blocks だけを持つ呼び出し元向けの再生成ルート。
+
+        `DocumentParseResult` は持っているが fragment artifact は持っていない場合に使う。
+        `FragmentService` を再実行して raw / analysis fragment を作り直すため、
+        phase 境界の厳密比較よりも block 互換性確認向けの入口である。
+        """
+        concepts, concept_registry, results, templates, base_profile, effective_profile = (
+            self._load_resources(
+                base_profile_path=base_profile_path,
+                document_profile_path=document_profile_path,
+                concepts_path=concepts_path,
+                concept_registry_path=concept_registry_path,
+                results_path=results_path,
+                templates_path=templates_path,
+            )
+        )
+        raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
+            parse_result=document_parse_result,
+            base_profile=base_profile,
+            document_profile=effective_profile,
+        )
+        return self._extract_from_canonical_inputs(
+            document_parse_result,
+            raw_fragments,
+            analysis_fragments,
+            source_ref=document_parse_result.source_ref,
+            concepts=concepts,
+            concept_registry=concept_registry,
+            results=results,
+            templates=templates,
+            base_profile=base_profile,
+            effective_profile=effective_profile,
+        )
+
+    def extract_from_canonical_inputs(
+        self,
+        document_parse_result: DocumentParseResult,
+        raw_fragments: list[RawFragment],
+        analysis_fragments: list[AnalysisFragment],
+        base_profile_path: Path | None = None,
+        document_profile_path: Path | None = None,
+        concepts_path: Path | None = None,
+        concept_registry_path: Path | None = None,
+        results_path: Path | None = None,
+        templates_path: Path | None = None,
+    ) -> ExtractionResult:
+        """canonical block/fragment artifacts をそのまま使う入口。
+
+        呼び出し元が `DocumentParseResult` と対応する `RawFragment` /
+        `AnalysisFragment` をすでに持っている場合に使う。
+        fragment は再生成せず、そのまま downstream へ渡す。
+        """
+        concepts, concept_registry, results, templates, base_profile, effective_profile = (
+            self._load_resources(
+                base_profile_path=base_profile_path,
+                document_profile_path=document_profile_path,
+                concepts_path=concepts_path,
+                concept_registry_path=concept_registry_path,
+                results_path=results_path,
+                templates_path=templates_path,
+            )
+        )
+        return self._extract_from_canonical_inputs(
+            document_parse_result,
+            raw_fragments,
+            analysis_fragments,
+            source_ref=document_parse_result.source_ref,
+            concepts=concepts,
+            concept_registry=concept_registry,
+            results=results,
+            templates=templates,
+            base_profile=base_profile,
+            effective_profile=effective_profile,
+        )
+
+    def extract_from_adapted_document(
+        self,
+        adapted_document: AdaptedDocument,
+        base_profile_path: Path | None = None,
+        document_profile_path: Path | None = None,
+        concepts_path: Path | None = None,
+        concept_registry_path: Path | None = None,
+        results_path: Path | None = None,
+        templates_path: Path | None = None,
+    ) -> ExtractionResult:
+        """external adapter 利用者向けの推奨入口。
+
+        `ExternalDocumentAdapter` が生成した block/fragment/diagnostic を保ったまま
+        後段処理へ渡す。adapter artifact と抽出入力を一致させたい場合はこちらを使う。
+        """
+        return self.extract_from_canonical_inputs(
+            adapted_document.document_parse_result,
+            adapted_document.raw_fragments,
+            adapted_document.analysis_fragments,
+            base_profile_path=base_profile_path,
+            document_profile_path=document_profile_path,
+            concepts_path=concepts_path,
+            concept_registry_path=concept_registry_path,
+            results_path=results_path,
+            templates_path=templates_path,
         )

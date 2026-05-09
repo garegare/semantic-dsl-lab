@@ -11,6 +11,9 @@ AST ノードは `AstNodeProvenance` を持つ。
 
 この provenance は「その AST ノードが元文のどこから来たか」を追うための内部情報で、外部公開用 link とは役割を分ける。
 
+external adapter 経路では page / sheet / table / row / column / cell の詳細 locator を AST へ直書きせず、まず `DocumentBlock.metadata` と `source_element_ids` に保持する。
+AST provenance は従来どおり `source_block_id` / `source_fragment_id` / `span` を主軸にし、必要なら `Rule -> DocumentBlock` trace から upstream locator へ辿る。
+
 ## External Link
 
 `Link` は `Rule` と他の実体の関係を表す保存データ。

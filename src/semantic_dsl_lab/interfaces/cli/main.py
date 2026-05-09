@@ -32,6 +32,7 @@ from semantic_dsl_lab.models.bootstrap import (
     DraftEvaluationResult,
 )
 from semantic_dsl_lab.models.concept_registry import ResolvedConcept
+from semantic_dsl_lab.models.external_document import ExternalDocumentPayload
 from semantic_dsl_lab.models.profile import EffectiveProfile
 from semantic_dsl_lab.models.registry_patch import RegistryPatch
 from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
@@ -55,6 +56,7 @@ from semantic_dsl_lab.services.concept_registry_resolver import ConceptRegistryR
 from semantic_dsl_lab.services.concept_registry_service import ConceptRegistryService
 from semantic_dsl_lab.services.draft_evaluation_service import DraftEvaluationService
 from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
+from semantic_dsl_lab.services.external_document_adapter import ExternalDocumentAdapter
 from semantic_dsl_lab.services.registry_patch_generator_service import (
     RegistryPatchGeneratorService,
 )
@@ -135,6 +137,16 @@ def _print_document_diff_summary(summary: dict[str, int]) -> None:
     print(f"- ast modified: {summary.get('ast_modified', 0)}")
     print(f"- ast added: {summary.get('ast_added', 0)}")
     print(f"- ast removed: {summary.get('ast_removed', 0)}")
+
+
+def _print_external_adapter_summary(summary: Mapping[str, object]) -> None:
+    print("External adapter result:")
+    print(f"- source_ref: {summary.get('source_ref')}")
+    print(f"- segments: {summary.get('segment_count', 0)}")
+    print(f"- document_blocks: {summary.get('document_block_count', 0)}")
+    print(f"- raw_fragments: {summary.get('raw_fragment_count', 0)}")
+    print(f"- analysis_fragments: {summary.get('analysis_fragment_count', 0)}")
+    print(f"- diagnostics: {summary.get('diagnostic_count', 0)}")
 
 
 def _load_model_list[T: BaseModel](path: Path, model_class: type[T]) -> list[T]:
@@ -318,6 +330,7 @@ def main() -> None:
         "command",
         choices=[
             "extract",
+            "import-external-document",
             "bootstrap",
             "analysis-session",
             "bootstrap-profile",
@@ -413,6 +426,7 @@ def main() -> None:
         default=[],
     )
     parser.add_argument("--include-candidates", action="store_true")
+    parser.add_argument("--run-extract", action="store_true")
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     source_ref, source_text = _load_source_text(args.text)
@@ -552,6 +566,82 @@ def main() -> None:
             encoding="utf-8",
         )
         _print_resolved_concepts_summary(resolved)
+        return
+
+    if args.command == "import-external-document":
+        if args.input_file is None or args.output_dir is None:
+            raise SystemExit(
+                "--input-file and --output-dir are required for import-external-document"
+            )
+        payload = ExternalDocumentPayload.model_validate(
+            json.loads(Path(args.input_file).read_text(encoding="utf-8"))
+        )
+        adapted = ExternalDocumentAdapter().adapt(payload)
+        output_dir = Path(args.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "document_parse_result.json").write_text(
+            json.dumps(
+                adapted.document_parse_result.model_dump(mode="json"),
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "document_blocks.json").write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in adapted.document_parse_result.blocks],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "raw_fragments.json").write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in adapted.raw_fragments],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "analysis_fragments.json").write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in adapted.analysis_fragments],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        (output_dir / "adapter_summary.json").write_text(
+            json.dumps(adapted.summary.model_dump(mode="json"), ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        (output_dir / "adapter_diagnostics.json").write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in adapted.diagnostics],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        if args.run_extract:
+            extraction_result = ExtractionPipeline().extract_from_adapted_document(
+                adapted,
+                base_profile_path=Path(args.base_profile),
+                document_profile_path=Path(args.document_profile),
+                concepts_path=Path(args.concepts),
+                concept_registry_path=Path(args.registry) if args.registry else None,
+                results_path=Path(args.results),
+                templates_path=Path(args.templates),
+            )
+            (output_dir / "extraction_result.json").write_text(
+                json.dumps(
+                    extraction_result.model_dump(mode="json"),
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+        _print_external_adapter_summary(adapted.summary.model_dump(mode="json"))
         return
 
     if args.command == "extract":
