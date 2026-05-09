@@ -134,6 +134,8 @@ def test_parse_service_heuristic_detects_tool_object_and_action() -> None:
         ("環境変数から読み込む。", "source", "環境変数", "環境変数"),
         ("ログへ記録する。", "destination", "ログ", "ログ"),
         ("管理者として実行する。", "role_context", "管理者", "管理者"),
+        ("認証資格情報について記録する。", "context", "認証資格情報", "認証資格情報"),
+        ("利用者に対して通知する。", "context", "利用者", "利用者"),
     ],
 )
 def test_parse_service_heuristic_adds_extended_particle_roles(
@@ -149,6 +151,34 @@ def test_parse_service_heuristic_adds_extended_particle_roles(
         and role.surface == expected_surface
         and role.lemma == expected_lemma
         for role in result.shallow_roles
+    )
+
+
+def test_parse_service_heuristic_marks_reference_context_neighbor() -> None:
+    result = ParseService(backend="heuristic").parse(
+        _fragment("当該ユーザーを承認する。")
+    )
+
+    assert any(
+        role.role == "context"
+        and role.surface == "当該ユーザー"
+        and "reference_prefix:当該" in role.evidence
+        for role in result.shallow_roles
+    )
+    assert any(
+        role.role == "object" and role.surface == "当該ユーザー"
+        for role in result.shallow_roles
+    )
+
+
+def test_parse_service_heuristic_normalizes_except_predicate() -> None:
+    result = ParseService(backend="heuristic").parse(
+        _fragment("管理者を除いて通知する。")
+    )
+
+    assert any(
+        token.surface == "除いて" and token.lemma == "除く" and token.pos == "verb"
+        for token in result.tokens
     )
 
 

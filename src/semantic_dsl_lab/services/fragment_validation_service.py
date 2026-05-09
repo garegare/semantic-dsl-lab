@@ -15,11 +15,14 @@ class FragmentValidationService:
 
     NEEDS_CONTEXT_PATTERNS: dict[FragmentNeedsContextLabel, str] = {
         "needs_previous_rule": r"^ただし",
-        "needs_previous_reference": r"上記",
+        "needs_previous_reference": r"(上記|前記|当該|この場合|その場合)",
         "needs_similarity_reference": r"同様",
-        "needs_exception_scope": r"対象外",
+        "needs_exception_scope": r"(対象外|を除く|を除き|除いた場合)",
     }
     CONDITION_PATTERN = r"(場合|とき|時|際|なら)(、|は、|は)"
+    PARALLEL_PREDICATE_PATTERN = (
+        r"(.+し、.+(する|される|できる|してください|しなければならない|してはならない))"
+    )
     ACTOR_PATTERN = r"(システム|管理者|ユーザー|利用者|担当者)"
     ACTION_PATTERN = r"(できる|する|更新する|ロックする|解除する|表示する|拒否する|記録する)"
     OBJECT_ACTION_PATTERN = (
@@ -63,6 +66,13 @@ class FragmentValidationService:
         if cls._has_main_clause(main_clause):
             return "blocking"
         return "warning"
+
+    @classmethod
+    def _has_parallel_predicate_clause(cls, fragment: AnalysisFragment) -> bool:
+        text = fragment.text.strip()
+        if "、" not in text:
+            return False
+        return re.search(cls.PARALLEL_PREDICATE_PATTERN, text) is not None
 
     @classmethod
     def _build_suggestions(
@@ -143,6 +153,26 @@ class FragmentValidationService:
                 )
             )
 
+        if len(raw_fragments) == 1 and cls._has_parallel_predicate_clause(fragment):
+            warning_issues.append(
+                ValidationIssue(
+                    error_label="parallel clause may need split",
+                    severity="warning",
+                )
+            )
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="split_fragment",
+                    message="並列述語の境界を split して rule を分けるべきか review で確認する",
+                )
+            )
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="improve_profile",
+                    message="並列節を raw_fragment 単位へ分ける profile rule の追加可否を確認する",
+                )
+            )
+
         if len(raw_fragments) > 1 and not any(
             raw_fragment.split_decisions for raw_fragment in raw_fragments
         ):
@@ -186,11 +216,24 @@ class FragmentValidationService:
                     severity="warning",
                 )
             )
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="add_context",
+                    message="参照語が指す前文や見出しを context window に追加して review へ渡す",
+                )
+            )
         if "needs_similarity_reference" in needs_context_labels:
             warning_issues.append(
                 ValidationIssue(
                     error_label="unresolved_similarity_reference",
                     severity="warning",
+                )
+            )
+        if "needs_exception_scope" in needs_context_labels:
+            suggestions.append(
+                FragmentValidationSuggestion(
+                    kind="add_context",
+                    message="例外句がどの rule に掛かるか判定できる前文を review に併記する",
                 )
             )
 

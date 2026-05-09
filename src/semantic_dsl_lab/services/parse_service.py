@@ -21,6 +21,8 @@ class ParseService:
     """形態素解析器の置き換え点になる解析 service。"""
 
     PARTICLES = (
+        "について",
+        "に対して",
         "として",
         "から",
         "まで",
@@ -42,9 +44,18 @@ class ParseService:
     SYMBOLS = set("、。,.()[]{}「」『』【】!?:;|/-")
     BASE_STOPWORDS = {"こと", "ため", "とき", "もの", "場合", "必要", "機能", "状態"}
     DISCOURSE_MARKERS = {"これら", "従って", "また", "など", "ください", "きます", "プラクティス"}
-    REFERENCE_MARKERS = {"詳細", "参照", "ご覧ください", "詳しく"}
+    REFERENCE_MARKERS = {
+        "詳細",
+        "参照",
+        "ご覧ください",
+        "詳しく",
+        "前記",
+        "当該",
+        "この場合",
+        "その場合",
+    }
     OBLIGATION_SIGNALS = {"必ず"}
-    REFERENCE_PRONOUNS = {"これら"}
+    REFERENCE_PRONOUNS = {"これら", "当該", "この場合", "その場合"}
     SENTENCE_END_FUNCTION_WORDS = {"ください", "きます", "ご覧ください"}
     CHUNK_BOUNDARY_TERMS = DISCOURSE_MARKERS | REFERENCE_MARKERS
     STOPWORDS = BASE_STOPWORDS | DISCOURSE_MARKERS | REFERENCE_MARKERS | OBLIGATION_SIGNALS
@@ -109,6 +120,10 @@ class ParseService:
         "させる",
     )
     EXACT_PREDICATE_REWRITES = (
+        ("除いて", "除く"),
+        ("除いた", "除く"),
+        ("除き", "除く"),
+        ("除く", "除く"),
         ("読み込んで", "読み込む"),
         ("読み込んだ", "読み込む"),
         ("読み込む", "読み込む"),
@@ -333,9 +348,9 @@ class ParseService:
 
         for surface, lemma in self.EXACT_PREDICATE_REWRITES:
             allow_continuation = (
-                lemma in self.TOOL_PREDICATES
-                and surface.endswith("て")
+                surface.endswith("て")
                 and index + len(surface) < len(text)
+                and (lemma in self.TOOL_PREDICATES or lemma == "除く")
             )
             if remaining.startswith(surface) and (
                 self._is_boundary(text, index + len(surface)) or allow_continuation
@@ -757,6 +772,20 @@ class ParseService:
                 break
         return None
 
+    def _reference_context_chunk(
+        self,
+        chunks: list[_ChunkSpan],
+        start_index: int,
+    ) -> _ChunkSpan | None:
+        for chunk in chunks:
+            if chunk.start_index < start_index:
+                continue
+            if chunk.chunk.chunk_type in {"noun_chunk", "code"}:
+                return chunk
+            if chunk.start_index > start_index + 3:
+                break
+        return None
+
     def _build_role(
         self,
         role_index: int,
@@ -815,6 +844,47 @@ class ParseService:
                 ],
             )
 
+        for token_index, token in enumerate(tokens):
+            if (
+                "reference_marker" not in token.features
+                and "reference_pronoun" not in token.features
+            ):
+                continue
+            reference_chunk = self._reference_context_chunk(chunks, token_index + 1)
+            if reference_chunk is None:
+                continue
+            register(
+                "context",
+                reference_chunk.chunk,
+                confidence=0.54 + reference_chunk.chunk.score * 0.18,
+                evidence=[f"reference:{token.surface}", "reference_neighbor"],
+            )
+
+        for span in chunks:
+            if span.chunk.chunk_type not in {"noun_chunk", "code"}:
+                continue
+            reference_markers = sorted(
+                self.REFERENCE_MARKERS | self.REFERENCE_PRONOUNS,
+                key=len,
+                reverse=True,
+            )
+            reference_prefix = next(
+                (
+                    marker
+                    for marker in reference_markers
+                    if span.chunk.surface.startswith(marker) and span.chunk.surface != marker
+                ),
+                None,
+            )
+            if reference_prefix is None:
+                continue
+            register(
+                "context",
+                span.chunk,
+                confidence=0.52 + span.chunk.score * 0.18,
+                evidence=[f"reference_prefix:{reference_prefix}", "reference_compound"],
+            )
+
         for span in chunks:
             if span.chunk.chunk_type not in {"noun_chunk", "code"}:
                 continue
@@ -858,6 +928,16 @@ class ParseService:
                     span.chunk,
                     confidence=0.62 + span.chunk.score * 0.2,
                     evidence=["pattern:XにYする", f"predicate:{next_predicate.chunk.lemma}"],
+                )
+            elif particle in {"について", "に対して"} and next_predicate is not None:
+                register(
+                    "context",
+                    span.chunk,
+                    confidence=0.66 + span.chunk.score * 0.18,
+                    evidence=[
+                        f"pattern:X{particle}Yする",
+                        f"predicate:{next_predicate.chunk.lemma}",
+                    ],
                 )
             elif particle == "へ" and next_predicate is not None:
                 register(

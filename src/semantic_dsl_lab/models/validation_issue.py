@@ -17,6 +17,7 @@ FragmentBlockingIssueLabel = Literal[
 FragmentWarningIssueLabel = Literal[
     "context dependency detected",
     "condition-like clause may need split",
+    "parallel clause may need split",
     "merge happened without explicit split rationale",
     "unresolved_exception_scope",
     "unresolved_previous_reference",
@@ -45,6 +46,7 @@ ValidationErrorLabel = Literal[
     "missing_list_parent_context",
     "context dependency detected",
     "condition-like clause may need split",
+    "parallel clause may need split",
     "merge happened without explicit split rationale",
     "unresolved_exception_scope",
     "unresolved_previous_reference",

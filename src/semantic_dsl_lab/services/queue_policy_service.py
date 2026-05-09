@@ -91,6 +91,11 @@ class QueuePolicyService:
                 rationale="split profile の改善候補として集約する。",
             ),
             QueueHandlingPolicy(
+                error_label="parallel clause may need split",
+                handling="profile_improvement",
+                rationale="並列節の split profile 改善候補として集約する。",
+            ),
+            QueueHandlingPolicy(
                 error_label="unresolved_exception_scope",
                 handling="profile_improvement",
                 rationale="例外句スコープの profile 改善候補に回す。",

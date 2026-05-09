@@ -62,6 +62,26 @@ def test_fragment_validation_detects_previous_reference_context_need() -> None:
     ]
 
 
+def test_fragment_validation_detects_demonstrative_reference_context_need() -> None:
+    raw_fragments, analysis_fragments = create_fragments("当該ユーザーを承認する。")
+    reports = FragmentValidationService().validate(
+        analysis_fragments=analysis_fragments,
+        raw_fragments=raw_fragments,
+    )
+
+    assert len(reports) == 1
+    assert [issue.error_label for issue in reports[0].needs_context] == [
+        "needs_previous_reference"
+    ]
+    assert "unresolved_previous_reference" in [
+        issue.error_label for issue in reports[0].warning_issues
+    ]
+    assert any(
+        suggestion.message.startswith("参照語が指す前文や見出し")
+        for suggestion in reports[0].suggestions
+    )
+
+
 def test_fragment_validation_detects_similarity_reference_context_need() -> None:
     raw_fragments, analysis_fragments = create_fragments("同様とする。")
     reports = FragmentValidationService().validate(
@@ -159,6 +179,38 @@ def test_fragment_validation_marks_clear_unsplit_condition_as_blocking() -> None
         issue.error_label for issue in reports[0].blocking_issues
     ]
     assert reports[0].sufficient_for_ast is False
+
+
+def test_fragment_validation_marks_parallel_clause_as_split_warning() -> None:
+    raw_fragments = [
+        RawFragment(
+            fragment_id="F-001",
+            source_ref="S1",
+            text="管理者は承認し、通知する。",
+            span=Span(start=0, end=14),
+            document_profile_id="login-spec-profile",
+            base_profile_version="2026-04-26",
+            sequence=1,
+        )
+    ]
+    analysis_fragments = [
+        AnalysisFragment(
+            fragment_id="AF-001",
+            source_ref="S1",
+            text="管理者は承認し、通知する。",
+            raw_fragment_ids=["F-001"],
+            context_window=ContextWindow(),
+        )
+    ]
+    reports = FragmentValidationService().validate(
+        analysis_fragments=analysis_fragments,
+        raw_fragments=raw_fragments,
+    )
+
+    assert "parallel clause may need split" in [
+        issue.error_label for issue in reports[0].warning_issues
+    ]
+    assert reports[0].sufficient_for_ast is True
 
 
 def test_fragment_validation_marks_nested_list_without_parent_as_blocking() -> None:
