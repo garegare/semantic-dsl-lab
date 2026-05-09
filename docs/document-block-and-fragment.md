@@ -44,6 +44,8 @@ external adapter 経路では `source_element_ids` に upstream `segment_id` を
 
 `RawFragment` は span、適用 profile、split decision を保持する。`AnalysisFragment` は raw fragment 群と前後文脈を束ねる。
 
+fragment service では、条件節の末尾だけでなく、`ただし` / `なお` / `一方` / 除外句 / 長い読点連鎖の手前でも raw 境界を作れるようにする。analysis ではそれらをそのまま 1 文 1 fragment に再結合せず、条件節は直後の本体とまとめつつ、例外句や補足句は独立した `AnalysisFragment` にして downstream の candidate extraction に渡す。
+
 external adapter は downstream compatibility のために raw / analysis fragment の初期形も出力できる。adapter 産物を使って extract する場合は、その fragment を `ExtractionPipeline.extract_from_adapted_document()` にそのまま渡し、artifact 観察結果と実際の抽出入力を一致させる。
 一方で `extract_from_document_parse_result()` は fragment 再生成ルートなので、phase 比較ではなく block 互換性確認に使う。
 `extract_from_canonical_inputs()` は両者の中間で、adapter に限らず canonical block/fragment artifact をすでに持つ呼び出し元が使う共通入口とする。
