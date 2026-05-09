@@ -1,3 +1,4 @@
+import re
 from collections import Counter
 from collections.abc import Iterable
 from itertools import combinations
@@ -132,6 +133,18 @@ class AICandidateReviewInputBuilder:
         "候補を自動承認しないでください。"
     )
 
+    @staticmethod
+    def _normalize_surface(text: str) -> str:
+        return re.sub(r"\s+", " ", text.strip().lower())
+
+    @classmethod
+    def _sanitize_surface(cls, text: str) -> str:
+        return re.sub(r"\s+", " ", text.strip(" \t\r\n-:;,()[]{}"))
+
+    @classmethod
+    def _surface_key(cls, surface: str) -> str:
+        return cls._normalize_surface(cls._sanitize_surface(surface))
+
     def __init__(
         self,
         *,
@@ -168,19 +181,19 @@ class AICandidateReviewInputBuilder:
             if surface.strip()
         }
         self.context_terms = {
-            surface.strip()
+            self._surface_key(surface)
             for surface in (context_terms or [])
-            if surface.strip()
+            if self._surface_key(surface)
         }
         self.suppressed_terms = {
-            surface.strip()
+            self._surface_key(surface)
             for surface in (suppressed_terms or [])
-            if surface.strip()
+            if self._surface_key(surface)
         }
         self.manual_terms = {
-            surface.strip()
+            self._surface_key(surface)
             for surface in (manual_terms or [])
-            if surface.strip()
+            if self._surface_key(surface)
         }
 
     def build_inputs(
@@ -1948,10 +1961,11 @@ class AICandidateReviewInputBuilder:
         candidate: AICandidateInputCandidate,
     ) -> bool:
         surface = candidate.surface.strip()
+        normalized_surface = self._surface_key(surface)
         warning_set = set(candidate.warnings)
         if self._is_manual_candidate(candidate):
             return False
-        if surface in self.suppressed_terms:
+        if normalized_surface in self.suppressed_terms:
             return True
         if self._is_weak_subspan_fragment(candidate):
             return True
@@ -2049,7 +2063,7 @@ class AICandidateReviewInputBuilder:
         return len(surface) >= 6
 
     def _is_manual_candidate(self, candidate: AICandidateInputCandidate) -> bool:
-        return candidate.surface.strip() in self.manual_terms
+        return self._surface_key(candidate.surface) in self.manual_terms
 
     def _is_explicitly_protected_surface(self, surface: str) -> bool:
         normalized = surface.strip()
@@ -2064,7 +2078,7 @@ class AICandidateReviewInputBuilder:
         return (
             normalized in self.CONTEXT_SURFACE_BLOCKLIST
             or normalized in self.contextual_merge_blocklist
-            or normalized in self.context_terms
+            or self._surface_key(surface) in self.context_terms
         )
 
     def _is_hub_blocklisted_surface(self, surface: str) -> bool:
@@ -2205,7 +2219,7 @@ class AICandidateReviewInputBuilder:
             return "related_context_candidate"
         if any(
             candidate.surface in self.CONTEXT_SURFACE_BLOCKLIST
-            or candidate.surface in self.context_terms
+            or self._surface_key(candidate.surface) in self.context_terms
             for candidate in candidates
         ):
             return "generic_context_word"

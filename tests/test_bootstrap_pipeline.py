@@ -742,6 +742,70 @@ def test_concept_candidate_extractor_deprioritizes_weak_context_words_but_keeps_
     assert candidate_by_surface["GITHUB_TOKEN"].review_priority > 0
 
 
+def test_concept_candidate_extractor_deprioritizes_generic_context_surfaces() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "# 設定\n\n"
+        "| 項目 | 内容 |\n"
+        "| 監査設定 | 監査ログの設定 |\n"
+        "対象の設定を確認する。"
+    )
+
+    candidates = ConceptCandidateExtractor().extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    for surface in ("設定", "項目", "内容", "対象"):
+        assert surface in candidate_by_surface
+        assert any(
+            warning.warning_label == "generic_context_word"
+            for warning in candidate_by_surface[surface].warnings
+        )
+        assert candidate_by_surface[surface].review_priority <= 36
+
+    assert "監査設定" in candidate_by_surface
+    assert (
+        candidate_by_surface["監査設定"].review_priority
+        > candidate_by_surface["設定"].review_priority
+    )
+
+
+def test_concept_candidate_extractor_applies_profile_term_controls() -> None:
+    _, analysis_fragments = _build_analysis_fragments(
+        "項目を確認する。内容を記録する。IAM を設定する。"
+    )
+
+    candidates = ConceptCandidateExtractor(
+        context_terms=["項目"],
+        suppressed_terms=["内容"],
+        manual_terms=["IAM"],
+    ).extract(
+        analysis_fragments=analysis_fragments,
+        existing_concepts=[],
+        parsed_fragments=_build_parsed_fragments(analysis_fragments),
+    )
+
+    candidate_by_surface = {candidate.surface: candidate for candidate in candidates}
+
+    assert any(
+        warning.warning_label == "profile_context_term"
+        for warning in candidate_by_surface["項目"].warnings
+    )
+    assert candidate_by_surface["項目"].review_priority <= 28
+    assert any(
+        warning.warning_label == "profile_suppressed_term"
+        for warning in candidate_by_surface["内容"].warnings
+    )
+    assert candidate_by_surface["内容"].review_priority <= 16
+    assert any(
+        warning.warning_label == "profile_manual_term"
+        for warning in candidate_by_surface["IAM"].warnings
+    )
+
+
 def test_concept_candidate_extractor_marks_partial_candidates_with_relations() -> None:
     _, analysis_fragments = _build_analysis_fragments(
         "GitHub App と GitHub Actions ワークフロー の代わりに "

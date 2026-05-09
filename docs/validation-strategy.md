@@ -76,6 +76,7 @@
 - risky / generic / subspan / granularity 候補は merge から separate へ移す
 - representative が risky または動詞活用形寄りなら、より安全な candidate へ差し替える
 - review_notes は補正後 fields を正として機械生成し、矛盾した LLM note は `raw_review_notes` へ退避する
+- bootstrap 抽出時点でも、effective profile の `context_terms` / `suppressed_terms` / `manual_terms` を warning と priority cap に反映して review noise を減らす
 - 文脈語の blocklist は effective profile の `context_terms` / `suppressed_terms` / `manual_terms` から導出し、domain ごとの差分は profile で吸収する。`contextual_merge_blocklist` は互換維持用の deprecated field として warning 対象にする
 - 将来 protected singleton の個別 override が必要になっても、`ID` のような短く多義的な語は無条件 protected にしない
 

@@ -13,6 +13,10 @@ class ConceptCandidateFeatures:
     PRIORITY_DOWN_WARNING_LABELS = {
         "reference_derived_candidate": 20,
         "generic_function_word": 18,
+        "generic_context_word": 14,
+        "profile_context_term": 14,
+        "profile_suppressed_term": 24,
+        "profile_manual_term": 8,
         "subspan_candidate": 12,
         "granularity_candidate": 12,
         "heading_sentence_candidate": 18,
@@ -51,6 +55,9 @@ class ConceptCandidateFeatures:
     }
     WEAK_CONTEXT_PRIORITY_CAP = 48
     WEAK_CONTEXT_STANDALONE_PRIORITY_CAP = 40
+    GENERIC_CONTEXT_PRIORITY_CAP = 36
+    PROFILE_CONTEXT_PRIORITY_CAP = 28
+    PROFILE_SUPPRESSED_PRIORITY_CAP = 16
     SUBSPAN_PRIORITY_CAP = 50
     GRANULARITY_PRIORITY_CAP = 58
     WEAK_PARTIAL_PRIORITY_CAP = 38
@@ -323,6 +330,7 @@ class ConceptCandidateFeatures:
     ) -> int:
         labels = set(warning_labels)
         has_weak_context = "weak_context_word" in labels
+        has_generic_context = "generic_context_word" in labels
         has_subspan = "subspan_candidate" in labels
         has_granularity = "granularity_candidate" in labels
 
@@ -334,6 +342,12 @@ class ConceptCandidateFeatures:
             else:
                 priority = min(priority, cls.WEAK_CONTEXT_PRIORITY_CAP)
 
+        if has_generic_context:
+            priority = min(priority, cls.GENERIC_CONTEXT_PRIORITY_CAP)
+        if "profile_context_term" in labels:
+            priority = min(priority, cls.PROFILE_CONTEXT_PRIORITY_CAP)
+        if "profile_suppressed_term" in labels:
+            priority = min(priority, cls.PROFILE_SUPPRESSED_PRIORITY_CAP)
         if has_subspan:
             priority = min(priority, cls.SUBSPAN_PRIORITY_CAP)
         if has_granularity:

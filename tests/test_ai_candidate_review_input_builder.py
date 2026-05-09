@@ -1254,6 +1254,63 @@ def test_short_important_acronyms_stay_manual() -> None:
     assert artifacts.ai_singleton_candidate_items == []
 
 
+def test_manual_terms_use_normalized_surface_keys() -> None:
+    candidates = [_candidate("CC-001", "github actions workflow", review_priority=6)]
+    review_items = [_review_item("CC-001", 6)]
+
+    artifacts = AICandidateReviewInputBuilder(
+        manual_terms=[" GitHub Actions Workflow "],
+    ).build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    manual_surfaces = {
+        candidate.surface
+        for item in artifacts.ai_manual_review_items
+        for candidate in item.candidates
+    }
+    assert manual_surfaces == {"github actions workflow"}
+
+
+def test_context_terms_use_normalized_surface_keys() -> None:
+    candidates = [_candidate("CC-001", "github", review_priority=6, roles=["context"])]
+    review_items = [_review_item("CC-001", 6)]
+
+    artifacts = AICandidateReviewInputBuilder(
+        context_terms=[" GitHub "],
+    ).build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_context_review_items] == [
+        "context_singleton"
+    ]
+
+
+def test_suppressed_terms_use_normalized_surface_keys() -> None:
+    candidates = [_candidate("CC-001", "github line", review_priority=6)]
+    review_items = [_review_item("CC-001", 6)]
+
+    artifacts = AICandidateReviewInputBuilder(
+        suppressed_terms=[" GitHub Line "],
+    ).build_review_artifacts(
+        concept_candidates=candidates,
+        review_items=review_items,
+        similarities=[],
+        similarity_groups=[],
+    )
+
+    assert [item.queue_reason for item in artifacts.ai_suppressed_items] == [
+        "suppressible_singleton"
+    ]
+
+
 def test_profile_protected_phrase_singleton_is_kept() -> None:
     candidates = [_candidate("CC-001", "Azure Key Vault", review_priority=1, roles=["context"])]
     review_items = [_review_item("CC-001", 1)]

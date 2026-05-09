@@ -171,6 +171,14 @@ class ConceptCandidateExtractor:
         "同様",
         "同じよう",
     }
+    GENERIC_CONTEXT_SURFACES = {
+        "情報",
+        "内容",
+        "設定",
+        "項目",
+        "値",
+        "対象",
+    }
     GENERIC_CONTEXT_TOKENS = {
         "app",
         "apps",
@@ -228,9 +236,31 @@ class ConceptCandidateExtractor:
         "一方",
     )
 
-    def __init__(self, concept_seed_entries: list[ConceptSeedEntry] | None = None) -> None:
+    def __init__(
+        self,
+        concept_seed_entries: list[ConceptSeedEntry] | None = None,
+        *,
+        context_terms: list[str] | None = None,
+        suppressed_terms: list[str] | None = None,
+        manual_terms: list[str] | None = None,
+    ) -> None:
         self.concept_seed_entries = concept_seed_entries or []
         self.normalization_service = NormalizationService()
+        self.context_terms = {
+            self._candidate_key_for_surface(surface)
+            for surface in (context_terms or [])
+            if self._sanitize_surface(surface)
+        }
+        self.suppressed_terms = {
+            self._candidate_key_for_surface(surface)
+            for surface in (suppressed_terms or [])
+            if self._sanitize_surface(surface)
+        }
+        self.manual_terms = {
+            self._candidate_key_for_surface(surface)
+            for surface in (manual_terms or [])
+            if self._sanitize_surface(surface)
+        }
 
     @staticmethod
     def _normalize_surface(text: str) -> str:
@@ -853,6 +883,12 @@ class ConceptCandidateExtractor:
         }
 
     @classmethod
+    def _candidate_is_generic_context_word(cls, candidate: ConceptCandidate) -> bool:
+        return cls._candidate_key_for_surface(candidate.surface) in {
+            cls._candidate_key_for_surface(surface) for surface in cls.GENERIC_CONTEXT_SURFACES
+        }
+
+    @classmethod
     def _candidate_is_weak_standalone(cls, candidate: ConceptCandidate) -> bool:
         if not cls._candidate_is_weak_context_word(candidate):
             return False
@@ -860,13 +896,13 @@ class ConceptCandidateExtractor:
             return False
         return candidate.parent_candidate_id is None
 
-    @classmethod
     def _build_candidate_warnings(
-        cls,
+        self,
         candidates: list[ConceptCandidate],
         analysis_fragments: list[AnalysisFragment],
         parsed_fragments: dict[str, ParseResult] | None,
     ) -> dict[str, list[CandidateWarning]]:
+        cls = type(self)
         warnings_by_candidate_id: dict[str, list[CandidateWarning]] = {}
         candidate_by_surface = {
             cls._candidate_key_for_surface(candidate.surface): candidate for candidate in candidates
@@ -1038,6 +1074,18 @@ class ConceptCandidateExtractor:
                     [*candidate.evidence, "warning:weak_context_word"],
                     severity="info",
                 )
+            if cls._candidate_is_generic_context_word(candidate):
+                register(
+                    candidate,
+                    fragment_id,
+                    "generic_context_word",
+                    (
+                        f"{candidate.surface} は単独では汎用的すぎるため、"
+                        " context/suppressed 候補として扱うのが安全です。"
+                    ),
+                    [*candidate.evidence, "warning:generic_context_word"],
+                    severity="info",
+                )
             if cls._candidate_is_weak_standalone(candidate):
                 register(
                     candidate,
@@ -1082,6 +1130,42 @@ class ConceptCandidateExtractor:
                     "generic_surface_role",
                     f"{candidate.surface} は generic な語で、role 解釈の見直しが必要です。",
                     [*candidate.evidence, "warning:generic_surface_role"],
+                    severity="needs_review",
+                )
+            if normalized_surface in self.context_terms:
+                register(
+                    candidate,
+                    fragment_id,
+                    "profile_context_term",
+                    (
+                        f"{candidate.surface} は profile の context_terms に含まれるため、"
+                        " concept 候補としては控えめに扱います。"
+                    ),
+                    [*candidate.evidence, "warning:profile_context_term"],
+                    severity="info",
+                )
+            if normalized_surface in self.suppressed_terms:
+                register(
+                    candidate,
+                    fragment_id,
+                    "profile_suppressed_term",
+                    (
+                        f"{candidate.surface} は profile の suppressed_terms に含まれるため、"
+                        " suppressed 側の確認が適しています。"
+                    ),
+                    [*candidate.evidence, "warning:profile_suppressed_term"],
+                    severity="info",
+                )
+            if normalized_surface in self.manual_terms:
+                register(
+                    candidate,
+                    fragment_id,
+                    "profile_manual_term",
+                    (
+                        f"{candidate.surface} は profile の manual_terms に含まれるため、"
+                        " 人間確認前提で扱います。"
+                    ),
+                    [*candidate.evidence, "warning:profile_manual_term"],
                     severity="needs_review",
                 )
             if "feature:url_derived" in set(

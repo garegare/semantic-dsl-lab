@@ -76,15 +76,18 @@ class ResourceBootstrapPipeline:
             if concept_seed_path is not None
             else []
         )
-        concept_candidate_extractor = ConceptCandidateExtractor(
-            concept_seed_entries=concept_seed_entries
-        )
         effective_profile = self.effective_profile_service.resolve(
             base_profile=base_profile,
             profile_path=(
                 document_profile_path
                 or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
             ),
+        )
+        concept_candidate_extractor = ConceptCandidateExtractor(
+            concept_seed_entries=concept_seed_entries,
+            context_terms=list(effective_profile.ai_candidate_review.context_terms),
+            suppressed_terms=list(effective_profile.ai_candidate_review.suppressed_terms),
+            manual_terms=list(effective_profile.ai_candidate_review.manual_terms),
         )
 
         document_parse_result = self.document_parser_service.parse(
