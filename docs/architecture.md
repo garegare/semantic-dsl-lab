@@ -196,6 +196,7 @@ approved / edited suggestion
 - `AICandidateReviewInputBuilder`: `ConceptCandidate` / `BootstrapReviewItem` / `CandidateSimilarity` / `CandidateSimilarityGroup` から LLM 向けの `AICandidateReviewInput` を作る。warning は `warning_label` に圧縮し、evidence は短く切って渡す。さらに `queue_type=merge/split/context/manual` を付けて、同義 merge、粒度差 split、文脈語、曖昧候補を事前分離する。mixed batch は candidate 間 graph を分解し、hub/generic node や weak context/subspan leaf を component 接続に使わず、core component だけを split/merge queue に残す
 - `AICandidateSplitSuggestionCompiler`: `split` queue を LLM に投げず、representative + separate を deterministic compile する。動詞活用形や抽出ミスは `ai_suppressed_items.json`、文脈語は `ai_context_review_items.json`、vendor/product conflict は `ai_product_conflict_items.json`、本当に曖昧なものだけ `ai_manual_review_items.json` へ送る
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
+- `analysis-session` CLI: `sessions/<session-id>/` 配下へ `session.json` / `decisions.json` / `history.log` / `artifacts/` を持つ review session を作り、startup で session 一覧、新規作成、resume / inspect / rebuild / delete を扱う。review 画面は fixed header / fixed field name / one-character command の安定出力を維持する。decision の永続キーは `local_concept_id` を優先し、未設定時だけ `candidate_id` を fallback とする。`source_text_preview_split` は source text を review 表示用に簡易分割したものであり、`ParseService.tokens` そのものではない
 - `AICandidateSuggestionValidator`: LLM 出力 JSON を `AICandidateSuggestionBatch` として検証し、未知 `source_candidate_ids`、空の `representative_concept_id`、不正 JSON、`approved` status の丸めを扱う
 - `ApprovedResourceApplyService`: `status=approved` の candidate だけを正本 resource へ反映する。既存 ID は上書きせず、dry-run を既定にする
 - `ConceptRegistryRepository`: `ConceptRegistry` JSON の load/save を担う
@@ -305,6 +306,7 @@ python3 -m semantic_dsl_lab.interfaces.cli.main promote-profile-terms \
 手動フローでは LLM runner を実装せず、JSON ファイルの入出力を固定して検証する。
 
 1. bootstrap を実行して candidate / similarity / review item を出力する
+   `analysis-session` を使う場合は、ここを session 作成時の rebuild で自動実行し、artifact を `sessions/<session-id>/artifacts/bootstrap/` へ置く
 2. `build-ai-review-input` を実行して `ai_merge_review_inputs.json` / `ai_split_review_inputs.json` / `ai_context_review_items.json` / `ai_suppressed_items.json` / `ai_product_conflict_items.json` / `ai_manual_review_items.json` / `ai_review_queue_summary.json` を生成する。`ai_review_inputs.json` は互換用に残す
 3. `ai_split_review_inputs.json` は `compile-split-suggestions` に渡し、deterministic な `ai_split_suggestions.json` / `ai_split_suggestions_validated.json` / `ai_split_compile_summary.json` を生成する。標準運用では `split` queue を LLM に流さない
 4. `ai_merge_review_inputs.json` は `run-ai-candidate-review` に渡し、必要な場合だけ LLM へ流す

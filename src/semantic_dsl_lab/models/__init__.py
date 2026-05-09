@@ -1,3 +1,9 @@
+from semantic_dsl_lab.models.analysis_session import (
+    AnalysisDecisionStore,
+    AnalysisReviewDecision,
+    AnalysisSessionConfig,
+    AnalysisSessionRecord,
+)
 from semantic_dsl_lab.models.ast import AstNode
 from semantic_dsl_lab.models.bootstrap import (
     AiCandidateCurationInput,
@@ -56,6 +62,10 @@ from semantic_dsl_lab.models.source_artifact import SourceArtifact
 
 __all__ = [
     "AnalysisFragment",
+    "AnalysisDecisionStore",
+    "AnalysisReviewDecision",
+    "AnalysisSessionConfig",
+    "AnalysisSessionRecord",
     "AICandidateInputCandidate",
     "AICandidateInputSimilarity",
     "AICandidateLLMRawResponse",

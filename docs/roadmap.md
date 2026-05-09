@@ -102,6 +102,7 @@ generated draft は検証用の候補であり、documents 側の人確認済み
 さらに AI候補整理 prompt template、サンプル input / suggestion、手動LLM実行フローを追加し、`validate-ai-suggestions` を通す運用を明文化する。runner は default で `merge` のみ流し、`split` は deterministic compile を標準とし、`context/manual` は明示指定時のみ扱う。
 今回のスコープには LLM API 呼び出しは含めず、次工程で local runner / external runner を接続できる状態を目指す。runner 自体は未実装のまま維持する。
 一方で、人間確認結果の編集反映や候補統合の運用は継続する。
+加えて、`analysis-session` CLI を追加し、`sessions/<session-id>/` への file-based session persistence、startup selector、file/directory からの新規 session 作成、resume / inspect / rebuild / delete、stable one-character review screen を CLI 上で回せるようにした。session decision は `local_concept_id` 優先で永続化し、candidate 連番の再採番が起きても rebuild 後に復元しやすくしている。review 画面の `source_text_preview_split` は parse token ではなく source text の表示専用簡易分割として扱う。これで bootstrap review の手動導線を複数コマンド往復なしで扱える。
 
 ## Concept Registry 運用
 

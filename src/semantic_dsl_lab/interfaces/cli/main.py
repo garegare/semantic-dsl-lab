@@ -11,6 +11,9 @@ from semantic_dsl_lab.interfaces.cli.ai_candidate_review_commands import (
     compile_split_suggestions_command,
     run_ai_candidate_review_command,
 )
+from semantic_dsl_lab.interfaces.cli.analysis_session_commands import (
+    run_analysis_session_command,
+)
 from semantic_dsl_lab.interfaces.cli.profile_commands import (
     bootstrap_profile_command,
     promote_profile_terms_command,
@@ -316,6 +319,7 @@ def main() -> None:
         choices=[
             "extract",
             "bootstrap",
+            "analysis-session",
             "bootstrap-profile",
             "promote-profile-terms",
             "compile-draft",
@@ -360,6 +364,7 @@ def main() -> None:
     )
     parser.add_argument("--bootstrap-dir")
     parser.add_argument("--output-dir")
+    parser.add_argument("--sessions-root")
     parser.add_argument("--profiles-root")
     parser.add_argument("--domain-profile")
     parser.add_argument("--document-profile-output")
@@ -773,6 +778,10 @@ def main() -> None:
 
     if args.command == "run-ai-candidate-review":
         run_ai_candidate_review_command(args)
+        return
+
+    if args.command == "analysis-session":
+        run_analysis_session_command(args)
         return
 
     if args.command == "compile-split-suggestions":
