@@ -1493,6 +1493,127 @@ def _write_group_review_bootstrap_files(bootstrap_dir: Path) -> None:
     )
 
 
+def _write_pending_filter_bootstrap_files(bootstrap_dir: Path) -> None:
+    bootstrap_dir.mkdir(parents=True, exist_ok=True)
+    (bootstrap_dir / "concept_candidates.json").write_text(
+        json.dumps(
+            [
+                {
+                    "candidate_id": "CC-001",
+                    "surface": "token",
+                    "suggested_concept_id": "C_TOKEN",
+                    "suggested_type": "entity",
+                    "evidence": ["AF-001:token"],
+                },
+                {
+                    "candidate_id": "CC-002",
+                    "surface": "トークン",
+                    "suggested_concept_id": "C_TOKEN",
+                    "suggested_type": "entity",
+                    "evidence": ["AF-002:トークン"],
+                },
+                {
+                    "candidate_id": "CC-003",
+                    "surface": "secret",
+                    "suggested_concept_id": "C_SECRET",
+                    "suggested_type": "entity",
+                    "evidence": ["AF-003:secret"],
+                    "warnings": [
+                        {
+                            "warning_id": "W-003",
+                            "candidate_id": "CC-003",
+                            "fragment_id": "AF-003",
+                            "warning_label": "generic_warning",
+                            "message": "manual confirmation required",
+                        }
+                    ],
+                },
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (bootstrap_dir / "bootstrap_review_items.json").write_text(
+        json.dumps(
+            [
+                {
+                    "review_id": "BR-001",
+                    "candidate_type": "concept",
+                    "candidate_id": "CC-001",
+                    "source_text": "token",
+                    "suggestion": "token -> C_TOKEN",
+                    "similarity_group_ids": ["CSG-001"],
+                },
+                {
+                    "review_id": "BR-002",
+                    "candidate_type": "concept",
+                    "candidate_id": "CC-002",
+                    "source_text": "トークン",
+                    "suggestion": "トークン -> C_TOKEN",
+                    "similarity_group_ids": ["CSG-001"],
+                },
+                {
+                    "review_id": "BR-003",
+                    "candidate_type": "concept",
+                    "candidate_id": "CC-003",
+                    "source_text": "secret",
+                    "suggestion": "secret -> C_SECRET",
+                    "warnings": [
+                        {
+                            "warning_id": "W-003",
+                            "candidate_id": "CC-003",
+                            "fragment_id": "AF-003",
+                            "warning_label": "generic_warning",
+                            "message": "manual confirmation required",
+                        }
+                    ],
+                },
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (bootstrap_dir / "candidate_similarities.json").write_text(
+        json.dumps(
+            [
+                {
+                    "similarity_id": "CS-001",
+                    "left_candidate_id": "CC-001",
+                    "right_candidate_id": "CC-002",
+                    "relation_type": "alias_candidate",
+                    "score": 0.91,
+                    "reasons": ["same_normalization_cluster"],
+                    "evidence": ["cluster_id:NORM-TOKEN"],
+                    "confidence": 0.8,
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    (bootstrap_dir / "candidate_similarity_groups.json").write_text(
+        json.dumps(
+            [
+                {
+                    "group_id": "CSG-001",
+                    "candidate_ids": ["CC-001", "CC-002"],
+                    "representative_candidate_id": "CC-001",
+                    "group_type": "alias_candidate",
+                    "score": 0.91,
+                    "reasons": ["same_normalization_cluster"],
+                    "warnings": [],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+
 def _write_bootstrap_review_files_with_shifted_candidate_ids(bootstrap_dir: Path) -> None:
     bootstrap_dir.mkdir(parents=True, exist_ok=True)
     (bootstrap_dir / "concept_candidates.json").write_text(
@@ -1764,6 +1885,90 @@ def test_analysis_session_inspect_can_transition_to_review_action(
     assert "COMMAND inspect-candidate:" in captured
     assert "ACTIONS: a=act / b=back / q=quit" in captured
     assert "=== SINGLE CANDIDATE REVIEW ===" in captured
+
+
+def test_analysis_session_pending_list_filters(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sessions_root = tmp_path / "sessions"
+    source_path = tmp_path / "spec.md"
+    source_path.write_text("token\nトークン\nsecret\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "semantic_dsl_lab.interfaces.cli.analysis_session_commands."
+        "ResourceBootstrapPipeline.bootstrap",
+        lambda self, *, output_dir=None, **_: _write_pending_filter_bootstrap_files(output_dir),
+    )
+    create_inputs = iter(["n", str(source_path), "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(create_inputs))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "analysis-session",
+            "--sessions-root",
+            str(sessions_root),
+        ],
+    )
+    main()
+
+    inspect_inputs = iter(
+        [
+            "1",
+            "i",
+            "f",
+            "group_review",
+            "",
+            "",
+            "l",
+            "f",
+            "",
+            "generic_warning",
+            "",
+            "l",
+            "f",
+            "",
+            "",
+            "secret",
+            "l",
+            "x",
+            "l",
+            "q",
+        ]
+    )
+    monkeypatch.setattr("builtins.input", lambda _: next(inspect_inputs))
+    with pytest.raises(SystemExit):
+        main()
+
+    sections = capsys.readouterr().out.split("=== PENDING REVIEWS ===")
+    assert len(sections) >= 5
+    group_section = sections[1]
+    warning_section = sections[2]
+    surface_section = sections[3]
+    cleared_section = sections[4]
+
+    assert "FIELD active_filter: queue_type=group_review" in group_section
+    assert "candidate_id=CC-001 | surface=token | queue_type=group_review" in group_section
+    assert "candidate_id=CC-002 | surface=トークン | queue_type=group_review" in group_section
+    assert "candidate_id=CC-003" not in group_section
+    assert "FIELD matched_pending_items: 2" in group_section
+
+    assert "FIELD active_filter: warning_label=generic_warning" in warning_section
+    assert "candidate_id=CC-003 | surface=secret | queue_type=single_review" in warning_section
+    assert "candidate_id=CC-001" not in warning_section
+    assert "FIELD matched_pending_items: 1" in warning_section
+
+    assert "FIELD active_filter: surface~=secret" in surface_section
+    assert "candidate_id=CC-003 | surface=secret | queue_type=single_review" in surface_section
+    assert "candidate_id=CC-002" not in surface_section
+    assert "FIELD matched_pending_items: 1" in surface_section
+
+    assert "FIELD active_filter: -" in cleared_section
+    assert "candidate_id=CC-001 | surface=token | queue_type=group_review" in cleared_section
+    assert "candidate_id=CC-002 | surface=トークン | queue_type=group_review" in cleared_section
+    assert "candidate_id=CC-003 | surface=secret | queue_type=single_review" in cleared_section
+    assert "FIELD matched_pending_items: 3" in cleared_section
 
 
 def test_analysis_session_rebuild_matches_decisions_by_candidate_id(

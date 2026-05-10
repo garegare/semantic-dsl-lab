@@ -2,6 +2,12 @@ import argparse
 from pathlib import Path
 
 from semantic_dsl_lab.config import ROOT_DIR
+from semantic_dsl_lab.interfaces.cli.analysis_session_filters import (
+    PendingReviewFilter,
+    matches_pending_review_filter,
+    pending_review_queue_type,
+    pending_review_warning_labels,
+)
 from semantic_dsl_lab.interfaces.cli.analysis_session_formatter import (
     AnalysisSessionFormatter,
 )
@@ -270,15 +276,18 @@ class AnalysisSessionApp:
         return False
 
     def _inspect_session(self, record: AnalysisSessionRecord) -> None:
+        review_filter = PendingReviewFilter()
         while True:
             bundle = self.store.load_session_bundle(record)
             print("=== INSPECT SESSION ===")
             self.formatter.print_session_summary(
                 self.store.load_session_record(Path(record.session_dir))
             )
+            print(f"FIELD active_pending_filter: {review_filter.describe()}")
             print(
                 "ACTIONS: r=resume / c=candidate / "
-                "g=history-log / l=list-pending / b=back / q=quit"
+                "g=history-log / l=list-pending / "
+                "f=set-filter / x=clear-filter / b=back / q=quit"
             )
             command = self._read_command("inspect-session")
             if command == "b":
@@ -292,7 +301,14 @@ class AnalysisSessionApp:
                 self._print_history(record)
                 continue
             if command == "l":
-                self._print_pending_reviews(bundle)
+                self._print_pending_reviews(bundle, review_filter)
+                continue
+            if command == "f":
+                review_filter = self._prompt_pending_review_filter(review_filter)
+                continue
+            if command == "x":
+                review_filter = PendingReviewFilter()
+                self._print_message("Cleared pending review filter.")
                 continue
             if command == "c":
                 print("FIELD review_id_or_index:")
@@ -302,7 +318,7 @@ class AnalysisSessionApp:
                     continue
                 self._inspect_candidate_flow(record, candidate, bundle)
                 continue
-            self._print_message("Allowed actions: r / c / g / l / b / q")
+            self._print_message("Allowed actions: r / c / g / l / f / x / b / q")
 
     def _inspect_candidate_flow(
         self,
@@ -390,17 +406,59 @@ class AnalysisSessionApp:
         self._print_message(f"Deleted session {record.session_id}.")
         return True
 
-    def _print_pending_reviews(self, bundle: AnalysisSessionBundle) -> None:
+    def _print_pending_reviews(
+        self,
+        bundle: AnalysisSessionBundle,
+        review_filter: PendingReviewFilter,
+    ) -> None:
         print("=== PENDING REVIEWS ===")
+        print(f"FIELD active_filter: {review_filter.describe()}")
         decisions_by_key = bundle.decisions_by_key
+        matched = 0
         for index, item in enumerate(bundle.review_items, start=1):
             candidate = self._find_candidate(bundle.candidates, item.candidate_id)
             if self._decision_key_for_candidate(candidate) in decisions_by_key:
                 continue
+            group = self._find_group(bundle.groups, item.similarity_group_ids)
+            if not matches_pending_review_filter(
+                review_filter,
+                item=item,
+                candidate=candidate,
+                group=group,
+            ):
+                continue
+            matched += 1
+            surface = candidate.surface if candidate is not None else item.source_text
+            warning_labels = ", ".join(pending_review_warning_labels(item, candidate)) or "-"
             print(
                 f"ITEM {index}: {item.review_id} | "
-                f"candidate_id={item.candidate_id} | source_text={item.source_text}"
+                f"candidate_id={item.candidate_id} | surface={surface} | "
+                f"queue_type={pending_review_queue_type(group)} | "
+                f"warning_labels={warning_labels} | source_text={item.source_text}"
             )
+        print(f"FIELD matched_pending_items: {matched}")
+
+    def _prompt_pending_review_filter(
+        self,
+        current_filter: PendingReviewFilter,
+    ) -> PendingReviewFilter:
+        print("=== SET PENDING FILTER ===")
+        print("FIELD queue_type(single_review/group_review/blank):")
+        queue_type = input("> ").strip().lower()
+        if queue_type and queue_type not in {"single_review", "group_review"}:
+            self._print_message("queue_type must be single_review, group_review, or blank.")
+            return current_filter
+        print("FIELD warning_label(blank=any):")
+        warning_label = input("> ").strip()
+        print("FIELD surface_contains(blank=any):")
+        surface_query = input("> ").strip()
+        updated_filter = PendingReviewFilter(
+            queue_type=queue_type or None,
+            warning_label=warning_label or None,
+            surface_query=surface_query or None,
+        )
+        self._print_message(f"Active pending review filter: {updated_filter.describe()}")
+        return updated_filter
 
     def _print_history(self, record: AnalysisSessionRecord) -> None:
         print("=== HISTORY LOG ===")
