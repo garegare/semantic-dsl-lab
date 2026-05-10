@@ -201,6 +201,7 @@ class AnalysisSessionApp:
                 item,
                 candidate,
                 bundle.similarities,
+                group,
             )
             if group is not None:
                 self.formatter.print_group_fields(group)

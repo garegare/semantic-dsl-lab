@@ -1638,6 +1638,12 @@ def test_analysis_session_cli_resume_persists_decision(
     captured = capsys.readouterr().out
     assert "=== SINGLE CANDIDATE REVIEW ===" in captured
     assert "FIELD candidate_id: CC-001" in captured
+    assert "FIELD queue_type: single_review" in captured
+    assert "FIELD queue_reason_labels: manual_review_fallback" in captured
+    assert (
+        "FIELD queue_reason_summary: single_review because no similarity group "
+        "or explicit warning trigger was found"
+    ) in captured
     assert "FIELD source_text_preview_split:" in captured
 
 
@@ -1676,6 +1682,7 @@ def test_analysis_session_cli_creates_sessions_from_directory(
 def test_analysis_session_group_review_marks_group_candidates_done(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     sessions_root = tmp_path / "sessions"
     source_path = tmp_path / "spec.md"
@@ -1707,6 +1714,14 @@ def test_analysis_session_group_review_marks_group_candidates_done(
     decisions = json.loads((session_dir / "decisions.json").read_text(encoding="utf-8"))
     decision_candidates = {item["candidate_id"] for item in decisions["decisions"]}
     assert {"CC-001", "CC-002"} <= decision_candidates
+    captured = capsys.readouterr().out
+    assert "FIELD queue_type: group_review" in captured
+    assert "FIELD queue_reason_labels: similarity_group, alias_candidate" in captured
+    assert (
+        "FIELD queue_reason_summary: group_review because candidate belongs to "
+        "alias_candidate group CSG-001"
+    ) in captured
+    assert "FIELD queue_evidence: group_id:CSG-001" in captured
 
 
 def test_analysis_session_rebuild_matches_decisions_by_candidate_id(
