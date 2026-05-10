@@ -1,0 +1,138 @@
+[
+  {
+    "template_id": "T003",
+    "name": "例外",
+    "patterns": [{"examples": ["ただしXは対象外とする"]}],
+    "output_op": "EXCEPT",
+    "constraints": [
+      {"key": "signal", "value": "has_exception_clause"},
+      {"key": "signal", "value": "has_exclusion"},
+      {"key": "slot", "value": "exception_target"}
+    ],
+    "required_bindings": ["exception_target"]
+  },
+  {
+    "template_id": "T005",
+    "name": "状態条件 + 許可",
+    "patterns": [{"examples": ["XされたYは、AがBできる"]}],
+    "output_op": "WHEN",
+    "constraints": [
+      {"key": "signal", "value": "has_locked_state"},
+      {"key": "slot", "value": "state"},
+      {"key": "slot", "value": "actor"},
+      {"key": "slot", "value": "action"},
+      {"key": "slot", "value": "object"},
+      {"key": "slot_equals", "value": "rule_op=MAY"}
+    ],
+    "required_bindings": ["target", "state", "actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
+  },
+  {
+    "template_id": "T004",
+    "name": "成功時更新",
+    "patterns": [{"examples": ["Xに成功した場合、AはBを更新する"]}],
+    "output_op": "WHEN",
+    "constraints": [
+      {"key": "signal", "value": "has_success_condition"},
+      {"key": "slot", "value": "event_action"},
+      {"key": "slot_equals", "value": "event_result=RESULT_SUCCESS"},
+      {"key": "slot", "value": "actor"},
+      {"key": "slot", "value": "attribute"}
+    ],
+    "required_bindings": ["event_action", "event_result", "actor", "attribute", "target"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
+  },
+  {
+    "template_id": "T008",
+    "name": "失敗時更新",
+    "patterns": [{"examples": ["Xに失敗した場合、AはBを更新する"]}],
+    "output_op": "WHEN",
+    "constraints": [
+      {"key": "signal", "value": "has_failure_condition"},
+      {"key": "slot", "value": "event_action"},
+      {"key": "slot_equals", "value": "event_result=RESULT_FAILURE"},
+      {"key": "slot", "value": "actor"},
+      {"key": "slot", "value": "attribute"}
+    ],
+    "required_bindings": ["event_action", "event_result", "actor", "attribute", "target"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
+  },
+  {
+    "template_id": "T001",
+    "name": "N回連続 + 条件 + 義務",
+    "patterns": [{"examples": ["XがN回連続した場合、AはBをCする"]}],
+    "output_op": "WHEN",
+    "constraints": [
+      {"key": "signal", "value": "has_consecutive"},
+      {"key": "slot", "value": "count"},
+      {"key": "slot", "value": "event_action"},
+      {"key": "slot", "value": "event_result"},
+      {"key": "slot", "value": "actor"},
+      {"key": "slot", "value": "action"},
+      {"key": "slot", "value": "object"}
+    ],
+    "required_bindings": ["event_action", "event_result", "actor", "action", "object", "count"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
+  },
+  {
+    "template_id": "T006",
+    "name": "条件 + 禁止",
+    "patterns": [{"examples": ["Xした場合、AはBをCしてはならない"]}],
+    "output_op": "WHEN",
+    "constraints": [
+      {"key": "signal", "value": "has_prohibition"},
+      {"key": "slot", "value": "event_action"},
+      {"key": "slot", "value": "actor"},
+      {"key": "slot", "value": "action"},
+      {"key": "slot", "value": "object"},
+      {"key": "slot_equals", "value": "rule_op=MUST_NOT"}
+    ],
+    "required_bindings": ["event_action", "event_result", "actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
+  },
+  {
+    "template_id": "T009",
+    "name": "表セル由来の条件 + 義務 (experimental)",
+    "patterns": [{"examples": ["表セルの見出し条件の下でAはBをCする"]}],
+    "output_op": "WHEN",
+    "constraints": [
+      {"key": "signal", "value": "has_table_condition"},
+      {"key": "slot", "value": "table_header"},
+      {"key": "slot", "value": "event_action"},
+      {"key": "slot", "value": "actor"},
+      {"key": "slot", "value": "action"},
+      {"key": "slot", "value": "object"}
+    ],
+    "required_bindings": ["table_header", "event_action", "event_result", "actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
+  },
+  {
+    "template_id": "T002",
+    "name": "許可",
+    "patterns": [{"examples": ["AはBをCできる"]}],
+    "output_op": "MAY",
+    "constraints": [
+      {"key": "slot", "value": "actor"},
+      {"key": "slot", "value": "action"},
+      {"key": "slot", "value": "object"},
+      {"key": "slot_equals", "value": "rule_op=MAY"}
+    ],
+    "required_bindings": ["actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
+  },
+  {
+    "template_id": "T007",
+    "name": "推奨",
+    "patterns": [{"examples": ["AはBをCすることが望ましい"]}],
+    "output_op": "SHOULD",
+    "constraints": [
+      {"key": "signal", "value": "has_recommendation"},
+      {"key": "slot", "value": "actor"},
+      {"key": "slot", "value": "action"},
+      {"key": "slot", "value": "object"},
+      {"key": "slot_equals", "value": "rule_op=SHOULD"}
+    ],
+    "required_bindings": ["actor", "action", "object"],
+    "optional_bindings": ["medium", "via", "using", "manner", "purpose", "scope", "location", "interface", "timing"]
+  }
+]

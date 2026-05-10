@@ -1,5 +1,3 @@
-from semantic_dsl_lab.config import RESOURCES_DIR
-from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.repositories.result_repository import ResultRepository
@@ -7,6 +5,8 @@ from semantic_dsl_lab.services.candidate_graph_service import CandidateGraphServ
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.parse_service import ParseService
+from tests.resource_paths import TEST_RESOURCES_DIR
+from tests.sample_pipeline import SampleExtractionPipeline
 
 
 def build_large_source_text() -> str:
@@ -68,7 +68,7 @@ def build_large_source_text() -> str:
 
 
 def test_pipeline_handles_large_document_fragmentation() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = SampleExtractionPipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text=build_large_source_text(),
@@ -85,9 +85,11 @@ def test_pipeline_handles_large_document_fragmentation() -> None:
 def test_large_document_can_build_candidate_graph_with_table_header_context() -> None:
     source_text = build_large_source_text()
     profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    base_profile = profile_repository.load_base(
+        TEST_RESOURCES_DIR / "profiles" / "base_profile.json"
+    )
     document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+        TEST_RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
     )
     parse_result = DocumentParserService().parse(source_ref="S1", source_text=source_text)
     _, analysis_fragments = FragmentService().create_fragments(
@@ -95,8 +97,12 @@ def test_large_document_can_build_candidate_graph_with_table_header_context() ->
         base_profile=base_profile,
         document_profile=document_profile,
     )
-    concepts = ConceptRepository().load(RESOURCES_DIR / "concepts" / "login_concepts.json")
-    results = ResultRepository().load(RESOURCES_DIR / "results" / "default_results.json")
+    concepts = ConceptRepository().load(
+        TEST_RESOURCES_DIR / "concepts" / "login_concepts.json"
+    )
+    results = ResultRepository().load(
+        TEST_RESOURCES_DIR / "results" / "default_results.json"
+    )
     candidate_graph_service = CandidateGraphService()
 
     graphs_with_table_header = [

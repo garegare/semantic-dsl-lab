@@ -1,8 +1,8 @@
-from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
+from tests.sample_pipeline import SampleExtractionPipeline
 
 
 def test_pipeline_extracts_sample_rules() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = SampleExtractionPipeline()
     source_text = (
         "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
         "ただし管理者アカウントはロック対象外とする。"

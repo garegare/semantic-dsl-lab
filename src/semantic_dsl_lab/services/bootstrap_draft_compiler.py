@@ -277,7 +277,7 @@ class BootstrapDraftCompiler:
         """bootstrap 候補 JSON と approved resource を merge して temporary resource を作る。"""
         include_statuses = set(include_candidate_statuses or self.DEFAULT_INCLUDE_STATUSES)
         approved_concepts = self.concept_repository.load(
-            concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json"
+            concepts_path or RESOURCES_DIR / "concepts" / "default_concepts.json"
         )
         approved_results = self.result_repository.load(
             results_path or RESOURCES_DIR / "results" / "default_results.json"
@@ -287,7 +287,7 @@ class BootstrapDraftCompiler:
         )
         approved_document_profile = self.profile_repository.load_document(
             document_profile_path
-            or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+            or RESOURCES_DIR / "profiles" / "domains" / "default_domain_profile.json"
         )
         (
             concept_candidates,

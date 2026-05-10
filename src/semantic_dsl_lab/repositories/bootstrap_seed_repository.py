@@ -9,7 +9,7 @@ class BootstrapSeedRepository:
     """bootstrap seed resource を読み込む repository。"""
 
     DEFAULT_CONCEPT_SEED_PATH = (
-        RESOURCES_DIR / "bootstrap" / "seeds" / "api_security_concept_seed.json"
+        RESOURCES_DIR / "bootstrap" / "seeds" / "default_concept_seeds.json"
     )
 
     def load_concept_seeds(self, path: Path | None = None) -> list[ConceptSeedEntry]:

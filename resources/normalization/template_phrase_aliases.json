@@ -1,16 +1,1 @@
-[
-  {
-    "cluster_id": "NORM-PHR-EXCLUSION",
-    "canonical": "対象外とする",
-    "aliases": ["対象外", "除外する", "exclude"],
-    "targets": ["template", "profile", "extract"],
-    "cluster_type": "phrase"
-  },
-  {
-    "cluster_id": "NORM-PHR-REQUIREMENT",
-    "canonical": "必要とする",
-    "aliases": ["必要があります", "must", "require"],
-    "targets": ["template", "profile", "extract"],
-    "cluster_type": "phrase"
-  }
-]
+[]

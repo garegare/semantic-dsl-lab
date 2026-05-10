@@ -2,11 +2,11 @@ import hashlib
 import json
 from pathlib import Path
 
-from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
 from semantic_dsl_lab.services.bootstrap_draft_compiler import BootstrapDraftCompiler
 from semantic_dsl_lab.services.draft_evaluation_service import DraftEvaluationService
+from tests.resource_paths import TEST_RESOURCES_DIR
 
 
 def _write_document_profile(path: Path) -> None:
@@ -233,6 +233,8 @@ def test_compile_does_not_overwrite_existing_concept_or_template_ids(tmp_path: P
         bootstrap_dir=bootstrap_dir,
         output_dir=tmp_path / "tmp",
         include_candidate_statuses=["approved"],
+        concepts_path=TEST_RESOURCES_DIR / "concepts" / "login_concepts.json",
+        templates_path=TEST_RESOURCES_DIR / "templates" / "default_templates.json",
     )
 
     concepts = json.loads(Path(compiled.concepts_path).read_text(encoding="utf-8"))
@@ -277,7 +279,7 @@ def test_compile_merges_document_profile_draft_terms(tmp_path: Path) -> None:
 def test_compile_does_not_modify_approved_resources(tmp_path: Path) -> None:
     bootstrap_dir = tmp_path / "bootstrap"
     _write_bootstrap_dir(bootstrap_dir, concept_status="approved")
-    approved_concepts = RESOURCES_DIR / "concepts" / "login_concepts.json"
+    approved_concepts = TEST_RESOURCES_DIR / "concepts" / "login_concepts.json"
     before_hash = hashlib.sha256(approved_concepts.read_bytes()).hexdigest()
 
     BootstrapDraftCompiler().compile(

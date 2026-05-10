@@ -1,0 +1,4 @@
+from semantic_dsl_lab.repositories.normalization_repository import NormalizationRepository
+from tests.resource_paths import TEST_RESOURCES_DIR
+
+NormalizationRepository.DEFAULT_NORMALIZATION_DIR = TEST_RESOURCES_DIR / "normalization"

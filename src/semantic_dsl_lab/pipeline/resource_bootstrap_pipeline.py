@@ -59,7 +59,7 @@ class ResourceBootstrapPipeline:
     ) -> ResourceBootstrapResult:
         """source_text から draft resource 候補を作る。"""
         concepts = self.concept_repository.load(
-            concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json"
+            concepts_path or RESOURCES_DIR / "concepts" / "default_concepts.json"
         )
         results = self.result_repository.load(
             results_path or RESOURCES_DIR / "results" / "default_results.json"
@@ -80,7 +80,7 @@ class ResourceBootstrapPipeline:
             base_profile=base_profile,
             profile_path=(
                 document_profile_path
-                or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+                or RESOURCES_DIR / "profiles" / "domains" / "default_domain_profile.json"
             ),
         )
         concept_candidate_extractor = ConceptCandidateExtractor(

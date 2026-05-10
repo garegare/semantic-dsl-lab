@@ -159,7 +159,7 @@ class ExtractionPipeline:
         templates_path: Path | None,
     ) -> tuple[Any, Any | None, Any, Any, Any, Any]:
         concepts = self.concept_repository.load(
-            concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json"
+            concepts_path or RESOURCES_DIR / "concepts" / "default_concepts.json"
         )
         concept_registry = (
             self.concept_registry_repository.load(concept_registry_path)
@@ -179,7 +179,7 @@ class ExtractionPipeline:
             base_profile=base_profile,
             profile_path=(
                 document_profile_path
-                or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+                or RESOURCES_DIR / "profiles" / "domains" / "default_domain_profile.json"
             ),
         )
         return concepts, concept_registry, results, templates, base_profile, effective_profile

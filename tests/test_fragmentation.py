@@ -1,16 +1,18 @@
-from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
 from semantic_dsl_lab.models.profile import BaseProfile, DocumentProfile, FragmentRule
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
+from tests.resource_paths import TEST_RESOURCES_DIR
 
 
 def create_fragments(source_text: str) -> tuple[list[RawFragment], list[AnalysisFragment]]:
     profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    base_profile = profile_repository.load_base(
+        TEST_RESOURCES_DIR / "profiles" / "base_profile.json"
+    )
     document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+        TEST_RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
     )
     parse_result = DocumentParserService().parse(source_ref="S1", source_text=source_text)
     return FragmentService().create_fragments(
@@ -197,7 +199,9 @@ def test_fragment_service_respects_disabled_exception_split_for_heuristics() -> 
         source_text="ただし管理者アカウントは対象外とする。",
     )
     profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    base_profile = profile_repository.load_base(
+        TEST_RESOURCES_DIR / "profiles" / "base_profile.json"
+    )
     raw_fragments, analysis_fragments = FragmentService().create_fragments(
         parse_result=parse_result,
         base_profile=base_profile,

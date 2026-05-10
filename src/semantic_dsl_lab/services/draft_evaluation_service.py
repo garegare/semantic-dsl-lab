@@ -33,8 +33,8 @@ class DraftEvaluationService:
             source_text=source_text,
             base_profile_path=base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json",
             document_profile_path=document_profile_path
-            or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json",
-            concepts_path=concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json",
+            or RESOURCES_DIR / "profiles" / "domains" / "default_domain_profile.json",
+            concepts_path=concepts_path or RESOURCES_DIR / "concepts" / "default_concepts.json",
             results_path=results_path or RESOURCES_DIR / "results" / "default_results.json",
             templates_path=templates_path or RESOURCES_DIR / "templates" / "default_templates.json",
         )

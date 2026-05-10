@@ -96,7 +96,7 @@ semantic_dsl_lab/
           main.py
       resources/
         concepts/
-          login_concepts.json
+          default_concepts.json
         results/
           default_results.json
         templates/
@@ -104,14 +104,14 @@ semantic_dsl_lab/
         profiles/
           base_profile.json
           domains/
-            login_spec_profile.json
+            default_domain_profile.json
             <domain-profile>.json
           documents/
             <document-profile>.json
           generated/
             <document-profile>.draft.json
         validations/
-          login_validation_set.json
+          <validation-set>.json
       tests/
         test_fragmentation.py
         test_template_matching.py

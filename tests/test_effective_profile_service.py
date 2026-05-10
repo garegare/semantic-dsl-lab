@@ -1,13 +1,13 @@
 import json
 from pathlib import Path
 
-from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.document_profile_draft_service import (
     DocumentProfileDraftService,
 )
 from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
 from semantic_dsl_lab.services.profile_validation_service import ProfileValidationService
+from tests.resource_paths import TEST_RESOURCES_DIR
 
 
 def _write_test_profiles(root: Path) -> tuple[Path, Path]:
@@ -73,7 +73,7 @@ def test_effective_profile_merges_domain_and_document_terms(tmp_path: Path) -> N
     profiles_root = tmp_path / "profiles"
     profiles_root.mkdir()
     (profiles_root / "base_profile.json").write_text(
-        (RESOURCES_DIR / "profiles" / "base_profile.json").read_text(encoding="utf-8"),
+        (TEST_RESOURCES_DIR / "profiles" / "base_profile.json").read_text(encoding="utf-8"),
         encoding="utf-8",
     )
     _, document_profile_path = _write_test_profiles(profiles_root)
@@ -149,7 +149,7 @@ def test_document_profile_draft_service_extracts_minimum_terms(tmp_path: Path) -
     profiles_root = tmp_path / "profiles"
     domain_profile_path, _ = _write_test_profiles(profiles_root)
     (profiles_root / "base_profile.json").write_text(
-        (RESOURCES_DIR / "profiles" / "base_profile.json").read_text(encoding="utf-8"),
+        (TEST_RESOURCES_DIR / "profiles" / "base_profile.json").read_text(encoding="utf-8"),
         encoding="utf-8",
     )
 

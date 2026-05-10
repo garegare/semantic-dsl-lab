@@ -1,0 +1,26 @@
+{
+  "profile_id": "base_profile",
+  "profile_type": "base",
+  "version": "2026-04-26",
+  "rules": [
+    {
+      "rule_id": "BP-001",
+      "action": "add",
+      "pattern": "。$",
+      "effect": "split_sentence",
+      "target_layer": "document_block",
+      "priority": 10,
+      "confidence": 0.99
+    },
+    {
+      "rule_id": "BP-002",
+      "action": "add",
+      "pattern": "(場合|とき|時|際|なら)(、|は、|は)",
+      "effect": "split_after_condition_clause",
+      "target_layer": "raw_fragment",
+      "priority": 40,
+      "confidence": 0.9
+    }
+  ],
+  "status": "approved"
+}

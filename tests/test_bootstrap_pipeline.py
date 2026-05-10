@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.interfaces.cli.main import main
 from semantic_dsl_lab.models.bootstrap import ConceptSeedEntry, ResourceBootstrapResult
 from semantic_dsl_lab.models.concept import Concept
@@ -21,14 +20,17 @@ from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.profile_candidate_extractor import ProfileCandidateExtractor
 from semantic_dsl_lab.services.template_candidate_extractor import TemplateCandidateExtractor
+from tests.resource_paths import TEST_RESOURCES_DIR
 
 
 def _build_analysis_fragments(
     markdown: str,
 ) -> tuple[list[DocumentBlock], list[AnalysisFragment]]:
     parse_result = DocumentParserService().parse(source_ref="S1", source_text=markdown)
-    base_profile_path = RESOURCES_DIR / "profiles" / "base_profile.json"
-    document_profile_path = RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+    base_profile_path = TEST_RESOURCES_DIR / "profiles" / "base_profile.json"
+    document_profile_path = (
+        TEST_RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+    )
     repository = ProfileRepository()
     _raw_fragments, analysis_fragments = FragmentService().create_fragments(
         parse_result=parse_result,
@@ -39,7 +41,7 @@ def _build_analysis_fragments(
 
 
 def _api_security_seed_path() -> Path:
-    return RESOURCES_DIR / "bootstrap" / "seeds" / "api_security_concept_seed.json"
+    return TEST_RESOURCES_DIR / "bootstrap" / "seeds" / "api_security_concept_seed.json"
 
 
 def _load_api_security_concept_seeds() -> list[ConceptSeedEntry]:
@@ -1490,7 +1492,7 @@ def test_resource_bootstrap_pipeline_writes_draft_json_without_touching_approved
     tmp_path: Path,
 ) -> None:
     pipeline = ResourceBootstrapPipeline()
-    approved_path = RESOURCES_DIR / "concepts" / "login_concepts.json"
+    approved_path = TEST_RESOURCES_DIR / "concepts" / "login_concepts.json"
     before_hash = hashlib.sha256(approved_path.read_bytes()).hexdigest()
     output_dir = tmp_path / "bootstrap" / "api_security"
 

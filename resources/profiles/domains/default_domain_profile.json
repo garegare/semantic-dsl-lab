@@ -1,0 +1,8 @@
+{
+  "profile_id": "default_domain_profile",
+  "profile_type": "domain",
+  "extends": "base_profile",
+  "rules": [],
+  "status": "approved",
+  "version": "2026-05-10"
+}

@@ -425,11 +425,11 @@ def main() -> None:
     )
     parser.add_argument(
         "--document-profile",
-        default=str(RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"),
+        default=str(RESOURCES_DIR / "profiles" / "domains" / "default_domain_profile.json"),
     )
     parser.add_argument(
         "--concepts",
-        default=str(RESOURCES_DIR / "concepts" / "login_concepts.json"),
+        default=str(RESOURCES_DIR / "concepts" / "default_concepts.json"),
     )
     parser.add_argument(
         "--results",
@@ -519,12 +519,12 @@ def main() -> None:
             new_source_text=new_source_text,
             old_base_profile_path=_resource_file(old_root, "profiles", "base_profile.json"),
             old_document_profile_path=Path(args.document_profile),
-            old_concepts_path=_resource_file(old_root, "concepts", "login_concepts.json"),
+            old_concepts_path=_resource_file(old_root, "concepts", "default_concepts.json"),
             old_results_path=_resource_file(old_root, "results", "default_results.json"),
             old_templates_path=_resource_file(old_root, "templates", "default_templates.json"),
             new_base_profile_path=_resource_file(new_root, "profiles", "base_profile.json"),
             new_document_profile_path=Path(args.document_profile),
-            new_concepts_path=_resource_file(new_root, "concepts", "login_concepts.json"),
+            new_concepts_path=_resource_file(new_root, "concepts", "default_concepts.json"),
             new_results_path=_resource_file(new_root, "results", "default_results.json"),
             new_templates_path=_resource_file(new_root, "templates", "default_templates.json"),
         )

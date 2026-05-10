@@ -1,7 +1,11 @@
 from semantic_dsl_lab.models.ast import ConsecutiveNode, CountNode, ExceptNode, TargetNode, WhenNode
 from semantic_dsl_lab.models.candidate_graph import CandidateGraph, CandidateSignal, ResolvedSlot
 from semantic_dsl_lab.models.template import TemplateBinding, TemplateMatchResult
-from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
+from tests.sample_pipeline import SampleExtractionPipeline
+
+
+def build_sample_pipeline() -> SampleExtractionPipeline:
+    return SampleExtractionPipeline()
 
 
 def test_pipeline_extracts_login_rule() -> None:
@@ -9,7 +13,7 @@ def test_pipeline_extracts_login_rule() -> None:
         "WHEN(COUNT(CONSECUTIVE(EVENT(C_LOGIN, RESULT_FAILURE)), 5), "
         "SHALL(C_SYSTEM, C_LOCK, C_ACCOUNT))"
     )
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text="ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
@@ -68,7 +72,7 @@ def test_pipeline_extracts_login_rule() -> None:
 
 
 def test_pipeline_exposes_fragment_validation_for_exception_clause() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text="ただし管理者アカウントはロック対象外とする。",
@@ -97,7 +101,7 @@ def test_pipeline_exposes_fragment_validation_for_exception_clause() -> None:
 
 
 def test_pipeline_populates_review_and_fallback_queues() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text="ただし管理者アカウントはロック対象外とする。不明な文です。",
@@ -110,7 +114,7 @@ def test_pipeline_populates_review_and_fallback_queues() -> None:
 
 
 def test_pipeline_builds_stage1_links_for_rule_traceability() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text="ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
@@ -158,7 +162,7 @@ def test_pipeline_builds_stage1_links_for_rule_traceability() -> None:
 
 
 def test_pipeline_builds_rule_relation_candidates() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text=(
@@ -215,7 +219,7 @@ def test_pipeline_builds_rule_relation_candidates() -> None:
 
 
 def test_pipeline_exposes_link_review_items_for_stage2_candidates() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text=(
@@ -233,7 +237,7 @@ def test_pipeline_exposes_link_review_items_for_stage2_candidates() -> None:
 
 
 def test_pipeline_relation_candidates_can_include_non_previous_rule() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text=(
@@ -254,7 +258,7 @@ def test_pipeline_relation_candidates_can_include_non_previous_rule() -> None:
 
 
 def test_pipeline_exception_and_update_nodes_keep_child_provenance() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text=(
@@ -277,7 +281,7 @@ def test_pipeline_exception_and_update_nodes_keep_child_provenance() -> None:
 
 
 def test_pipeline_extracts_conditional_prohibition_rule() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text="ログインに成功した場合、システムはアカウントをロックしてはならない。",
@@ -291,7 +295,7 @@ def test_pipeline_extracts_conditional_prohibition_rule() -> None:
 
 
 def test_pipeline_extracts_failure_update_rule() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text="ログインに失敗した場合、システムは最終ログイン日時を更新する。",
@@ -305,7 +309,7 @@ def test_pipeline_extracts_failure_update_rule() -> None:
 
 
 def test_pipeline_extracts_should_rule() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
     result = pipeline.extract(
         source_ref="S1",
         source_text="管理者はアカウントをロック解除することが望ましい。",
@@ -317,7 +321,7 @@ def test_pipeline_extracts_should_rule() -> None:
 
 
 def test_pipeline_extracts_should_rule_with_modifiers() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
 
     class StubCandidateGraphService:
         def build(self, *args: object, **kwargs: object) -> CandidateGraph:
@@ -375,7 +379,7 @@ def test_pipeline_extracts_should_rule_with_modifiers() -> None:
 
 
 def test_pipeline_marks_unknown_modifier_concept_as_unresolved_review() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
 
     class StubCandidateGraphService:
         def build(self, *args: object, **kwargs: object) -> CandidateGraph:
@@ -406,7 +410,7 @@ def test_pipeline_marks_unknown_modifier_concept_as_unresolved_review() -> None:
 
 
 def test_pipeline_marks_t009_as_experimental_review() -> None:
-    pipeline = ExtractionPipeline()
+    pipeline = build_sample_pipeline()
 
     class StubCandidateGraphService:
         def build(self, *args: object, **kwargs: object) -> CandidateGraph:

@@ -72,10 +72,10 @@ class AICandidateReviewEvalService:
         prompt_path = prompt_path or Path("prompts/ai_candidate_review_prompt.md")
         document_profile_path = (
             document_profile_path
-            or RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+            or RESOURCES_DIR / "profiles" / "domains" / "default_domain_profile.json"
         )
         base_profile_path = base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json"
-        concepts_path = concepts_path or RESOURCES_DIR / "concepts" / "login_concepts.json"
+        concepts_path = concepts_path or RESOURCES_DIR / "concepts" / "default_concepts.json"
         results_path = results_path or RESOURCES_DIR / "results" / "default_results.json"
         templates_path = templates_path or RESOURCES_DIR / "templates" / "default_templates.json"
 

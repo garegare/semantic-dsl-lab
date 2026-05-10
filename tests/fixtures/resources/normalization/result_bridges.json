@@ -1,0 +1,12 @@
+[
+  {
+    "cluster_id": "NORM-RES-REVOKED",
+    "canonical": "取消",
+    "aliases": ["キャンセル", "中止", "revoked", "取り消された", "失効した"],
+    "targets": ["result", "extract"],
+    "cluster_type": "result",
+    "action_canonical": "取り消す",
+    "result_canonical": "取消",
+    "related_clusters": ["NORM-ACT-REVOKE"]
+  }
+]

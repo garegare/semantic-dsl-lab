@@ -1,4 +1,3 @@
-from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.concept import Concept
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment
 from semantic_dsl_lab.models.result_type import ResultType
@@ -12,13 +11,16 @@ from semantic_dsl_lab.services.document_parser_service import DocumentParserServ
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.template_match_service import TemplateMatchService
+from tests.resource_paths import TEST_RESOURCES_DIR
 
 
 def create_fragments(source_text: str) -> tuple[list[RawFragment], list[AnalysisFragment]]:
     profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    base_profile = profile_repository.load_base(
+        TEST_RESOURCES_DIR / "profiles" / "base_profile.json"
+    )
     document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+        TEST_RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
     )
     parse_result = DocumentParserService().parse(source_ref="S1", source_text=source_text)
     return FragmentService().create_fragments(
@@ -38,8 +40,12 @@ def test_candidate_graph_exposes_signals_and_resolved_slots() -> None:
         "システムはアカウントをロックする。",
     ]
     assert len(analysis_fragments) == 1
-    concepts = ConceptRepository().load(RESOURCES_DIR / "concepts" / "login_concepts.json")
-    results = ResultRepository().load(RESOURCES_DIR / "results" / "default_results.json")
+    concepts = ConceptRepository().load(
+        TEST_RESOURCES_DIR / "concepts" / "login_concepts.json"
+    )
+    results = ResultRepository().load(
+        TEST_RESOURCES_DIR / "results" / "default_results.json"
+    )
     graph = CandidateGraphService().build(
         fragment=analysis_fragments[0],
         parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
@@ -65,9 +71,15 @@ def test_template_match_result_exposes_reasons_and_bindings() -> None:
     _, analysis_fragments = create_fragments(
         "ログイン失敗が5回連続した場合、システムはアカウントをロックする。"
     )
-    concepts = ConceptRepository().load(RESOURCES_DIR / "concepts" / "login_concepts.json")
-    results = ResultRepository().load(RESOURCES_DIR / "results" / "default_results.json")
-    templates = TemplateRepository().load(RESOURCES_DIR / "templates" / "default_templates.json")
+    concepts = ConceptRepository().load(
+        TEST_RESOURCES_DIR / "concepts" / "login_concepts.json"
+    )
+    results = ResultRepository().load(
+        TEST_RESOURCES_DIR / "results" / "default_results.json"
+    )
+    templates = TemplateRepository().load(
+        TEST_RESOURCES_DIR / "templates" / "default_templates.json"
+    )
     graph = CandidateGraphService().build(
         fragment=analysis_fragments[0],
         parsed=ParseService(backend="heuristic").parse(analysis_fragments[0]),
@@ -99,9 +111,11 @@ def test_template_match_result_exposes_reasons_and_bindings() -> None:
 
 def test_candidate_graph_exposes_table_header_context_slots() -> None:
     profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    base_profile = profile_repository.load_base(
+        TEST_RESOURCES_DIR / "profiles" / "base_profile.json"
+    )
     document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+        TEST_RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
     )
     parse_result = DocumentParserService().parse(
         source_ref="S1",
@@ -112,8 +126,12 @@ def test_candidate_graph_exposes_table_header_context_slots() -> None:
         base_profile=base_profile,
         document_profile=document_profile,
     )
-    concepts = ConceptRepository().load(RESOURCES_DIR / "concepts" / "login_concepts.json")
-    results = ResultRepository().load(RESOURCES_DIR / "results" / "default_results.json")
+    concepts = ConceptRepository().load(
+        TEST_RESOURCES_DIR / "concepts" / "login_concepts.json"
+    )
+    results = ResultRepository().load(
+        TEST_RESOURCES_DIR / "results" / "default_results.json"
+    )
 
     value_fragment = next(fragment for fragment in analysis_fragments if fragment.text == "5")
     graph = CandidateGraphService().build(
@@ -147,7 +165,9 @@ def test_candidate_graph_exposes_table_header_context_slots() -> None:
 
 
 def test_default_templates_do_not_emit_set_or_clear() -> None:
-    templates = TemplateRepository().load(RESOURCES_DIR / "templates" / "default_templates.json")
+    templates = TemplateRepository().load(
+        TEST_RESOURCES_DIR / "templates" / "default_templates.json"
+    )
 
     assert all(template.output_op not in {"SET", "CLEAR"} for template in templates)
 

@@ -1,16 +1,18 @@
-from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.fragment import AnalysisFragment, ContextWindow, RawFragment, Span
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.fragment_service import FragmentService
 from semantic_dsl_lab.services.fragment_validation_service import FragmentValidationService
+from tests.resource_paths import TEST_RESOURCES_DIR
 
 
 def create_fragments(source_text: str) -> tuple[list[RawFragment], list[AnalysisFragment]]:
     profile_repository = ProfileRepository()
-    base_profile = profile_repository.load_base(RESOURCES_DIR / "profiles" / "base_profile.json")
+    base_profile = profile_repository.load_base(
+        TEST_RESOURCES_DIR / "profiles" / "base_profile.json"
+    )
     document_profile = profile_repository.load_document(
-        RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
+        TEST_RESOURCES_DIR / "profiles" / "domains" / "login_spec_profile.json"
     )
     parse_result = DocumentParserService().parse(source_ref="S1", source_text=source_text)
     return FragmentService().create_fragments(

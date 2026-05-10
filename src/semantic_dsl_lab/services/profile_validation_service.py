@@ -265,21 +265,6 @@ class ProfileValidationService:
                         + ", ".join(risky_terms)
                     ),
                 )
-        if profile.profile_id == "login_spec_profile":
-            leaked_terms = sorted(
-                term for term in terms if term in self.API_SECURITY_CONTEXT_TERMS
-            )
-            if leaked_terms:
-                self._add_message(
-                    result,
-                    level="warning",
-                    profile=profile,
-                    path=path,
-                    message=(
-                        "API credential security terms should not stay in login profile: "
-                        + ", ".join(leaked_terms)
-                    ),
-                )
 
     def _validate_extends(
         self,
