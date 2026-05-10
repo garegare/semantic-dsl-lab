@@ -1724,6 +1724,48 @@ def test_analysis_session_group_review_marks_group_candidates_done(
     assert "FIELD queue_evidence: group_id:CSG-001" in captured
 
 
+def test_analysis_session_inspect_can_transition_to_review_action(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sessions_root = tmp_path / "sessions"
+    source_path = tmp_path / "spec.md"
+    source_path.write_text("token を保護してください。\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "semantic_dsl_lab.interfaces.cli.analysis_session_commands."
+        "ResourceBootstrapPipeline.bootstrap",
+        _fake_analysis_bootstrap,
+    )
+    create_inputs = iter(["n", str(source_path), "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(create_inputs))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "analysis-session",
+            "--sessions-root",
+            str(sessions_root),
+        ],
+    )
+    main()
+
+    inspect_inputs = iter(["1", "i", "c", "1", "a", "a", "b", "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(inspect_inputs))
+    with pytest.raises(SystemExit):
+        main()
+
+    session_dir = next(sessions_root.iterdir())
+    decisions = json.loads((session_dir / "decisions.json").read_text(encoding="utf-8"))
+    assert decisions["decisions"][0]["review_id"] == "BR-001"
+    assert decisions["decisions"][0]["status"] == "approved"
+    captured = capsys.readouterr().out
+    assert "=== INSPECT CANDIDATE ===" in captured
+    assert "COMMAND inspect-candidate:" in captured
+    assert "ACTIONS: a=act / b=back / q=quit" in captured
+    assert "=== SINGLE CANDIDATE REVIEW ===" in captured
+
+
 def test_analysis_session_rebuild_matches_decisions_by_candidate_id(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

@@ -232,8 +232,7 @@ class AnalysisSessionApp:
         if command == "q":
             raise SystemExit(0)
         if command == "i":
-            self.formatter.print_candidate_inspect_screen(candidate, bundle.similarities)
-            return False
+            return self._inspect_candidate_flow(record, candidate, bundle)
         if command == "k":
             self.store.append_history(
                 Path(record.session_dir),
@@ -301,9 +300,32 @@ class AnalysisSessionApp:
                 if candidate is None:
                     self._print_message("Candidate not found.")
                     continue
-                self.formatter.print_candidate_inspect_screen(candidate, bundle.similarities)
+                self._inspect_candidate_flow(record, candidate, bundle)
                 continue
             self._print_message("Allowed actions: r / c / g / l / b / q")
+
+    def _inspect_candidate_flow(
+        self,
+        record: AnalysisSessionRecord,
+        candidate: ConceptCandidate,
+        bundle: AnalysisSessionBundle,
+    ) -> bool:
+        while True:
+            self.formatter.print_candidate_inspect_screen(candidate, bundle.similarities)
+            print("ACTIONS: a=act / b=back / q=quit")
+            command = self._read_command("inspect-candidate")
+            if command == "q":
+                raise SystemExit(0)
+            if command == "b":
+                return False
+            if command in {"a", "act"}:
+                review_item = self._find_review_item_for_candidate(bundle, candidate.candidate_id)
+                if review_item is None:
+                    self._print_message("Review item not found for candidate.")
+                    continue
+                self._review_item(record, review_item, bundle)
+                return True
+            self._print_message("Allowed actions: a / b / q")
 
     def _rebuild_session(self, record: AnalysisSessionRecord) -> None:
         source_path = Path(record.source_path)
@@ -546,6 +568,20 @@ class AnalysisSessionApp:
     ) -> CandidateSimilarityGroup | None:
         group_id_set = set(group_ids)
         return next((group for group in groups if group.group_id in group_id_set), None)
+
+    def _find_review_item_for_candidate(
+        self,
+        bundle: AnalysisSessionBundle,
+        candidate_id: str,
+    ) -> BootstrapReviewItem | None:
+        return next(
+            (
+                item
+                for item in bundle.review_items
+                if item.candidate_id == candidate_id
+            ),
+            None,
+        )
 
     def _decision_mapping(
         self,
