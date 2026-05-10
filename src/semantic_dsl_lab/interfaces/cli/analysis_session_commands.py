@@ -1,4 +1,5 @@
 import argparse
+import sys
 from pathlib import Path
 
 from semantic_dsl_lab.config import ROOT_DIR
@@ -27,23 +28,71 @@ from semantic_dsl_lab.models.bootstrap import (
     CandidateSimilarityGroup,
     ConceptCandidate,
 )
+from semantic_dsl_lab.models.resource_bundle import ResourceInputOverrides
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
+from semantic_dsl_lab.services.resource_bundle_resolver import ResourceBundleResolver
 
 
 def run_analysis_session_command(args: argparse.Namespace) -> None:
     sessions_root = Path(args.sessions_root or ROOT_DIR / "sessions")
+    resolver = ResourceBundleResolver()
+    explicit_options = _explicit_cli_options(sys.argv[1:])
+    input_overrides = ResourceInputOverrides.from_paths(
+        base_profile_path=(
+            str(args.base_profile)
+            if "--base-profile" in explicit_options and args.base_profile
+            else None
+        ),
+        overlay_profile_paths=(
+            [str(args.document_profile)]
+            if "--document-profile" in explicit_options and args.document_profile
+            else None
+        ),
+        concepts_path=(
+            str(args.concepts) if "--concepts" in explicit_options and args.concepts else None
+        ),
+        results_path=(
+            str(args.results) if "--results" in explicit_options and args.results else None
+        ),
+        templates_path=(
+            str(args.templates) if "--templates" in explicit_options and args.templates else None
+        ),
+        normalization_dir=(
+            str(args.normalization_dir)
+            if "--normalization-dir" in explicit_options and args.normalization_dir
+            else None
+        ),
+        concept_registry_path=(
+            str(args.concept_registry)
+            if "--concept-registry" in explicit_options and args.concept_registry
+            else (
+                str(args.registry)
+                if "--registry" in explicit_options and args.registry
+                else None
+            )
+        ),
+    )
     app = AnalysisSessionApp(
         sessions_root=sessions_root,
         config=AnalysisSessionConfig(
-            base_profile=str(args.base_profile),
-            document_profile=str(args.document_profile),
-            concepts=str(args.concepts),
-            results=str(args.results),
-            templates=str(args.templates),
-            concept_seed=str(args.concept_seed) if args.concept_seed else None,
+            resource_bundle=resolver.resolve(input_overrides=input_overrides),
+            input_overrides=input_overrides,
+            concept_seed=(
+                str(Path(args.concept_seed).expanduser().resolve())
+                if "--concept-seed" in explicit_options and args.concept_seed
+                else None
+            ),
         ),
     )
     app.run()
+
+
+def _explicit_cli_options(argv: list[str]) -> set[str]:
+    return {
+        token.split("=", 1)[0]
+        for token in argv
+        if token.startswith("--")
+    }
 
 
 class AnalysisSessionApp:
@@ -51,6 +100,7 @@ class AnalysisSessionApp:
         self.sessions_root = sessions_root
         self.config = config
         self.bootstrap_pipeline = ResourceBootstrapPipeline()
+        self.resource_bundle_resolver = ResourceBundleResolver()
         self.store = AnalysisSessionStore(sessions_root)
         self.formatter = AnalysisSessionFormatter()
 
@@ -347,14 +397,14 @@ class AnalysisSessionApp:
         source_path = Path(record.source_path)
         if source_path.suffix.lower() not in {".md", ".txt"}:
             raise SystemExit("analysis-session rebuild supports only .md and .txt sources")
+        runtime_bundle = self.resource_bundle_resolver.resolve(
+            saved_bundle=record.config.resource_bundle,
+            input_overrides=self.config.input_overrides,
+        )
         self.bootstrap_pipeline.bootstrap(
             source_ref=record.source_ref,
             source_text=source_path.read_text(encoding="utf-8"),
-            base_profile_path=Path(record.config.base_profile),
-            document_profile_path=Path(record.config.document_profile),
-            concepts_path=Path(record.config.concepts),
-            results_path=Path(record.config.results),
-            templates_path=Path(record.config.templates),
+            resource_bundle=runtime_bundle,
             concept_seed_path=(
                 Path(record.config.concept_seed) if record.config.concept_seed else None
             ),
@@ -383,6 +433,12 @@ class AnalysisSessionApp:
                     "completed"
                     if review_items and completed == len(review_items)
                     else "active"
+                ),
+                "config": record.config.model_copy(
+                    update={
+                        "resource_bundle": runtime_bundle,
+                        "input_overrides": self.config.input_overrides,
+                    }
                 ),
             }
         )

@@ -56,8 +56,8 @@ class ResultCandidateExtractor:
     def _normalize_surface(text: str) -> str:
         return re.sub(r"\s+", " ", text.strip().lower())
 
-    def __init__(self) -> None:
-        self.normalization_service = NormalizationService()
+    def __init__(self, normalization_service: NormalizationService | None = None) -> None:
+        self.normalization_service = normalization_service or NormalizationService()
 
     @classmethod
     def _matches_variant(cls, text: str, variant: str) -> bool:

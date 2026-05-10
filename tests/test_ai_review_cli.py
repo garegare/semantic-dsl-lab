@@ -6,6 +6,7 @@ import pytest
 
 from semantic_dsl_lab.interfaces.cli.main import main
 from semantic_dsl_lab.models.bootstrap import AICandidateLLMRawResponse, AICandidateReviewInput
+from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionResult
 
 
 def _write_bootstrap_review_files(bootstrap_dir: Path) -> None:
@@ -1717,9 +1718,249 @@ def test_analysis_session_cli_creates_session_files(
     assert (session_dir / "decisions.json").exists()
     assert (session_dir / "history.log").exists()
     assert (session_dir / "artifacts" / "bootstrap" / "bootstrap_review_items.json").exists()
+    session_data = json.loads((session_dir / "session.json").read_text(encoding="utf-8"))
+    bundle = session_data["config"]["resource_bundle"]
+    input_overrides = session_data["config"]["input_overrides"]
+    assert bundle["profile_stack"]["base_profile_path"].endswith("base_profile.json")
+    assert bundle["normalization_dir"].endswith("/resources/normalization")
+    assert input_overrides["base_profile_path"] is None
+    assert input_overrides["overlay_profile_paths"] is None
+    assert input_overrides["concepts_path"] is None
+    assert input_overrides["results_path"] is None
+    assert input_overrides["templates_path"] is None
+    assert input_overrides["normalization_dir"] is None
     captured = capsys.readouterr().out
     assert "=== ANALYSIS SESSION STARTUP ===" in captured
     assert "MESSAGE: Created session" in captured
+
+
+def test_extract_cli_honors_concept_registry_argument(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    registry_path = tmp_path / "concept_registry.json"
+    registry_path.write_text('{"concepts": [], "aliases": []}', encoding="utf-8")
+    captured: dict[str, Path | None] = {"path": None}
+
+    def fake_extract(self: object, **kwargs: object) -> ExtractionResult:
+        captured["path"] = kwargs.get("concept_registry_path")  # type: ignore[assignment]
+        return ExtractionResult()
+
+    monkeypatch.setattr(
+        "semantic_dsl_lab.interfaces.cli.main.ExtractionPipeline.extract",
+        fake_extract,
+    )
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "extract",
+            "token を保護してください。",
+            "--concept-registry",
+            str(registry_path),
+        ],
+    )
+
+    main()
+
+    assert captured["path"] == registry_path
+
+
+def test_analysis_session_rebuild_uses_cli_normalization_override_for_existing_session(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    sessions_root = tmp_path / "sessions"
+    source_path = tmp_path / "spec.md"
+    source_path.write_text("token を保護してください。\n", encoding="utf-8")
+    override_normalization_dir = tmp_path / "custom-normalization"
+    override_normalization_dir.mkdir()
+    captured_normalization_dirs: list[str] = []
+
+    def fake_bootstrap(
+        self: object,
+        *,
+        output_dir: Path | None = None,
+        resource_bundle: Any | None = None,
+        **_: object,
+    ) -> None:
+        assert output_dir is not None
+        assert resource_bundle is not None
+        captured_normalization_dirs.append(resource_bundle.normalization_dir)
+        _write_bootstrap_review_files(output_dir)
+
+    monkeypatch.setattr(
+        "semantic_dsl_lab.interfaces.cli.analysis_session_commands."
+        "ResourceBootstrapPipeline.bootstrap",
+        fake_bootstrap,
+    )
+    create_inputs = iter(["n", str(source_path), "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(create_inputs))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "analysis-session",
+            "--sessions-root",
+            str(sessions_root),
+        ],
+    )
+    main()
+
+    rebuild_inputs = iter(["1", "u", "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(rebuild_inputs))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "analysis-session",
+            "--sessions-root",
+            str(sessions_root),
+            "--normalization-dir",
+            str(override_normalization_dir),
+        ],
+    )
+    with pytest.raises(SystemExit):
+        main()
+
+    assert captured_normalization_dirs[0].endswith("/resources/normalization")
+    assert captured_normalization_dirs[1] == str(override_normalization_dir.resolve())
+
+
+def test_analysis_session_rebuild_uses_absolute_concept_seed_path(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    sessions_root = tmp_path / "sessions"
+    source_path = tmp_path / "spec.md"
+    source_path.write_text("token を保護してください。\n", encoding="utf-8")
+    seed_path = tmp_path / "seed.json"
+    seed_path.write_text("[]", encoding="utf-8")
+    other_cwd = tmp_path / "elsewhere"
+    other_cwd.mkdir()
+    captured_seed_paths: list[str | None] = []
+
+    def fake_bootstrap(
+        self: object,
+        *,
+        output_dir: Path | None = None,
+        concept_seed_path: Path | None = None,
+        **_: object,
+    ) -> None:
+        assert output_dir is not None
+        captured_seed_paths.append(None if concept_seed_path is None else str(concept_seed_path))
+        _write_bootstrap_review_files(output_dir)
+
+    monkeypatch.setattr(
+        "semantic_dsl_lab.interfaces.cli.analysis_session_commands."
+        "ResourceBootstrapPipeline.bootstrap",
+        fake_bootstrap,
+    )
+    monkeypatch.chdir(tmp_path)
+    create_inputs = iter(["n", str(source_path), "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(create_inputs))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "analysis-session",
+            "--sessions-root",
+            str(sessions_root),
+            "--concept-seed",
+            seed_path.name,
+        ],
+    )
+    main()
+
+    monkeypatch.chdir(other_cwd)
+    rebuild_inputs = iter(["1", "u", "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(rebuild_inputs))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "analysis-session",
+            "--sessions-root",
+            str(sessions_root),
+        ],
+    )
+    with pytest.raises(SystemExit):
+        main()
+
+    assert captured_seed_paths == [str(seed_path.resolve()), str(seed_path.resolve())]
+
+
+def test_analysis_session_rebuild_preserves_concept_registry_roundtrip(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    sessions_root = tmp_path / "sessions"
+    source_path = tmp_path / "spec.md"
+    source_path.write_text("token を保護してください。\n", encoding="utf-8")
+    registry_path = tmp_path / "concept_registry.json"
+    registry_path.write_text(
+        json.dumps(
+            {
+                "registry_id": "test_registry",
+                "version": "2026-05-10",
+                "concepts": [],
+                "relations": [],
+                "merge_blocks": [],
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    captured_registry_paths: list[str | None] = []
+
+    def fake_bootstrap(
+        self: object,
+        *,
+        output_dir: Path | None = None,
+        resource_bundle: Any | None = None,
+        **_: object,
+    ) -> None:
+        assert output_dir is not None
+        assert resource_bundle is not None
+        captured_registry_paths.append(resource_bundle.materialized_registry_view_path)
+        _write_bootstrap_review_files(output_dir)
+
+    monkeypatch.setattr(
+        "semantic_dsl_lab.interfaces.cli.analysis_session_commands."
+        "ResourceBootstrapPipeline.bootstrap",
+        fake_bootstrap,
+    )
+    create_inputs = iter(["n", str(source_path), "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(create_inputs))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "analysis-session",
+            "--sessions-root",
+            str(sessions_root),
+            "--concept-registry",
+            str(registry_path),
+        ],
+    )
+    main()
+
+    rebuild_inputs = iter(["1", "u", "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(rebuild_inputs))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "analysis-session",
+            "--sessions-root",
+            str(sessions_root),
+        ],
+    )
+    with pytest.raises(SystemExit):
+        main()
+
+    assert captured_registry_paths == [str(registry_path.resolve()), str(registry_path.resolve())]
 
 
 def test_analysis_session_cli_resume_persists_decision(

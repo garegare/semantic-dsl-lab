@@ -10,7 +10,8 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 resource 解決については、`resources/` 直参照を正本契約にせず fallback 専用へ寄せる。
 runtime が何を読むかは `ResolvedResourceBundle`、profile 層の正準入力は `ProfileStack`、approved 反映先は `PromotionTarget` で表す。
 `runtime_source` と `promotion_target` は別契約であり、同一でなくてよい。
-以下は現行実装の説明ではなく、これから導入する予定の契約案である。
+`ResolvedResourceBundle` と `ProfileStack` は `extract` / `bootstrap` / `draft evaluation` / `analysis-session` で導入を開始した。
+一方で `PromotionTarget` による write 境界分離はまだ設計契約段階であり、以下の詳細文書は implementation status を含む契約案として読む。
 詳細は次を参照する。
 
 - [resolved-resource-bundle](resolved-resource-bundle.md)
@@ -214,7 +215,7 @@ approved / edited suggestion
 - `AICandidateReviewInputBuilder`: `ConceptCandidate` / `BootstrapReviewItem` / `CandidateSimilarity` / `CandidateSimilarityGroup` から LLM 向けの `AICandidateReviewInput` を作る。warning は `warning_label` に圧縮し、evidence は短く切って渡す。さらに `queue_type=merge/split/context/manual` を付けて、同義 merge、粒度差 split、文脈語、曖昧候補を事前分離する。mixed batch は candidate 間 graph を分解し、hub/generic node や weak context/subspan leaf を component 接続に使わず、core component だけを split/merge queue に残す
 - `AICandidateSplitSuggestionCompiler`: `split` queue を LLM に投げず、representative + separate を deterministic compile する。動詞活用形や抽出ミスは `ai_suppressed_items.json`、文脈語は `ai_context_review_items.json`、vendor/product conflict は `ai_product_conflict_items.json`、本当に曖昧なものだけ `ai_manual_review_items.json` へ送る
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する
-- `analysis-session` CLI: `sessions/<session-id>/` 配下へ `session.json` / `decisions.json` / `history.log` / `artifacts/` を持つ review session を作り、startup で session 一覧、新規作成、resume / inspect / rebuild / delete を扱う。review 画面は fixed header / fixed field name / one-character command の安定出力を維持する。decision の永続キーは `local_concept_id` を優先し、未設定時だけ `candidate_id` を fallback とする。`source_text_preview_split` は source text を review 表示用に簡易分割したものであり、`ParseService.tokens` そのものではない
+- `analysis-session` CLI: `sessions/<session-id>/` 配下へ `session.json` / `decisions.json` / `history.log` / `artifacts/` を持つ review session を作り、startup で session 一覧、新規作成、resume / inspect / rebuild / delete を扱う。review 画面は fixed header / fixed field name / one-character command の安定出力を維持する。decision の永続キーは `local_concept_id` を優先し、未設定時だけ `candidate_id` を fallback とする。`source_text_preview_split` は source text を review 表示用に簡易分割したものであり、`ParseService.tokens` そのものではない。session config は path 個別保存ではなく `ResolvedResourceBundle` と `input_overrides` を保持する。ここでの `input_overrides` は永続監査ログではなく、「その session 起動で明示された CLI override の snapshot」である。rebuild は保存済み bundle を基本にしつつ、session 再開時に明示された CLI override だけを再適用する
 - `AICandidateSuggestionValidator`: LLM 出力 JSON を `AICandidateSuggestionBatch` として検証し、未知 `source_candidate_ids`、空の `representative_concept_id`、不正 JSON、`approved` status の丸めを扱う
 - `ApprovedResourceApplyService`: `status=approved` の candidate だけを正本 resource へ反映する。既存 ID は上書きせず、dry-run を既定にする
 - `ConceptRegistryRepository`: `ConceptRegistry` JSON の load/save を担う

@@ -3,7 +3,6 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.candidate_graph import CandidateGraph
 from semantic_dsl_lab.models.document_block import (
     DocumentBlock,
@@ -19,6 +18,11 @@ from semantic_dsl_lab.models.fragment import (
 from semantic_dsl_lab.models.link import Link, LinkReviewItem
 from semantic_dsl_lab.models.profile import ProfileImprovementCandidate
 from semantic_dsl_lab.models.queue_handling import LlmAssistPayload, QueueHandlingPlan
+from semantic_dsl_lab.models.resource_bundle import (
+    ResolvedResourceBundle,
+    ResourceInputOverrides,
+    SharedRegistryPathRef,
+)
 from semantic_dsl_lab.models.review import QueueItem, ReviewItem
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.models.template import TemplateMatchResult
@@ -43,11 +47,13 @@ from semantic_dsl_lab.services.fragment_validation_service import FragmentValida
 from semantic_dsl_lab.services.link_review_service import LinkReviewService
 from semantic_dsl_lab.services.link_service import LinkService
 from semantic_dsl_lab.services.llm_assist_payload_service import LlmAssistPayloadService
+from semantic_dsl_lab.services.normalization_service import NormalizationService
 from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.profile_improvement_service import ProfileImprovementService
 from semantic_dsl_lab.services.queue_planner_service import QueuePlannerService
 from semantic_dsl_lab.services.queue_policy_service import QueuePolicyService
 from semantic_dsl_lab.services.regeneration_service import RegenerationService
+from semantic_dsl_lab.services.resource_bundle_resolver import ResourceBundleResolver
 from semantic_dsl_lab.services.review_service import ReviewService
 from semantic_dsl_lab.services.rule_relation_resolver import RuleRelationResolver
 from semantic_dsl_lab.services.rule_service import RuleService
@@ -134,6 +140,7 @@ class ExtractionPipeline:
         self.queue_planner_service = QueuePlannerService(self.queue_policy_service)
         self.llm_assist_payload_service = LlmAssistPayloadService()
         self.parse_service = ParseService()
+        self.resource_bundle_resolver = ResourceBundleResolver()
         self.candidate_graph_service = CandidateGraphService()
         self.template_match_service = TemplateMatchService()
         self.ast_builder_service = AstBuilderService()
@@ -151,38 +158,81 @@ class ExtractionPipeline:
     def _load_resources(
         self,
         *,
+        resource_bundle: ResolvedResourceBundle,
+    ) -> tuple[Any, Any | None, Any, Any, Any, Any]:
+        normalization_service = NormalizationService(
+            normalization_path=Path(resource_bundle.normalization_dir)
+        )
+        if hasattr(self.candidate_graph_service, "normalization_service"):
+            self.candidate_graph_service.normalization_service = normalization_service
+        concepts = self.concept_repository.load(Path(resource_bundle.concepts_path))
+        registry_ref = resource_bundle.concept_registry_ref
+        registry_path = resource_bundle.materialized_registry_view_path
+        loadable_registry_path = (
+            registry_ref.path if isinstance(registry_ref, SharedRegistryPathRef) else registry_path
+        )
+        concept_registry = (
+            self.concept_registry_repository.load(Path(loadable_registry_path))
+            if loadable_registry_path is not None
+            else None
+        )
+        results = self.result_repository.load(Path(resource_bundle.results_path))
+        templates = self.template_repository.load(Path(resource_bundle.templates_path))
+        base_profile, effective_profile = self.effective_profile_service.resolve_stack(
+            resource_bundle.profile_stack
+        )
+        return concepts, concept_registry, results, templates, base_profile, effective_profile
+
+    def _resolve_runtime_bundle(
+        self,
+        *,
+        resource_bundle: ResolvedResourceBundle | None,
         base_profile_path: Path | None,
         document_profile_path: Path | None,
         concepts_path: Path | None,
         concept_registry_path: Path | None,
         results_path: Path | None,
         templates_path: Path | None,
-    ) -> tuple[Any, Any | None, Any, Any, Any, Any]:
-        concepts = self.concept_repository.load(
-            concepts_path or RESOURCES_DIR / "concepts" / "default_concepts.json"
+        normalization_dir: Path | None = None,
+    ) -> ResolvedResourceBundle:
+        input_overrides = self.resource_bundle_resolver_input(
+            base_profile_path=base_profile_path,
+            document_profile_path=document_profile_path,
+            concepts_path=concepts_path,
+            concept_registry_path=concept_registry_path,
+            results_path=results_path,
+            templates_path=templates_path,
+            normalization_dir=normalization_dir,
         )
-        concept_registry = (
-            self.concept_registry_repository.load(concept_registry_path)
-            if concept_registry_path is not None
-            else None
+        return self.resource_bundle_resolver.resolve(
+            input_overrides=input_overrides,
+            saved_bundle=resource_bundle,
         )
-        results = self.result_repository.load(
-            results_path or RESOURCES_DIR / "results" / "default_results.json"
-        )
-        templates = self.template_repository.load(
-            templates_path or RESOURCES_DIR / "templates" / "default_templates.json"
-        )
-        base_profile = self.profile_repository.load_base(
-            base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json"
-        )
-        effective_profile = self.effective_profile_service.resolve(
-            base_profile=base_profile,
-            profile_path=(
-                document_profile_path
-                or RESOURCES_DIR / "profiles" / "domains" / "default_domain_profile.json"
+
+    @staticmethod
+    def resource_bundle_resolver_input(
+        *,
+        base_profile_path: Path | None,
+        document_profile_path: Path | None,
+        concepts_path: Path | None,
+        concept_registry_path: Path | None,
+        results_path: Path | None,
+        templates_path: Path | None,
+        normalization_dir: Path | None = None,
+    ) -> ResourceInputOverrides:
+        return ResourceInputOverrides.from_paths(
+            base_profile_path=str(base_profile_path) if base_profile_path is not None else None,
+            overlay_profile_paths=(
+                [str(document_profile_path)] if document_profile_path is not None else None
             ),
+            concepts_path=str(concepts_path) if concepts_path is not None else None,
+            concept_registry_path=(
+                str(concept_registry_path) if concept_registry_path is not None else None
+            ),
+            results_path=str(results_path) if results_path is not None else None,
+            templates_path=str(templates_path) if templates_path is not None else None,
+            normalization_dir=str(normalization_dir) if normalization_dir is not None else None,
         )
-        return concepts, concept_registry, results, templates, base_profile, effective_profile
 
     def _extract_from_canonical_inputs(
         self,
@@ -514,17 +564,22 @@ class ExtractionPipeline:
         concept_registry_path: Path | None = None,
         results_path: Path | None = None,
         templates_path: Path | None = None,
+        normalization_dir: Path | None = None,
+        resource_bundle: ResolvedResourceBundle | None = None,
     ) -> ExtractionResult:
         """source_text を Fragment / Rule / ReviewItem まで一気通しで変換する。"""
+        runtime_bundle = self._resolve_runtime_bundle(
+            resource_bundle=resource_bundle,
+            base_profile_path=base_profile_path,
+            document_profile_path=document_profile_path,
+            concepts_path=concepts_path,
+            concept_registry_path=concept_registry_path,
+            results_path=results_path,
+            templates_path=templates_path,
+            normalization_dir=normalization_dir,
+        )
         concepts, concept_registry, results, templates, base_profile, effective_profile = (
-            self._load_resources(
-                base_profile_path=base_profile_path,
-                document_profile_path=document_profile_path,
-                concepts_path=concepts_path,
-                concept_registry_path=concept_registry_path,
-                results_path=results_path,
-                templates_path=templates_path,
-            )
+            self._load_resources(resource_bundle=runtime_bundle)
         )
         document_parse_result = self.document_parser_service.parse(
             source_ref=source_ref,
@@ -557,6 +612,8 @@ class ExtractionPipeline:
         concept_registry_path: Path | None = None,
         results_path: Path | None = None,
         templates_path: Path | None = None,
+        normalization_dir: Path | None = None,
+        resource_bundle: ResolvedResourceBundle | None = None,
     ) -> ExtractionResult:
         """canonical blocks だけを持つ呼び出し元向けの再生成ルート。
 
@@ -564,15 +621,18 @@ class ExtractionPipeline:
         `FragmentService` を再実行して raw / analysis fragment を作り直すため、
         phase 境界の厳密比較よりも block 互換性確認向けの入口である。
         """
+        runtime_bundle = self._resolve_runtime_bundle(
+            resource_bundle=resource_bundle,
+            base_profile_path=base_profile_path,
+            document_profile_path=document_profile_path,
+            concepts_path=concepts_path,
+            concept_registry_path=concept_registry_path,
+            results_path=results_path,
+            templates_path=templates_path,
+            normalization_dir=normalization_dir,
+        )
         concepts, concept_registry, results, templates, base_profile, effective_profile = (
-            self._load_resources(
-                base_profile_path=base_profile_path,
-                document_profile_path=document_profile_path,
-                concepts_path=concepts_path,
-                concept_registry_path=concept_registry_path,
-                results_path=results_path,
-                templates_path=templates_path,
-            )
+            self._load_resources(resource_bundle=runtime_bundle)
         )
         raw_fragments, analysis_fragments = self.fragment_service.create_fragments(
             parse_result=document_parse_result,
@@ -603,6 +663,8 @@ class ExtractionPipeline:
         concept_registry_path: Path | None = None,
         results_path: Path | None = None,
         templates_path: Path | None = None,
+        normalization_dir: Path | None = None,
+        resource_bundle: ResolvedResourceBundle | None = None,
     ) -> ExtractionResult:
         """canonical block/fragment artifacts をそのまま使う入口。
 
@@ -610,15 +672,18 @@ class ExtractionPipeline:
         `AnalysisFragment` をすでに持っている場合に使う。
         fragment は再生成せず、そのまま downstream へ渡す。
         """
+        runtime_bundle = self._resolve_runtime_bundle(
+            resource_bundle=resource_bundle,
+            base_profile_path=base_profile_path,
+            document_profile_path=document_profile_path,
+            concepts_path=concepts_path,
+            concept_registry_path=concept_registry_path,
+            results_path=results_path,
+            templates_path=templates_path,
+            normalization_dir=normalization_dir,
+        )
         concepts, concept_registry, results, templates, base_profile, effective_profile = (
-            self._load_resources(
-                base_profile_path=base_profile_path,
-                document_profile_path=document_profile_path,
-                concepts_path=concepts_path,
-                concept_registry_path=concept_registry_path,
-                results_path=results_path,
-                templates_path=templates_path,
-            )
+            self._load_resources(resource_bundle=runtime_bundle)
         )
         return self._extract_from_canonical_inputs(
             document_parse_result,
@@ -642,6 +707,8 @@ class ExtractionPipeline:
         concept_registry_path: Path | None = None,
         results_path: Path | None = None,
         templates_path: Path | None = None,
+        normalization_dir: Path | None = None,
+        resource_bundle: ResolvedResourceBundle | None = None,
     ) -> ExtractionResult:
         """external adapter 利用者向けの推奨入口。
 
@@ -658,4 +725,6 @@ class ExtractionPipeline:
             concept_registry_path=concept_registry_path,
             results_path=results_path,
             templates_path=templates_path,
+            normalization_dir=normalization_dir,
+            resource_bundle=resource_bundle,
         )

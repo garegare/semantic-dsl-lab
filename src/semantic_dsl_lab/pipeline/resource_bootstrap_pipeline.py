@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.bootstrap import ResourceBootstrapResult
+from semantic_dsl_lab.models.resource_bundle import ResolvedResourceBundle, ResourceInputOverrides
 from semantic_dsl_lab.repositories.bootstrap_seed_repository import BootstrapSeedRepository
 from semantic_dsl_lab.repositories.concept_repository import ConceptRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
@@ -16,8 +16,10 @@ from semantic_dsl_lab.services.concept_candidate_extractor import ConceptCandida
 from semantic_dsl_lab.services.document_parser_service import DocumentParserService
 from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
 from semantic_dsl_lab.services.fragment_service import FragmentService
+from semantic_dsl_lab.services.normalization_service import NormalizationService
 from semantic_dsl_lab.services.parse_service import ParseService
 from semantic_dsl_lab.services.profile_candidate_extractor import ProfileCandidateExtractor
+from semantic_dsl_lab.services.resource_bundle_resolver import ResourceBundleResolver
 from semantic_dsl_lab.services.resource_draft_writer import ResourceDraftWriter
 from semantic_dsl_lab.services.result_candidate_extractor import ResultCandidateExtractor
 from semantic_dsl_lab.services.template_candidate_extractor import TemplateCandidateExtractor
@@ -33,6 +35,7 @@ class ResourceBootstrapPipeline:
         self.template_repository = TemplateRepository()
         self.profile_repository = ProfileRepository()
         self.effective_profile_service = EffectiveProfileService(self.profile_repository)
+        self.resource_bundle_resolver = ResourceBundleResolver()
 
         self.document_parser_service = DocumentParserService()
         self.fragment_service = FragmentService()
@@ -54,40 +57,58 @@ class ResourceBootstrapPipeline:
         concepts_path: Path | None = None,
         results_path: Path | None = None,
         templates_path: Path | None = None,
+        normalization_dir: Path | None = None,
         concept_seed_path: Path | None = None,
         output_dir: Path | None = None,
+        resource_bundle: ResolvedResourceBundle | None = None,
     ) -> ResourceBootstrapResult:
         """source_text から draft resource 候補を作る。"""
-        concepts = self.concept_repository.load(
-            concepts_path or RESOURCES_DIR / "concepts" / "default_concepts.json"
+        runtime_bundle = self.resource_bundle_resolver.resolve(
+            input_overrides=ResourceInputOverrides.from_paths(
+                base_profile_path=str(base_profile_path) if base_profile_path is not None else None,
+                overlay_profile_paths=(
+                    [str(document_profile_path)] if document_profile_path is not None else None
+                ),
+                concepts_path=str(concepts_path) if concepts_path is not None else None,
+                results_path=str(results_path) if results_path is not None else None,
+                templates_path=str(templates_path) if templates_path is not None else None,
+                normalization_dir=str(normalization_dir) if normalization_dir is not None else None,
+            ),
+            saved_bundle=resource_bundle,
         )
-        results = self.result_repository.load(
-            results_path or RESOURCES_DIR / "results" / "default_results.json"
+        normalization_service = NormalizationService(
+            normalization_path=Path(runtime_bundle.normalization_dir)
         )
+        concepts = self.concept_repository.load(Path(runtime_bundle.concepts_path))
+        results = self.result_repository.load(Path(runtime_bundle.results_path))
         # bootstrap は既存 template も参照するが、現段では重複排除用途のみで保持する。
-        self.template_repository.load(
-            templates_path or RESOURCES_DIR / "templates" / "default_templates.json"
-        )
-        base_profile = self.profile_repository.load_base(
-            base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json"
+        self.template_repository.load(Path(runtime_bundle.templates_path))
+        base_profile, effective_profile = self.effective_profile_service.resolve_stack(
+            runtime_bundle.profile_stack
         )
         concept_seed_entries = (
             self.bootstrap_seed_repository.load_concept_seeds(concept_seed_path)
             if concept_seed_path is not None
             else []
         )
-        effective_profile = self.effective_profile_service.resolve(
-            base_profile=base_profile,
-            profile_path=(
-                document_profile_path
-                or RESOURCES_DIR / "profiles" / "domains" / "default_domain_profile.json"
-            ),
-        )
         concept_candidate_extractor = ConceptCandidateExtractor(
             concept_seed_entries=concept_seed_entries,
             context_terms=list(effective_profile.ai_candidate_review.context_terms),
             suppressed_terms=list(effective_profile.ai_candidate_review.suppressed_terms),
             manual_terms=list(effective_profile.ai_candidate_review.manual_terms),
+            normalization_service=normalization_service,
+        )
+        self.result_candidate_extractor = ResultCandidateExtractor(
+            normalization_service=normalization_service
+        )
+        self.template_candidate_extractor = TemplateCandidateExtractor(
+            normalization_service=normalization_service
+        )
+        self.profile_candidate_extractor = ProfileCandidateExtractor(
+            normalization_service=normalization_service
+        )
+        self.candidate_similarity_service = CandidateSimilarityService(
+            normalization_service=normalization_service
         )
 
         document_parse_result = self.document_parser_service.parse(

@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.bootstrap import DraftEvaluationResult
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.services.bootstrap_draft_compiler import BootstrapDraftCompiler
+from semantic_dsl_lab.services.resource_bundle_resolver import ResourceBundleResolver
 
 
 class DraftEvaluationService:
@@ -12,6 +12,7 @@ class DraftEvaluationService:
     def __init__(self) -> None:
         self.bootstrap_draft_compiler = BootstrapDraftCompiler()
         self.extraction_pipeline = ExtractionPipeline()
+        self.resource_bundle_resolver = ResourceBundleResolver()
 
     def evaluate(
         self,
@@ -25,18 +26,25 @@ class DraftEvaluationService:
         concepts_path: Path | None = None,
         results_path: Path | None = None,
         templates_path: Path | None = None,
+        normalization_dir: Path | None = None,
         include_candidate_statuses: list[str] | None = None,
     ) -> DraftEvaluationResult:
         """approved resource と temporary resource の抽出件数差分を返す。"""
+        runtime_bundle = self.resource_bundle_resolver.resolve(
+            input_overrides=ExtractionPipeline.resource_bundle_resolver_input(
+                base_profile_path=base_profile_path,
+                document_profile_path=document_profile_path,
+                concepts_path=concepts_path,
+                concept_registry_path=None,
+                results_path=results_path,
+                templates_path=templates_path,
+                normalization_dir=normalization_dir,
+            )
+        )
         before = self.extraction_pipeline.extract(
             source_ref=source_ref,
             source_text=source_text,
-            base_profile_path=base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json",
-            document_profile_path=document_profile_path
-            or RESOURCES_DIR / "profiles" / "domains" / "default_domain_profile.json",
-            concepts_path=concepts_path or RESOURCES_DIR / "concepts" / "default_concepts.json",
-            results_path=results_path or RESOURCES_DIR / "results" / "default_results.json",
-            templates_path=templates_path or RESOURCES_DIR / "templates" / "default_templates.json",
+            resource_bundle=runtime_bundle,
         )
         compiled = self.bootstrap_draft_compiler.compile(
             bootstrap_dir=bootstrap_dir,
@@ -50,11 +58,12 @@ class DraftEvaluationService:
         after = self.extraction_pipeline.extract(
             source_ref=source_ref,
             source_text=source_text,
-            base_profile_path=base_profile_path or RESOURCES_DIR / "profiles" / "base_profile.json",
+            base_profile_path=Path(runtime_bundle.profile_stack.base_profile_path),
             document_profile_path=Path(compiled.document_profile_path),
             concepts_path=Path(compiled.concepts_path),
             results_path=Path(compiled.results_path),
             templates_path=Path(compiled.templates_path),
+            normalization_dir=Path(runtime_bundle.normalization_dir),
         )
         return DraftEvaluationResult(
             before_rules=len(before.rules),

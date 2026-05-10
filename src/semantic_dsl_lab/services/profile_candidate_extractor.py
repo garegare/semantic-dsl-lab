@@ -30,8 +30,8 @@ class ProfileCandidateRecord:
 class ProfileCandidateExtractor:
     """document_profile 向け rule 候補を抽出する。"""
 
-    def __init__(self) -> None:
-        self.normalization_service = NormalizationService()
+    def __init__(self, normalization_service: NormalizationService | None = None) -> None:
+        self.normalization_service = normalization_service or NormalizationService()
 
     FRAGMENT_RULES: tuple[ProfileRuleSpec, ...] = (
         ProfileRuleSpec(

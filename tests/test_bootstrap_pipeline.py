@@ -1464,6 +1464,34 @@ def test_seed_swap_changes_candidate_vocabulary(tmp_path: Path) -> None:
     )
 
 
+def test_resource_bootstrap_pipeline_uses_explicit_normalization_dir(tmp_path: Path) -> None:
+    normalization_dir = tmp_path / "normalization"
+    normalization_dir.mkdir()
+    (normalization_dir / "result_clusters.json").write_text(
+        json.dumps(
+            [
+                {
+                    "cluster_id": "NORM-R-001",
+                    "canonical": "incident",
+                    "aliases": ["leaked"],
+                    "targets": ["result"],
+                }
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    result = ResourceBootstrapPipeline().bootstrap(
+        source_ref="S1",
+        source_text="token が leaked しました。",
+        normalization_dir=normalization_dir,
+    )
+
+    assert any(candidate.surface == "incident" for candidate in result.result_candidates)
+
+
 def test_cli_bootstrap_works_without_concept_seed(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

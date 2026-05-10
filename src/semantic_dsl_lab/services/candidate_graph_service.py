@@ -25,8 +25,8 @@ from semantic_dsl_lab.services.normalization_service import NormalizationService
 class CandidateGraphService:
     """解析結果から CandidateGraph を構築する service。"""
 
-    def __init__(self) -> None:
-        self.normalization_service = NormalizationService()
+    def __init__(self, normalization_service: NormalizationService | None = None) -> None:
+        self.normalization_service = normalization_service or NormalizationService()
         self.modifier_slot_service = ModifierSlotService()
         self.rule_hint_service = CandidateGraphRuleHintService()
         self.table_context_service = CandidateGraphTableContextService()

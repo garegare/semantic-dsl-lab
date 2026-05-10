@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from semantic_dsl_lab.models.resource_bundle import ResolvedResourceBundle
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline, ExtractionResult
 from tests.resource_paths import TEST_RESOURCES_DIR
 
@@ -26,6 +27,8 @@ class SampleExtractionPipeline(ExtractionPipeline):
         concept_registry_path: Path | None = None,
         results_path: Path | None = None,
         templates_path: Path | None = None,
+        normalization_dir: Path | None = None,
+        resource_bundle: ResolvedResourceBundle | None = None,
     ) -> ExtractionResult:
         return super().extract(
             source_ref=source_ref,
@@ -38,4 +41,6 @@ class SampleExtractionPipeline(ExtractionPipeline):
             concept_registry_path=concept_registry_path,
             results_path=results_path or SAMPLE_RESOURCE_KWARGS["results_path"],
             templates_path=templates_path or SAMPLE_RESOURCE_KWARGS["templates_path"],
+            normalization_dir=normalization_dir,
+            resource_bundle=resource_bundle,
         )

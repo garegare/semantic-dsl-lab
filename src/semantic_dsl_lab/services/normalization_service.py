@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 from semantic_dsl_lab.models.normalization import (
     NormalizationCluster,
@@ -19,8 +20,15 @@ class NormalizationService:
         "extract",
     )
 
-    def __init__(self, clusters: list[NormalizationCluster] | None = None) -> None:
-        self.clusters = clusters or NormalizationRepository().load()
+    def __init__(
+        self,
+        clusters: list[NormalizationCluster] | None = None,
+        *,
+        normalization_path: Path | None = None,
+        normalization_repository: NormalizationRepository | None = None,
+    ) -> None:
+        repository = normalization_repository or NormalizationRepository()
+        self.clusters = clusters or repository.load(normalization_path)
         self.cluster_by_id = {cluster.cluster_id: cluster for cluster in self.clusters}
         self.clusters_by_target: dict[NormalizationTarget, list[NormalizationCluster]] = {
             target: [] for target in self.TARGETS

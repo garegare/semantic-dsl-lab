@@ -443,6 +443,7 @@ def main() -> None:
         "--concept-seed",
         default=None,
     )
+    parser.add_argument("--normalization-dir")
     parser.add_argument("--bootstrap-dir")
     parser.add_argument("--output-dir")
     parser.add_argument("--sessions-root")
@@ -748,9 +749,14 @@ def main() -> None:
                 base_profile_path=Path(args.base_profile),
                 document_profile_path=Path(args.document_profile),
                 concepts_path=Path(args.concepts),
-                concept_registry_path=Path(args.registry) if args.registry else None,
+                concept_registry_path=(
+                    Path(args.concept_registry or args.registry)
+                    if (args.concept_registry or args.registry)
+                    else None
+                ),
                 results_path=Path(args.results),
                 templates_path=Path(args.templates),
+                normalization_dir=Path(args.normalization_dir) if args.normalization_dir else None,
             )
             (output_dir / "extraction_result.json").write_text(
                 json.dumps(
@@ -772,9 +778,14 @@ def main() -> None:
             base_profile_path=Path(args.base_profile),
             document_profile_path=Path(args.document_profile),
             concepts_path=Path(args.concepts),
-            concept_registry_path=Path(args.registry) if args.registry else None,
+            concept_registry_path=(
+                Path(args.concept_registry or args.registry)
+                if (args.concept_registry or args.registry)
+                else None
+            ),
             results_path=Path(args.results),
             templates_path=Path(args.templates),
+            normalization_dir=Path(args.normalization_dir) if args.normalization_dir else None,
         )
         print(
             json.dumps(
@@ -1019,6 +1030,7 @@ def main() -> None:
             concepts_path=Path(args.concepts),
             results_path=Path(args.results),
             templates_path=Path(args.templates),
+            normalization_dir=Path(args.normalization_dir) if args.normalization_dir else None,
             concept_seed_path=Path(args.concept_seed) if args.concept_seed else None,
             output_dir=Path(args.output_dir) if args.output_dir else None,
         )

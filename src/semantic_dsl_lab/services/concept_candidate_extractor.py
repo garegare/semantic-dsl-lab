@@ -243,9 +243,10 @@ class ConceptCandidateExtractor:
         context_terms: list[str] | None = None,
         suppressed_terms: list[str] | None = None,
         manual_terms: list[str] | None = None,
+        normalization_service: NormalizationService | None = None,
     ) -> None:
         self.concept_seed_entries = concept_seed_entries or []
-        self.normalization_service = NormalizationService()
+        self.normalization_service = normalization_service or NormalizationService()
         self.context_terms = {
             self._candidate_key_for_surface(surface)
             for surface in (context_terms or [])
