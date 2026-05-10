@@ -27,7 +27,7 @@
 
 - 正準データは `models/` に閉じ込める
 - 解析処理は `pipeline/` と `services/` に分ける
-- 辞書、テンプレート、profile は `resources/` と `repositories/` で扱う
+- 辞書、テンプレート、profile は `shared_resources/` と `repositories/` で扱う
 - UIやCLIは `interfaces/` に閉じ込める
 - 依存方向は外側から内側へ一方向にする
 - [architecture.md](architecture.md) にある AST ノード型を `Pydantic` で固定する
@@ -94,7 +94,7 @@ semantic_dsl_lab/
         cli/
           __init__.py
           main.py
-      resources/
+      shared_resources/
         concepts/
           default_concepts.json
         results/
@@ -229,7 +229,7 @@ MVPでは CLI のみでよい。
 - `python -m semantic_dsl_lab.interfaces.cli.main extract sample.txt`
 - `python -m semantic_dsl_lab.interfaces.cli.main validate`
 
-### `resources/`
+### `shared_resources/`
 
 初期データを置く。
 
@@ -280,7 +280,7 @@ Profile 種別の扱い:
 依存方向は以下を守る。
 
 ```text
-interfaces -> pipeline -> repositories -> resources
+interfaces -> pipeline -> repositories -> shared_resources
                        -> services -> models
 ```
 
@@ -407,7 +407,7 @@ ASTの前に中間表現を置く。
 - `pyproject.toml`
 - `src/semantic_dsl_lab/`
 - `tests/`
-- `resources/`
+- `shared_resources/`
 
 ### Step 2
 

@@ -72,7 +72,7 @@ def bootstrap_profile_command(args: object) -> None:
 
 
 def validate_profiles_command(args: object) -> None:
-    profiles_root = Path(getattr(args, "profiles_root", "") or "resources/profiles")
+    profiles_root = Path(getattr(args, "profiles_root", "") or "shared_resources/profiles")
     result = ProfileValidationService().validate_directory(profiles_root)
     print("Profile validation result:")
     print(f"- errors: {len(result.errors)}")

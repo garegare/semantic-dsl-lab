@@ -99,7 +99,7 @@ MVP としては次まで入った状態を完了に近い基盤とみなす。
 - bootstrap draft は `BootstrapDraftCompiler` で temporary resource に compile してから extract 改善効果を比較する
 - `include-candidates` は検証専用で、candidate を temporary resource に混ぜても正本反映とはみなさない
 - 人間確認後にだけ正本へ反映する
-- domain 追加時は Python コードへ固定語彙を足すのではなく、必要に応じて `resources/bootstrap/seeds/` に seed JSON を追加する
+- domain 追加時は Python コードへ固定語彙を足すのではなく、必要に応じて `shared_shared_resources/bootstrap/seeds/` に seed JSON を追加する
 
 現状評価は ★。`ResourceBootstrapPipeline` と `BootstrapDraftCompiler` に加え、`review_priority`、heading evidence、warning、`apply-approved` による approved candidate の反映導線が入った。
 heuristic ParseService の述語正規化・複合名詞 chunk・助詞パターン shallow role により、Sudachi なしでも「語彙・表現の洗い出し」を ☆ 寄りへ進める。

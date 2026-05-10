@@ -11,7 +11,7 @@ CLI 引数、session 設定、repo fallback を各 command が個別に解釈す
 本契約の主目的は次の 3 つである。
 
 - runtime が何を読んだかを再現可能にする
-- `resources/` 直参照を fallback 専用へ下げる
+- `shared_resources/` 直参照を fallback 専用へ下げる
 - `analysis-session` が resource 文脈込みで rebuild できるようにする
 
 ## 正準責務

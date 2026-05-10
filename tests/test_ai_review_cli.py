@@ -1722,7 +1722,7 @@ def test_analysis_session_cli_creates_session_files(
     bundle = session_data["config"]["resource_bundle"]
     input_overrides = session_data["config"]["input_overrides"]
     assert bundle["profile_stack"]["base_profile_path"].endswith("base_profile.json")
-    assert bundle["normalization_dir"].endswith("/resources/normalization")
+    assert bundle["normalization_dir"].endswith("/shared_resources/normalization")
     assert input_overrides["base_profile_path"] is None
     assert input_overrides["overlay_profile_paths"] is None
     assert input_overrides["concepts_path"] is None
@@ -1823,7 +1823,7 @@ def test_analysis_session_rebuild_uses_cli_normalization_override_for_existing_s
     with pytest.raises(SystemExit):
         main()
 
-    assert captured_normalization_dirs[0].endswith("/resources/normalization")
+    assert captured_normalization_dirs[0].endswith("/shared_resources/normalization")
     assert captured_normalization_dirs[1] == str(override_normalization_dir.resolve())
 
 

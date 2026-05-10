@@ -7,7 +7,7 @@
 基本入力は元文書のみで、既存 resource や concept seed は任意の補助入力とする。
 bootstrap / extract / draft evaluation は別物ではなく、この本流を前半または後半だけ切り出した部分実行として位置付ける。
 
-resource 解決については、`resources/` 直参照を正本契約にせず fallback 専用へ寄せる。
+resource 解決については、`shared_resources/` 直参照を正本契約にせず fallback 専用へ寄せる。
 runtime が何を読むかは `ResolvedResourceBundle`、profile 層の正準入力は `ProfileStack`、approved 反映先は `PromotionTarget` で表す。
 `runtime_source` と `promotion_target` は別契約であり、同一でなくてよい。
 `ResolvedResourceBundle` と `ProfileStack` は `extract` / `bootstrap` / `draft evaluation` / `analysis-session` で導入を開始した。
@@ -181,8 +181,8 @@ approved / edited suggestion
 → ExtractionPipeline で approved concept_id を優先
 ```
 
-- `resources/concept_registries/` は承認済み concept の正本を置く
-- `resources/registry_patches/` は review 後 suggestion から作る patch を置く
+- `shared_resources/concept_registries/` は承認済み concept の正本を置く
+- `shared_resources/registry_patches/` は review 後 suggestion から作る patch を置く
 - AI suggestion や candidate は registry を直接更新しない
 - `ConceptRegistryResolver` は alias / canonical / concept_id を使って既存 concept へ寄せる
 - `not_alias` / `merge_block` に反する suggestion は resolver で document-local fallback へ倒す
@@ -208,7 +208,7 @@ approved / edited suggestion
   effective profile の `context_terms` / `suppressed_terms` / `manual_terms` も warning と priority cap に反映し、AI review 前の bootstrap 段階から generic/context 候補を弱める
   candidate similarity 前段の前処理として部分候補へ `parent_candidate_id` / `candidate_relation` を付け、削除せず review へ流す
 - `ResultCandidateExtractor`: result 辞書未収載の outcome 候補を集約する
-- `NormalizationRepository` / `NormalizationService`: `resources/normalization/*.json` の cluster resource を読み込み、concept / result / template / profile / extract で共通の canonical / alias / action-result bridge を引く
+- `NormalizationRepository` / `NormalizationService`: `shared_shared_resources/normalization/*.json` の cluster resource を読み込み、concept / result / template / profile / extract で共通の canonical / alias / action-result bridge を引く
 - `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
 - `CandidateSimilarityService`: seed なし bootstrap で分散した concept candidate に対して、正規化一致・部分包含・構成語一致・role 一致・evidence 近接から `CandidateSimilarity` / `CandidateSimilarityGroup` を作る。自動統合はせず、AI補助と人間確認の前段整理だけを担当する
@@ -224,7 +224,7 @@ approved / edited suggestion
 - `ConceptRegistryResolver`: `ConceptCandidate` や `CandidateGraph.resolved_slots` を approved concept_id へ寄せる
 - `ExtractionPipeline`: registry 解決済み slot を使い、deprecated concept が AST に残った場合は review warning として流す
 - `AstQualityAnalyzer`: `Rule` / `AnalysisFragment` / `QueueItem` / `ConceptRegistry` / `EffectiveProfile` を読み、`ast_quality_report.json` と派生 JSON を生成する。診断は rule-based に留め、仕様の正誤や resource 正本更新を自動決定しない
-- `ResourceDraftWriter`: draft candidate を `resources/bootstrap/...` 配下へ JSON 出力する
+- `ResourceDraftWriter`: draft candidate を `shared_shared_resources/bootstrap/...` 配下へ JSON 出力する
 - `BootstrapDraftCompiler`: bootstrap candidate JSON と approved resource を merge し、approved resource を変更せず temporary resource を生成する
 - `BootstrapSeedRepository`: bootstrap 用 seed JSON を読み込む
 - `DraftEvaluationService`: approved resource と temporary resource で `ExtractionPipeline` を再実行し、Rule / fallback / review 件数を比較する
@@ -282,13 +282,13 @@ approved / edited suggestion
 - `ParseResult` の shape は backend で変えない。`tokens` は backend 依存でも、`chunks` / `shallow_roles` は常に同じ DTO として返す。
 - `include-candidates` は検証用途に限る。candidate status を temporary resource に混ぜても approved resource へ反映した扱いにしない。
 - generated temporary resource は approved resource と区別し、`concepts.merged.json` / `results.merged.json` / `templates.merged.json` / `document_profile.merged.json` として別ディレクトリへ出力する。
-- profile resource は `resources/profiles/base_profile.json`、`resources/profiles/domains/*.json`、`resources/profiles/documents/*.json`、`resources/profiles/generated/*.draft.json` に分ける
-- `resources/profiles/generated/*.draft.json` は AI/機械生成の候補であり、人が削る前提の検証用とする。`status` は `draft` を基本とし、本解析の正本としては原則使わない
-- `resources/profiles/documents/*.json` は人確認済みの document profile とし、本解析ではこちらを優先して使う。`status=draft` のまま使う場合も、検証用の明示指定として扱う
+- profile resource は `shared_resources/profiles/base_profile.json`、`shared_resources/profiles/domains/*.json`、`shared_resources/profiles/documents/*.json`、`shared_resources/profiles/generated/*.draft.json` に分ける
+- `shared_resources/profiles/generated/*.draft.json` は AI/機械生成の候補であり、人が削る前提の検証用とする。`status` は `draft` を基本とし、本解析の正本としては原則使わない
+- `shared_resources/profiles/documents/*.json` は人確認済みの document profile とし、本解析ではこちらを優先して使う。`status=draft` のまま使う場合も、検証用の明示指定として扱う
 - approved resource への実書き込みは dry-run 既定の `apply-approved` からだけ行い、`--write` を付けたときだけファイルを更新する。
 - generated profile draft の最低限フローは `bootstrap-profile` → 人間確認 → `promote-profile-terms` → `apply-approved --write` とする
-- bootstrap seed は `resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
-- `resources/normalization/*.json` は surface 置換ではなく cross-layer 名寄せ cluster として扱い、action / result の bridge はここで管理する。
+- bootstrap seed は `shared_shared_resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
+- `shared_shared_resources/normalization/*.json` は surface 置換ではなく cross-layer 名寄せ cluster として扱い、action / result の bridge はここで管理する。
 - `T009` は「表セル由来の条件 + 義務」の暫定 template であり、`table_header` だけで表全体の意味を確定しない。抽出できても `review_queue` に流す前提で扱う。
 
 ## Profile CLI 運用
@@ -297,7 +297,7 @@ approved / edited suggestion
 
 1. `bootstrap-profile` で対象文書から generated draft と `profile_term_suggestions.json` を作る
 2. 人間が generated draft の不要語やカテゴリを削る
-3. 本解析で使う内容を `resources/profiles/documents/*.json` へ反映する
+3. 本解析で使う内容を `shared_resources/profiles/documents/*.json` へ反映する
 4. 再利用したい語だけ `promote-profile-terms` で `domains/*.json` へ昇格する
 5. `apply-approved --write` で approved な profile rule / profile term diff を正本へ反映する
 
@@ -314,12 +314,12 @@ CLI 例:
 ```bash
 python3 -m semantic_dsl_lab.interfaces.cli.main bootstrap-profile \
   docs/<target-document>.md \
-  --domain-profile resources/profiles/domains/<domain-profile>.json \
+  --domain-profile shared_shared_resources/profiles/domains/<domain-profile>.json \
   --output-dir tmp/profile-bootstrap
 
 python3 -m semantic_dsl_lab.interfaces.cli.main promote-profile-terms \
-  --source-profile resources/profiles/documents/<document-profile>.json \
-  --target-domain-profile resources/profiles/domains/<domain-profile>.json \
+  --source-profile shared_shared_resources/profiles/documents/<document-profile>.json \
+  --target-domain-profile shared_shared_resources/profiles/domains/<domain-profile>.json \
   --term-type protected_phrases \
   --terms "<reusable-term-1>,<reusable-term-2>"
 ```

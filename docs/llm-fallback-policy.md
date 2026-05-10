@@ -113,7 +113,7 @@ LLM 補助は `queue_handling_plans` と `llm_assist_payloads` を経由する�
 
 LLM 補助の結果も自動適用しない。人間承認前提で扱う。
 
-bootstrap candidate も同様で、`resources/profiles/generated/*.draft.json` を含む draft JSON へ出すだけに留める。
+bootstrap candidate も同様で、`shared_resources/profiles/generated/*.draft.json` を含む draft JSON へ出すだけに留める。
 
 ## contextual_merge_blocklist の互換扱い
 
