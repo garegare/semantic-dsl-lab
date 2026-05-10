@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.interfaces.cli.ai_candidate_review_commands import (
@@ -19,6 +19,8 @@ from semantic_dsl_lab.interfaces.cli.profile_commands import (
     promote_profile_terms_command,
     validate_profiles_command,
 )
+from semantic_dsl_lab.models.ast import AstNode
+from semantic_dsl_lab.models.ast_quality import AstQualityReport
 from semantic_dsl_lab.models.bootstrap import (
     AICandidateManualReviewItem,
     AICandidateReviewInput,
@@ -33,8 +35,11 @@ from semantic_dsl_lab.models.bootstrap import (
 )
 from semantic_dsl_lab.models.concept_registry import ResolvedConcept
 from semantic_dsl_lab.models.external_document import ExternalDocumentPayload
+from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.profile import EffectiveProfile
 from semantic_dsl_lab.models.registry_patch import RegistryPatch
+from semantic_dsl_lab.models.review import QueueItem
+from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
@@ -51,6 +56,7 @@ from semantic_dsl_lab.services.ai_candidate_suggestion_validator import (
 from semantic_dsl_lab.services.approved_resource_apply_service import (
     ApprovedResourceApplyService,
 )
+from semantic_dsl_lab.services.ast_quality_analyzer import AstQualityAnalyzer
 from semantic_dsl_lab.services.bootstrap_draft_compiler import BootstrapDraftCompiler
 from semantic_dsl_lab.services.concept_registry_resolver import ConceptRegistryResolver
 from semantic_dsl_lab.services.concept_registry_service import ConceptRegistryService
@@ -152,6 +158,67 @@ def _print_external_adapter_summary(summary: Mapping[str, object]) -> None:
 def _load_model_list[T: BaseModel](path: Path, model_class: type[T]) -> list[T]:
     data = json.loads(path.read_text(encoding="utf-8"))
     return [model_class.model_validate(item) for item in data]
+
+
+def _load_ast_quality_rules(path: Path) -> list[Rule]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        raise SystemExit("--ast-file must contain a JSON list")
+    if not data:
+        return []
+    if isinstance(data[0], dict) and "ast" in data[0]:
+        return [Rule.model_validate(item) for item in data]
+    ast_adapter: TypeAdapter[AstNode] = TypeAdapter(AstNode)
+    ast_nodes = [ast_adapter.validate_python(item) for item in data]
+    return [
+        Rule(
+            rule_id=f"AST-{index:03d}",
+            source_ref=ast.provenance.source_fragment_id or "AST",
+            source_text="",
+            fragment_id=ast.provenance.source_fragment_id,
+            fragment_key=ast.provenance.source_fragment_key,
+            source_fingerprint=ast.provenance.source_fingerprint,
+            ast_id=ast.ast_id,
+            ast_key=ast.ast_key,
+            ast=ast,
+            confidence=1.0,
+            status="draft",
+        )
+        for index, ast in enumerate(ast_nodes, start=1)
+    ]
+
+
+def _write_ast_quality_outputs(output_dir: Path, report: AstQualityReport) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    outputs = {
+        "ast_quality_report.json": report.model_dump(mode="json"),
+        "ast_coverage_summary.json": report.coverage_summary.model_dump(mode="json"),
+        "ast_coverage_matrix.json": report.coverage_matrix.model_dump(mode="json"),
+        "ast_gap_findings.json": [item.model_dump(mode="json") for item in report.gap_findings],
+        "ast_consistency_findings.json": [
+            item.model_dump(mode="json") for item in report.consistency_findings
+        ],
+        "ast_unparsed_fragments.json": [
+            item.model_dump(mode="json") for item in report.unparsed_fragments
+        ],
+        "ast_review_summary.json": report.review_summary.model_dump(mode="json"),
+    }
+    for filename, payload in outputs.items():
+        (output_dir / filename).write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+
+def _print_ast_quality_summary(report: AstQualityReport) -> None:
+    print("AST quality result:")
+    print(f"- fragments_total: {report.coverage_summary.fragments_total}")
+    print(f"- fragments_with_ast: {report.coverage_summary.fragments_with_ast}")
+    print(f"- fragments_without_ast: {report.coverage_summary.fragments_without_ast}")
+    print(f"- ast_coverage_rate: {report.coverage_summary.ast_coverage_rate:.2f}")
+    print(f"- gap_findings: {len(report.gap_findings)}")
+    print(f"- consistency_findings: {len(report.consistency_findings)}")
+    print(f"- unparsed_fragments: {len(report.unparsed_fragments)}")
 
 
 def _load_bootstrap_review_inputs(bootstrap_output_dir: Path) -> tuple[
@@ -348,6 +415,7 @@ def main() -> None:
             "validate-registry-patches",
             "apply-registry-patches",
             "resolve-concepts",
+            "analyze-ast-quality",
         ],
     )
     parser.add_argument("text", nargs="?", default="")
@@ -401,8 +469,14 @@ def main() -> None:
     parser.add_argument("--old-resources")
     parser.add_argument("--new-resources")
     parser.add_argument("--input-file")
+    parser.add_argument("--ast-file")
+    parser.add_argument("--fragments-file")
+    parser.add_argument("--fallback-queue-file")
+    parser.add_argument("--review-queue-file")
     parser.add_argument("--suggestions")
     parser.add_argument("--registry")
+    parser.add_argument("--concept-registry")
+    parser.add_argument("--profile")
     parser.add_argument("--patch-dir")
     parser.add_argument("--candidates")
     parser.add_argument("--output")
@@ -566,6 +640,51 @@ def main() -> None:
             encoding="utf-8",
         )
         _print_resolved_concepts_summary(resolved)
+        return
+
+    if args.command == "analyze-ast-quality":
+        if args.ast_file is None or args.fragments_file is None or args.output_dir is None:
+            raise SystemExit(
+                "--ast-file, --fragments-file and --output-dir are required for "
+                "analyze-ast-quality"
+            )
+        rules = _load_ast_quality_rules(Path(args.ast_file))
+        analysis_fragments = _load_model_list(Path(args.fragments_file), AnalysisFragment)
+        fallback_queue = (
+            _load_model_list(Path(args.fallback_queue_file), QueueItem)
+            if args.fallback_queue_file
+            else []
+        )
+        review_queue = (
+            _load_model_list(Path(args.review_queue_file), QueueItem)
+            if args.review_queue_file
+            else []
+        )
+        concept_registry_path = args.concept_registry or args.registry
+        profile_path = args.profile or args.document_profile
+        concept_registry = (
+            ConceptRegistryRepository().load(Path(concept_registry_path))
+            if concept_registry_path
+            else None
+        )
+        effective_profile = None
+        if profile_path:
+            profile_repository = ProfileRepository()
+            base_profile = profile_repository.load_base(Path(args.base_profile))
+            effective_profile = EffectiveProfileService(profile_repository).resolve(
+                base_profile=base_profile,
+                profile_path=Path(profile_path),
+            )
+        report = AstQualityAnalyzer().analyze(
+            rules=rules,
+            analysis_fragments=analysis_fragments,
+            fallback_queue=fallback_queue,
+            review_queue=review_queue,
+            concept_registry=concept_registry,
+            effective_profile=effective_profile,
+        )
+        _write_ast_quality_outputs(Path(args.output_dir), report)
+        _print_ast_quality_summary(report)
         return
 
     if args.command == "import-external-document":

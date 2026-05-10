@@ -18,6 +18,7 @@ bootstrap / extract / draft evaluation は別物ではなく、この本流を�
 - `AST` 層で `WHEN / EVENT / STATE / COUNT / CONSECUTIVE / EXCEPT / TARGET / SHALL / MAY / MUST_NOT / SHOULD / UPDATE / SET / CLEAR` の正準構造に変換する
 - Rule 系 AST node は `modifiers` を持てる。`medium / via / using / manner / purpose / scope / location / interface / timing` などの意味修飾句は個別フィールドへ増殖させず、`kind / value / source_text` の list で保持する
 - `AstDiff` 層で意味差分を扱う
+- `AST Quality` 層で coverage / gap / contradiction / unparsed fragment を診断する
 - `Rule` / `Link` 層で保存と追跡を可能にする
 - `Review` / `fallback` 層で人間確認へ流す
 - `ResourceBootstrap` 層で concept / result / template / profile の draft 候補を作る
@@ -100,6 +101,8 @@ source_text
 → AstBuilderService
   Rule 系 node の `modifiers` を組み立てる
 → DocumentDiffPipeline では `ast_key` で旧新 AST を照合
+→ AstQualityAnalyzer
+  AST coverage / matrix / gap / consistency / unparsed report を生成する
 → ConfidenceService
 → RuleService
 → DslRendererService / RegenerationService
@@ -209,6 +212,7 @@ approved / edited suggestion
 - `ConceptRegistryService`: patch validate / apply と registry 整合性検証を担う
 - `ConceptRegistryResolver`: `ConceptCandidate` や `CandidateGraph.resolved_slots` を approved concept_id へ寄せる
 - `ExtractionPipeline`: registry 解決済み slot を使い、deprecated concept が AST に残った場合は review warning として流す
+- `AstQualityAnalyzer`: `Rule` / `AnalysisFragment` / `QueueItem` / `ConceptRegistry` / `EffectiveProfile` を読み、`ast_quality_report.json` と派生 JSON を生成する。診断は rule-based に留め、仕様の正誤や resource 正本更新を自動決定しない
 - `ResourceDraftWriter`: draft candidate を `resources/bootstrap/...` 配下へ JSON 出力する
 - `BootstrapDraftCompiler`: bootstrap candidate JSON と approved resource を merge し、approved resource を変更せず temporary resource を生成する
 - `BootstrapSeedRepository`: bootstrap 用 seed JSON を読み込む

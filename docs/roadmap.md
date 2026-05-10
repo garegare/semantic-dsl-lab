@@ -53,6 +53,18 @@ AST ノード単位で provenance を保ちつつ、代表仕様で `AST -> DSL 
 
 現状評価は ☆。
 
+## AST quality analyzer
+
+生成済み AST を使って、仕様ドキュメントの十分性・考慮漏れ・矛盾候補・AST 化失敗箇所を後段診断できる状態を次の基準とする。
+
+- `ast_coverage_summary.json` で fragment coverage と manual item 数を出せる
+- `ast_coverage_matrix.json` で target / action / obligation / modifier の偏りを見られる
+- gap / consistency / unresolved concept / unparsed fragment を別 JSON で出せる
+- `analyze-ast-quality` CLI は `Rule[]` と `AstNode[]` の両方を読める
+- finding は recommendation と fragment / ast 参照を保持する
+
+現状評価は ☆ 寄りの ★。rule-based analyzer と CLI は入ったが、role 階層や domain ごとの高度な gap 判定は今後の拡張対象とする。
+
 ## Link stage1 / stage2
 
 stage1 は AST と fragment の局所 link、stage2 は rule 横断の集約 link という分け方で整理する。

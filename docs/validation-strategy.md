@@ -52,6 +52,7 @@
 - fragment validation
 - candidate graph
 - pipeline
+- ast quality analyzer
 - profile improvement
 - boundary cases
 
@@ -106,3 +107,4 @@ Concept Registry は concept 辞書と別に正本検証を持つ。
 
 - `not_alias` / `merge_block` に反する suggested concept_id は `blocked_by_merge_guard` として document-local fallback に倒す
 - deprecated concept が AST に残った場合は `deprecated_concept_in_ast:<concept_id>` を review reason に載せる
+- `analyze-ast-quality` は coverage summary、contradiction、unresolved concept、unparsed fragment を最小 fixture で固定する

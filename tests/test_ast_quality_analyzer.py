@@ -1,0 +1,307 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from semantic_dsl_lab.interfaces.cli.main import main
+from semantic_dsl_lab.models.ast import AstNode, MayNode, MustNotNode
+from semantic_dsl_lab.models.concept_registry import ConceptRegistry, RegistryConcept
+from semantic_dsl_lab.models.fragment import AnalysisFragment
+from semantic_dsl_lab.models.profile import (
+    EffectiveAICandidateReviewProfileSettings,
+    EffectiveProfile,
+)
+from semantic_dsl_lab.models.review import QueueItem
+from semantic_dsl_lab.models.rule import Rule
+from semantic_dsl_lab.services.ast_metadata_service import AstMetadataService
+from semantic_dsl_lab.services.ast_quality_analyzer import AstQualityAnalyzer
+from semantic_dsl_lab.services.fragment_identity_service import FragmentIdentityService
+from semantic_dsl_lab.services.rule_service import RuleService
+
+
+def _make_fragment(fragment_id: str, text: str, sequence: int) -> AnalysisFragment:
+    identity = FragmentIdentityService()
+    fragment = AnalysisFragment(
+        fragment_id=fragment_id,
+        source_ref="DOC-1",
+        text=text,
+        sequence=sequence,
+        raw_fragment_ids=[],
+        source_block_ids=[],
+        heading_path=[],
+        content_key=identity.build_content_key(text),
+        location_key=identity.build_location_key([], sequence),
+        source_fingerprint=identity.build_source_fingerprint(text),
+    )
+    fragment.fragment_key = identity.build_fragment_key(
+        fragment.fragment_kind,
+        fragment.content_key,
+    )
+    return fragment
+
+
+def _make_rule(
+    rule_id: str,
+    fragment: AnalysisFragment,
+    ast: AstNode,
+) -> Rule:
+    ast = AstMetadataService.assign_metadata(ast, fragment)
+    rule = RuleService().create(
+        rule_id=rule_id,
+        source_ref=fragment.source_ref,
+        source_text=fragment.text,
+        fragment_id=fragment.fragment_id,
+        ast=ast,
+        confidence=0.95,
+        unresolved=[],
+    )
+    rule.ast_id = ast.ast_id
+    rule.ast_key = ast.ast_key
+    return rule
+
+
+def _make_registry() -> ConceptRegistry:
+    return ConceptRegistry(
+        registry_id="REG-1",
+        version="v1",
+        concepts=[
+            RegistryConcept(
+                concept_id=concept_id,
+                canonical_name=concept_id,
+                type="entity",
+                updated_at="2026-05-10",
+            )
+            for concept_id in [
+                "C_USER",
+                "C_ADMIN",
+                "C_SHARE",
+                "C_CREDENTIAL",
+            ]
+        ],
+    )
+
+
+def _make_profile(
+    *,
+    context_terms: list[str] | None = None,
+    suppressed_terms: list[str] | None = None,
+) -> EffectiveProfile:
+    return EffectiveProfile(
+        profile_id="P-1",
+        profile_type="document",
+        ai_candidate_review=EffectiveAICandidateReviewProfileSettings(
+            context_terms=context_terms or [],
+            suppressed_terms=suppressed_terms or [],
+        ),
+    )
+
+
+def test_ast_quality_analyzer_reports_coverage_contradiction_and_unparsed() -> None:
+    fragment1 = _make_fragment("AF-0001", "ユーザーは資格情報を共有してよい。", 1)
+    fragment2 = _make_fragment("AF-0002", "ユーザーは資格情報を共有してはいけない。", 2)
+    fragment3 = _make_fragment("AF-0003", "管理者は資格情報を共有してよい。", 3)
+    fragment4 = _make_fragment("AF-0004", "資格情報は安全な場所で保管すること。", 4)
+    fragment5 = _make_fragment("AF-0005", "未知の概念を共有してはいけない。", 5)
+
+    may_rule = _make_rule(
+        "R-001",
+        fragment1,
+        MayNode(op="MAY", actor="C_USER", action="C_SHARE", object="C_CREDENTIAL"),
+    )
+    must_not_rule = _make_rule(
+        "R-002",
+        fragment2,
+        MustNotNode(op="MUST_NOT", actor="C_USER", action="C_SHARE", object="C_CREDENTIAL"),
+    )
+    admin_rule = _make_rule(
+        "R-003",
+        fragment3,
+        MayNode(op="MAY", actor="C_ADMIN", action="C_SHARE", object="C_CREDENTIAL"),
+    )
+    unresolved_rule = _make_rule(
+        "R-004",
+        fragment5,
+        MustNotNode(op="MUST_NOT", actor="C_USER", action="C_SHARE", object="C_UNKNOWN_SECRET"),
+    )
+    fallback_queue = [
+        QueueItem(
+            queue_id="FQ-001",
+            queue_type="fallback",
+            analysis_fragment_id=fragment4.fragment_id,
+            source_text=fragment4.text,
+            reasons=["no_template_match", "ast_build_failed"],
+            status="needs_attention",
+        )
+    ]
+
+    report = AstQualityAnalyzer().analyze(
+        rules=[may_rule, must_not_rule, admin_rule, unresolved_rule],
+        analysis_fragments=[fragment1, fragment2, fragment3, fragment4, fragment5],
+        fallback_queue=fallback_queue,
+        review_queue=[],
+        concept_registry=_make_registry(),
+        effective_profile=None,
+    )
+
+    assert report.coverage_summary.fragments_total == 5
+    assert report.coverage_summary.fragments_with_ast == 4
+    assert report.coverage_summary.fragments_without_ast == 1
+    assert report.coverage_summary.template_match_failure_reasons["no_template_match"] == 1
+    assert any(item.finding_type == "contradiction" for item in report.consistency_findings)
+    assert any(item.finding_type == "unresolved_concept" for item in report.gap_findings)
+    assert report.unparsed_fragments[0].fragment_id == "AF-0004"
+    assert report.review_summary.manual_items == 1
+
+
+def test_analyze_ast_quality_cli_writes_expected_reports(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    fragment1 = _make_fragment("AF-0001", "ユーザーは資格情報を共有してよい。", 1)
+    fragment2 = _make_fragment("AF-0002", "資格情報は安全な場所で保管すること。", 2)
+    rule = _make_rule(
+        "R-001",
+        fragment1,
+        MayNode(op="MAY", actor="C_USER", action="C_SHARE", object="C_CREDENTIAL"),
+    )
+    ast_path = tmp_path / "rules.json"
+    fragments_path = tmp_path / "analysis_fragments.json"
+    fallback_path = tmp_path / "fallback_queue.json"
+    registry_path = tmp_path / "registry.json"
+    output_dir = tmp_path / "quality"
+
+    ast_path.write_text(
+        json.dumps([rule.model_dump(mode="json")], ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    fragments_path.write_text(
+        json.dumps(
+            [fragment1.model_dump(mode="json"), fragment2.model_dump(mode="json")],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    fallback_path.write_text(
+        json.dumps(
+            [
+                QueueItem(
+                    queue_id="FQ-001",
+                    queue_type="fallback",
+                    analysis_fragment_id=fragment2.fragment_id,
+                    source_text=fragment2.text,
+                    reasons=["no_template_match", "ast_build_failed"],
+                    status="needs_attention",
+                ).model_dump(mode="json")
+            ],
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    registry_path.write_text(
+        json.dumps(_make_registry().model_dump(mode="json"), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "semantic-dsl-lab",
+            "analyze-ast-quality",
+            "--ast-file",
+            str(ast_path),
+            "--fragments-file",
+            str(fragments_path),
+            "--fallback-queue-file",
+            str(fallback_path),
+            "--concept-registry",
+            str(registry_path),
+            "--output-dir",
+            str(output_dir),
+        ],
+    )
+    main()
+
+    coverage = json.loads((output_dir / "ast_coverage_summary.json").read_text(encoding="utf-8"))
+    review_summary = json.loads(
+        (output_dir / "ast_review_summary.json").read_text(encoding="utf-8")
+    )
+    unparsed = json.loads((output_dir / "ast_unparsed_fragments.json").read_text(encoding="utf-8"))
+
+    assert coverage["fragments_total"] == 2
+    assert coverage["fragments_without_ast"] == 1
+    assert review_summary["manual_items"] == 1
+    assert unparsed[0]["reason"] == "no_template_match"
+
+
+def test_ast_quality_analyzer_detects_profile_term_conflict_by_surface() -> None:
+    fragment = _make_fragment("AF-0001", "トークンを共有してはいけない。", 1)
+    rule = _make_rule(
+        "R-001",
+        fragment,
+        MustNotNode(op="MUST_NOT", actor="C_USER", action="C_SHARE", object="C_TOKEN"),
+    )
+    registry = ConceptRegistry(
+        registry_id="REG-2",
+        version="v1",
+        concepts=[
+            RegistryConcept(
+                concept_id="C_USER",
+                canonical_name="user",
+                type="entity",
+                updated_at="2026-05-10",
+            ),
+            RegistryConcept(
+                concept_id="C_SHARE",
+                canonical_name="share",
+                type="action",
+                updated_at="2026-05-10",
+            ),
+            RegistryConcept(
+                concept_id="C_TOKEN",
+                canonical_name="token",
+                aliases=["access token"],
+                type="entity",
+                updated_at="2026-05-10",
+            ),
+        ],
+    )
+
+    report = AstQualityAnalyzer().analyze(
+        rules=[rule],
+        analysis_fragments=[fragment],
+        fallback_queue=[],
+        review_queue=[],
+        concept_registry=registry,
+        effective_profile=_make_profile(context_terms=["token"]),
+    )
+
+    assert any(item.finding_type == "term_inconsistency" for item in report.gap_findings)
+
+
+def test_ast_quality_analyzer_uses_review_queue_reason_for_unparsed_fragment() -> None:
+    fragment = _make_fragment("AF-0001", "人手確認が必要な断片です。", 1)
+
+    report = AstQualityAnalyzer().analyze(
+        rules=[],
+        analysis_fragments=[fragment],
+        fallback_queue=[],
+        review_queue=[
+            QueueItem(
+                queue_id="RQ-001",
+                queue_type="review",
+                analysis_fragment_id=fragment.fragment_id,
+                source_text=fragment.text,
+                reasons=["needs_human_review"],
+                status="ready",
+            )
+        ],
+        concept_registry=None,
+        effective_profile=None,
+    )
+
+    assert report.unparsed_fragments[0].reason == "needs_human_review"
+    assert report.unparsed_fragments[0].suggested_next_action == "manual_review"
