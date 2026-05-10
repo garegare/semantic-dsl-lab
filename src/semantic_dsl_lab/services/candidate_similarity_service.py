@@ -55,6 +55,21 @@ class CandidateSimilarityService:
         ("action", "event"),
         ("entity", "event"),
     }
+    ACTION_ALIAS_SUFFIXES = (
+        "する",
+        "した",
+        "して",
+        "される",
+        "された",
+        "されて",
+        "します",
+        "している",
+    )
+    PARTIAL_RELATION_TYPES = {
+        "part_of",
+        "subspan_of",
+        "granularity_of",
+    }
 
     def __init__(self, normalization_service: NormalizationService | None = None) -> None:
         self.normalization_service = normalization_service or NormalizationService()
@@ -324,7 +339,15 @@ class CandidateSimilarityService:
         type_conflict = self._types_conflict(left.suggested_type, right.suggested_type)
         if same_normalized_surface and same_suggested_type:
             return "same_surface"
-        if same_cluster and same_suggested_type and not type_conflict:
+        explicit_partial_relation = self._explicit_partial_relation_type(left, right)
+        if explicit_partial_relation is not None and same_suggested_type and not type_conflict:
+            return explicit_partial_relation
+        if (
+            same_cluster
+            and same_suggested_type
+            and not type_conflict
+            and self._is_inflectional_alias_pair(left.surface, right.surface)
+        ):
             return "alias_candidate"
         if containment is not None and same_suggested_type and not type_conflict:
             if self._is_parent_child_pair(left.surface, right.surface):
@@ -332,7 +355,14 @@ class CandidateSimilarityService:
             if self._is_granularity_pair(left.surface, right.surface):
                 return "granularity_candidate"
             return "subspan_candidate"
-        if token_overlap_ratio >= 0.5 and same_suggested_type and same_roles:
+        if same_cluster and same_suggested_type and not type_conflict:
+            return "alias_candidate"
+        if (
+            token_overlap_ratio >= 0.5
+            and same_suggested_type
+            and same_roles
+            and len(self._surface_tokens(left.surface)) != len(self._surface_tokens(right.surface))
+        ):
             return "granularity_candidate"
         if (same_cluster or same_canonical_surface) and not same_suggested_type:
             return "needs_human_review" if score >= 0.55 else "needs_ai_review"
@@ -351,17 +381,23 @@ class CandidateSimilarityService:
         relations: list[CandidateSimilarity],
     ) -> GroupType:
         relation_types = {relation.relation_type for relation in relations}
+        merge_relation_types = {"same_surface", "alias_candidate"}
+        split_relation_types = {
+            "parent_child_candidate",
+            "subspan_candidate",
+            "granularity_candidate",
+        }
         if "needs_human_review" in relation_types or "needs_ai_review" in relation_types:
+            return "needs_review"
+        if relation_types.intersection(merge_relation_types) and relation_types.intersection(
+            split_relation_types
+        ):
             return "needs_review"
         if "same_surface" in relation_types:
             return "merge_candidate"
         if "alias_candidate" in relation_types:
             return "alias_candidate"
-        if {
-            "parent_child_candidate",
-            "subspan_candidate",
-            "granularity_candidate",
-        }.intersection(relation_types):
+        if split_relation_types.intersection(relation_types):
             return "parent_child_candidate"
         return "related_candidate"
 
@@ -426,6 +462,33 @@ class CandidateSimilarityService:
             return f"token_contains:{right.candidate_id}:{left.candidate_id}"
         return None
 
+    def _explicit_partial_relation_type(
+        self,
+        left: ConceptCandidate,
+        right: ConceptCandidate,
+    ) -> RelationType | None:
+        if (
+            left.parent_candidate_id == right.candidate_id
+            and left.candidate_relation in self.PARTIAL_RELATION_TYPES
+        ):
+            return self._candidate_relation_to_similarity(left.candidate_relation)
+        if (
+            right.parent_candidate_id == left.candidate_id
+            and right.candidate_relation in self.PARTIAL_RELATION_TYPES
+        ):
+            return self._candidate_relation_to_similarity(right.candidate_relation)
+        return None
+
+    @staticmethod
+    def _candidate_relation_to_similarity(
+        candidate_relation: str,
+    ) -> RelationType:
+        if candidate_relation == "granularity_of":
+            return "granularity_candidate"
+        if candidate_relation == "subspan_of":
+            return "subspan_candidate"
+        return "parent_child_candidate"
+
     @staticmethod
     def _token_sequence_contains(longer: list[str], shorter: list[str]) -> bool:
         if not longer or not shorter or len(shorter) >= len(longer):
@@ -471,6 +534,20 @@ class CandidateSimilarityService:
     @staticmethod
     def _normalized_surface(surface: str) -> str:
         return NormalizationService._normalize_key(surface)
+
+    @classmethod
+    def _is_inflectional_alias_pair(cls, left_surface: str, right_surface: str) -> bool:
+        left_base = cls._strip_action_alias_suffix(left_surface)
+        right_base = cls._strip_action_alias_suffix(right_surface)
+        return bool(left_base) and left_base == right_base
+
+    @classmethod
+    def _strip_action_alias_suffix(cls, surface: str) -> str:
+        normalized = cls._normalized_surface(surface)
+        for suffix in cls.ACTION_ALIAS_SUFFIXES:
+            if normalized.endswith(suffix):
+                return normalized[: -len(suffix)]
+        return normalized
 
     def _is_granularity_pair(self, left_surface: str, right_surface: str) -> bool:
         left_tokens = self._surface_tokens(left_surface)

@@ -1,3 +1,5 @@
+from typing import Literal
+
 from semantic_dsl_lab.models.bootstrap import (
     CandidateSimilarity,
     CandidateSimilarityGroup,
@@ -19,6 +21,15 @@ def _concept_candidate(
     source_fragment_ids: list[str] | None = None,
     source_block_ids: list[str] | None = None,
     confidence: float = 0.8,
+    parent_candidate_id: str | None = None,
+    candidate_relation: Literal[
+        "part_of",
+        "alias_of",
+        "alias_candidate",
+        "subspan_of",
+        "granularity_of",
+    ]
+    | None = None,
 ) -> ConceptCandidate:
     return ConceptCandidate(
         candidate_id=candidate_id,
@@ -34,6 +45,8 @@ def _concept_candidate(
         heading_paths=heading_paths or [],
         occurrence_count=max(1, len(source_fragment_ids or [])),
         confidence=confidence,
+        parent_candidate_id=parent_candidate_id,
+        candidate_relation=candidate_relation,
     )
 
 
@@ -123,6 +136,25 @@ def test_subspan_candidate_detects_personal_access_token_and_access_token() -> N
     assert similarity.relation_type == "subspan_candidate"
 
 
+def test_containment_beats_alias_for_same_cluster_granularity_pair() -> None:
+    similarity = _first_similarity(
+        [
+            _concept_candidate(
+                "CC-001",
+                "個人アクセストークン",
+                normalization_cluster_id="NORM-ENT-ACCESS-TOKEN",
+            ),
+            _concept_candidate(
+                "CC-002",
+                "アクセストークン",
+                normalization_cluster_id="NORM-ENT-ACCESS-TOKEN",
+            ),
+        ]
+    )
+
+    assert similarity.relation_type == "granularity_candidate"
+
+
 def test_dotenv_file_pair_becomes_parent_child_or_subspan_candidate() -> None:
     similarity = _first_similarity(
         [
@@ -150,6 +182,27 @@ def test_granularity_candidate_detects_api_credential_and_credential() -> None:
         [
             _concept_candidate("CC-001", "API 資格情報"),
             _concept_candidate("CC-002", "資格情報"),
+        ]
+    )
+
+    assert similarity.relation_type == "granularity_candidate"
+
+
+def test_explicit_candidate_relation_beats_alias_like_cluster_match() -> None:
+    similarity = _first_similarity(
+        [
+            _concept_candidate(
+                "CC-001",
+                "アクセストークン",
+                normalization_cluster_id="NORM-ENT-ACCESS-TOKEN",
+                parent_candidate_id="CC-002",
+                candidate_relation="granularity_of",
+            ),
+            _concept_candidate(
+                "CC-002",
+                "個人アクセストークン",
+                normalization_cluster_id="NORM-ENT-ACCESS-TOKEN",
+            ),
         ]
     )
 
@@ -231,6 +284,27 @@ def test_object_and_action_pair_does_not_become_merge_candidate_group() -> None:
 
     assert groups
     assert all(group.group_type != "merge_candidate" for group in groups)
+
+
+def test_mixed_alias_and_granularity_component_becomes_needs_review_group() -> None:
+    groups = _groups(
+        [
+            _concept_candidate(
+                "CC-001",
+                "token",
+                normalization_cluster_id="NORM-ENT-TOKEN",
+            ),
+            _concept_candidate(
+                "CC-002",
+                "トークン",
+                normalization_cluster_id="NORM-ENT-TOKEN",
+            ),
+            _concept_candidate("CC-003", "access token", roles=["object"]),
+        ]
+    )
+
+    assert groups
+    assert groups[0].group_type == "needs_review"
 
 
 def test_same_heading_path_yields_related_context_candidate() -> None:
