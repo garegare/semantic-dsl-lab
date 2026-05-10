@@ -1,0 +1,699 @@
+[
+  {
+    "group_id": "CSG-001",
+    "candidate_ids": [
+      "CC-001",
+      "CC-003",
+      "CC-004",
+      "CC-005",
+      "CC-010",
+      "CC-011",
+      "CC-012",
+      "CC-018",
+      "CC-020",
+      "CC-021",
+      "CC-022",
+      "CC-024",
+      "CC-030",
+      "CC-032",
+      "CC-033",
+      "CC-034",
+      "CC-036",
+      "CC-037",
+      "CC-038",
+      "CC-039",
+      "CC-040",
+      "CC-042",
+      "CC-044",
+      "CC-049",
+      "CC-051",
+      "CC-054",
+      "CC-055",
+      "CC-056",
+      "CC-057",
+      "CC-058",
+      "CC-059",
+      "CC-060",
+      "CC-061",
+      "CC-062",
+      "CC-067",
+      "CC-068",
+      "CC-076",
+      "CC-077",
+      "CC-081",
+      "CC-082",
+      "CC-086",
+      "CC-088",
+      "CC-090",
+      "CC-091",
+      "CC-092",
+      "CC-094",
+      "CC-105",
+      "CC-106",
+      "CC-107",
+      "CC-109",
+      "CC-113",
+      "CC-117",
+      "CC-118",
+      "CC-120",
+      "CC-121",
+      "CC-123",
+      "CC-124",
+      "CC-125",
+      "CC-126",
+      "CC-127",
+      "CC-132",
+      "CC-136",
+      "CC-137",
+      "CC-138",
+      "CC-142",
+      "CC-143",
+      "CC-145",
+      "CC-146",
+      "CC-150",
+      "CC-151",
+      "CC-152",
+      "CC-157",
+      "CC-158",
+      "CC-160",
+      "CC-162",
+      "CC-163",
+      "CC-178",
+      "CC-179",
+      "CC-182",
+      "CC-191",
+      "CC-197",
+      "CC-199",
+      "CC-200",
+      "CC-201",
+      "CC-204",
+      "CC-205",
+      "CC-206",
+      "CC-207",
+      "CC-212",
+      "CC-214",
+      "CC-217",
+      "CC-219",
+      "CC-220",
+      "CC-221",
+      "CC-222",
+      "CC-223",
+      "CC-225",
+      "CC-226",
+      "CC-229",
+      "CC-233",
+      "CC-238",
+      "CC-241",
+      "CC-242",
+      "CC-243",
+      "CC-244",
+      "CC-245",
+      "CC-251",
+      "CC-252",
+      "CC-254",
+      "CC-255",
+      "CC-256",
+      "CC-258",
+      "CC-260",
+      "CC-263",
+      "CC-265",
+      "CC-272",
+      "CC-273",
+      "CC-274",
+      "CC-275",
+      "CC-278",
+      "CC-281",
+      "CC-282",
+      "CC-284",
+      "CC-285",
+      "CC-289",
+      "CC-290",
+      "CC-292",
+      "CC-293",
+      "CC-294",
+      "CC-298",
+      "CC-300",
+      "CC-301",
+      "CC-302",
+      "CC-303",
+      "CC-304",
+      "CC-307",
+      "CC-311",
+      "CC-316",
+      "CC-326",
+      "CC-328",
+      "CC-334",
+      "CC-339",
+      "CC-340",
+      "CC-341",
+      "CC-343",
+      "CC-344",
+      "CC-345",
+      "CC-346",
+      "CC-347",
+      "CC-348",
+      "CC-352",
+      "CC-353",
+      "CC-354",
+      "CC-355",
+      "CC-359",
+      "CC-360",
+      "CC-361",
+      "CC-363",
+      "CC-364",
+      "CC-369",
+      "CC-370",
+      "CC-371",
+      "CC-373",
+      "CC-377",
+      "CC-378",
+      "CC-379",
+      "CC-380",
+      "CC-381",
+      "CC-383",
+      "CC-384",
+      "CC-388",
+      "CC-400",
+      "CC-406",
+      "CC-407",
+      "CC-412",
+      "CC-413",
+      "CC-416",
+      "CC-418",
+      "CC-419",
+      "CC-420",
+      "CC-421",
+      "CC-422",
+      "CC-424",
+      "CC-425",
+      "CC-427",
+      "CC-429",
+      "CC-430"
+    ],
+    "representative_candidate_id": "CC-241",
+    "group_type": "parent_child_candidate",
+    "score": 0.85,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment",
+      "same_source_block",
+      "surface_containment",
+      "role_match",
+      "high_token_jaccard"
+    ],
+    "warnings": [
+      "contextual_relation_only"
+    ]
+  },
+  {
+    "group_id": "CSG-002",
+    "candidate_ids": [
+      "CC-008",
+      "CC-209",
+      "CC-224",
+      "CC-280",
+      "CC-428"
+    ],
+    "representative_candidate_id": "CC-224",
+    "group_type": "parent_child_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "role_match"
+    ],
+    "warnings": [
+      "contextual_relation_only"
+    ]
+  },
+  {
+    "group_id": "CSG-003",
+    "candidate_ids": [
+      "CC-013",
+      "CC-210"
+    ],
+    "representative_candidate_id": "CC-210",
+    "group_type": "parent_child_candidate",
+    "score": 0.55,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-004",
+    "candidate_ids": [
+      "CC-025",
+      "CC-374",
+      "CC-375",
+      "CC-376",
+      "CC-431"
+    ],
+    "representative_candidate_id": "CC-374",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "high_token_jaccard",
+      "same_fragment",
+      "token_overlap"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-005",
+    "candidate_ids": [
+      "CC-046",
+      "CC-066",
+      "CC-075",
+      "CC-089",
+      "CC-108",
+      "CC-144",
+      "CC-189",
+      "CC-215",
+      "CC-227",
+      "CC-228",
+      "CC-253",
+      "CC-277",
+      "CC-291",
+      "CC-297",
+      "CC-312",
+      "CC-313",
+      "CC-333",
+      "CC-387",
+      "CC-392"
+    ],
+    "representative_candidate_id": "CC-312",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block",
+      "high_token_jaccard",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-006",
+    "candidate_ids": [
+      "CC-065",
+      "CC-382"
+    ],
+    "representative_candidate_id": "CC-065",
+    "group_type": "parent_child_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-007",
+    "candidate_ids": [
+      "CC-070",
+      "CC-071"
+    ],
+    "representative_candidate_id": "CC-070",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-008",
+    "candidate_ids": [
+      "CC-078",
+      "CC-079",
+      "CC-195"
+    ],
+    "representative_candidate_id": "CC-078",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-009",
+    "candidate_ids": [
+      "CC-084",
+      "CC-149",
+      "CC-159",
+      "CC-393",
+      "CC-401",
+      "CC-402"
+    ],
+    "representative_candidate_id": "CC-401",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-010",
+    "candidate_ids": [
+      "CC-096",
+      "CC-112"
+    ],
+    "representative_candidate_id": "CC-096",
+    "group_type": "parent_child_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-011",
+    "candidate_ids": [
+      "CC-098",
+      "CC-390"
+    ],
+    "representative_candidate_id": "CC-390",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-012",
+    "candidate_ids": [
+      "CC-114",
+      "CC-433"
+    ],
+    "representative_candidate_id": "CC-433",
+    "group_type": "parent_child_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-013",
+    "candidate_ids": [
+      "CC-133",
+      "CC-134",
+      "CC-192",
+      "CC-193",
+      "CC-262"
+    ],
+    "representative_candidate_id": "CC-133",
+    "group_type": "parent_child_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-014",
+    "candidate_ids": [
+      "CC-135",
+      "CC-405"
+    ],
+    "representative_candidate_id": "CC-405",
+    "group_type": "parent_child_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-015",
+    "candidate_ids": [
+      "CC-181",
+      "CC-194"
+    ],
+    "representative_candidate_id": "CC-181",
+    "group_type": "parent_child_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-016",
+    "candidate_ids": [
+      "CC-186",
+      "CC-315"
+    ],
+    "representative_candidate_id": "CC-315",
+    "group_type": "related_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "warnings": [
+      "contextual_relation_only"
+    ]
+  },
+  {
+    "group_id": "CSG-017",
+    "candidate_ids": [
+      "CC-196",
+      "CC-365"
+    ],
+    "representative_candidate_id": "CC-365",
+    "group_type": "parent_child_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-018",
+    "candidate_ids": [
+      "CC-216",
+      "CC-389"
+    ],
+    "representative_candidate_id": "CC-389",
+    "group_type": "parent_child_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-019",
+    "candidate_ids": [
+      "CC-234",
+      "CC-235",
+      "CC-236"
+    ],
+    "representative_candidate_id": "CC-234",
+    "group_type": "parent_child_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-020",
+    "candidate_ids": [
+      "CC-239",
+      "CC-358"
+    ],
+    "representative_candidate_id": "CC-358",
+    "group_type": "related_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "warnings": [
+      "contextual_relation_only"
+    ]
+  },
+  {
+    "group_id": "CSG-021",
+    "candidate_ids": [
+      "CC-246",
+      "CC-247"
+    ],
+    "representative_candidate_id": "CC-246",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-022",
+    "candidate_ids": [
+      "CC-269",
+      "CC-270"
+    ],
+    "representative_candidate_id": "CC-269",
+    "group_type": "parent_child_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-023",
+    "candidate_ids": [
+      "CC-286",
+      "CC-287"
+    ],
+    "representative_candidate_id": "CC-286",
+    "group_type": "parent_child_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-024",
+    "candidate_ids": [
+      "CC-295",
+      "CC-296",
+      "CC-299"
+    ],
+    "representative_candidate_id": "CC-295",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-025",
+    "candidate_ids": [
+      "CC-314",
+      "CC-362"
+    ],
+    "representative_candidate_id": "CC-362",
+    "group_type": "parent_child_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-026",
+    "candidate_ids": [
+      "CC-349",
+      "CC-350"
+    ],
+    "representative_candidate_id": "CC-349",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-027",
+    "candidate_ids": [
+      "CC-356",
+      "CC-357",
+      "CC-397",
+      "CC-398",
+      "CC-399"
+    ],
+    "representative_candidate_id": "CC-397",
+    "group_type": "parent_child_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  },
+  {
+    "group_id": "CSG-028",
+    "candidate_ids": [
+      "CC-403",
+      "CC-404"
+    ],
+    "representative_candidate_id": "CC-403",
+    "group_type": "parent_child_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "warnings": []
+  }
+]

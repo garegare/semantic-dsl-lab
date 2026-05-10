@@ -1,0 +1,16 @@
+[
+  {
+    "candidate_id": "PC-001",
+    "pattern": ".+",
+    "effect": "inherit_heading_context",
+    "target_layer": "analysis_fragment",
+    "source_fragment_ids": [],
+    "evidence": [
+      "document_block:heading_path"
+    ],
+    "confidence": 0.35,
+    "review_priority": 32,
+    "warnings": [],
+    "status": "candidate"
+  }
+]

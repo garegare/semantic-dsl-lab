@@ -1,0 +1,7389 @@
+[
+  {
+    "similarity_id": "CS-0002",
+    "left_candidate_id": "CC-001",
+    "right_candidate_id": "CC-003",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0001"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0418",
+    "left_candidate_id": "CC-001",
+    "right_candidate_id": "CC-419",
+    "relation_type": "related_context_candidate",
+    "score": 0.31,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_source_block"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_block:B-049"
+    ],
+    "confidence": 0.31
+  },
+  {
+    "similarity_id": "CS-0419",
+    "left_candidate_id": "CC-001",
+    "right_candidate_id": "CC-420",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-420:CC-001",
+      "shared_token:本書",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0070"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-0420",
+    "left_candidate_id": "CC-001",
+    "right_candidate_id": "CC-421",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-421:CC-001",
+      "shared_token:本書",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0070"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-0421",
+    "left_candidate_id": "CC-001",
+    "right_candidate_id": "CC-422",
+    "relation_type": "related_context_candidate",
+    "score": 0.5,
+    "reasons": [
+      "role_match",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_roles:object",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0070"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-0428",
+    "left_candidate_id": "CC-001",
+    "right_candidate_id": "CC-429",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0071"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0864",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-004",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 文書の目的",
+      "source_fragment:AF-0001"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0865",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-005",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 文書の目的",
+      "source_fragment:AF-0001"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0881",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-021",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0003"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0882",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-022",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0003"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0892",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-032",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 1. 対象と目的",
+      "source_fragment:AF-0004"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0893",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-033",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 1. 対象と目的",
+      "source_fragment:AF-0004"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0897",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-037",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0005"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0902",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-042",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 7. LLM 利用境界",
+      "source_fragment:AF-0006"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0916",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-056",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 6. Bootstrap と resource 運用",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0927",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-067",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 2. 処理全体",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0950",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-090",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 3. 文書構造化",
+      "source_fragment:AF-0012"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-0983",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-123",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 4. Fragment と差分追跡",
+      "source_fragment:AF-0016"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1012",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-152",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 4. Fragment と差分追跡",
+      "source_fragment:AF-0021"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1023",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-163",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0022"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1079",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-219",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 6. Bootstrap と resource 運用",
+      "source_fragment:AF-0031"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1082",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-222",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 8. AI 候補整理",
+      "source_fragment:AF-0032"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1116",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-256",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 7. LLM 利用境界",
+      "source_fragment:AF-0040"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1158",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-298",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 8. AI 候補整理",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1160",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-300",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 8. AI 候補整理",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1208",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-348",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 9. 依存と実行環境",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1214",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-354",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 9. 依存と実行環境",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1233",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-373",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 10. 検証と保守",
+      "source_fragment:AF-0063"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1273",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-413",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:requirements",
+      "suggested_type:entity",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-1279",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-419",
+    "relation_type": "subspan_candidate",
+    "score": 0.8,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-003:CC-419",
+      "token_jaccard:0.500",
+      "shared_token:requirements",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.586
+  },
+  {
+    "similarity_id": "CS-1280",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-420",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1281",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-421",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1282",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-422",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0070"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1289",
+    "left_candidate_id": "CC-003",
+    "right_candidate_id": "CC-429",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0071"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-1294",
+    "left_candidate_id": "CC-004",
+    "right_candidate_id": "CC-005",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-004:CC-005",
+      "shared_token:文書",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 文書の目的",
+      "source_fragment:AF-0001"
+    ],
+    "confidence": 0.586
+  },
+  {
+    "similarity_id": "CS-1321",
+    "left_candidate_id": "CC-004",
+    "right_candidate_id": "CC-032",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-004:CC-032",
+      "shared_token:目的",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-1735",
+    "left_candidate_id": "CC-005",
+    "right_candidate_id": "CC-018",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-018:CC-005",
+      "suggested_type:entity",
+      "source_fragment:AF-0003"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-1771",
+    "left_candidate_id": "CC-005",
+    "right_candidate_id": "CC-054",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-054:CC-005",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-1799",
+    "left_candidate_id": "CC-005",
+    "right_candidate_id": "CC-082",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-082:CC-005",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-1807",
+    "left_candidate_id": "CC-005",
+    "right_candidate_id": "CC-090",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-090:CC-005",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-1862",
+    "left_candidate_id": "CC-005",
+    "right_candidate_id": "CC-145",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-145:CC-005",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-1971",
+    "left_candidate_id": "CC-005",
+    "right_candidate_id": "CC-254",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-254:CC-005",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-2095",
+    "left_candidate_id": "CC-005",
+    "right_candidate_id": "CC-378",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-378:CC-005",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-2142",
+    "left_candidate_id": "CC-005",
+    "right_candidate_id": "CC-425",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-425:CC-005",
+      "shared_token:文書",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-2147",
+    "left_candidate_id": "CC-005",
+    "right_candidate_id": "CC-430",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-430:CC-005",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-3423",
+    "left_candidate_id": "CC-008",
+    "right_candidate_id": "CC-428",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-428:CC-008",
+      "shared_token:扱",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-3880",
+    "left_candidate_id": "CC-010",
+    "right_candidate_id": "CC-038",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-038:CC-010",
+      "shared_token:自然文",
+      "suggested_type:entity",
+      "source_block:B-006"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-4269",
+    "left_candidate_id": "CC-010",
+    "right_candidate_id": "CC-427",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-427:CC-010",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-4276",
+    "left_candidate_id": "CC-011",
+    "right_candidate_id": "CC-012",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:し",
+      "suggested_type:entity",
+      "source_fragment:AF-0002"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-4324",
+    "left_candidate_id": "CC-011",
+    "right_candidate_id": "CC-060",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-011:CC-060",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-5315",
+    "left_candidate_id": "CC-013",
+    "right_candidate_id": "CC-210",
+    "relation_type": "subspan_candidate",
+    "score": 0.55,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-210:CC-013",
+      "shared_roles:context,target",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.55
+  },
+  {
+    "similarity_id": "CS-7492",
+    "left_candidate_id": "CC-018",
+    "right_candidate_id": "CC-302",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-018:CC-302",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-8137",
+    "left_candidate_id": "CC-020",
+    "right_candidate_id": "CC-120",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-120:CC-020",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-8138",
+    "left_candidate_id": "CC-020",
+    "right_candidate_id": "CC-121",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-121:CC-020",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-8140",
+    "left_candidate_id": "CC-020",
+    "right_candidate_id": "CC-123",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-123:CC-020",
+      "shared_token:fragment",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-8141",
+    "left_candidate_id": "CC-020",
+    "right_candidate_id": "CC-124",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-124:CC-020",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-8149",
+    "left_candidate_id": "CC-020",
+    "right_candidate_id": "CC-132",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-132:CC-020",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-8154",
+    "left_candidate_id": "CC-020",
+    "right_candidate_id": "CC-137",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-137:CC-020",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-8159",
+    "left_candidate_id": "CC-020",
+    "right_candidate_id": "CC-142",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-142:CC-020",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-8282",
+    "left_candidate_id": "CC-020",
+    "right_candidate_id": "CC-265",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-265:CC-020",
+      "token_jaccard:0.500",
+      "shared_token:fragment",
+      "suggested_type:entity",
+      "source_fragment:AF-0043"
+    ],
+    "confidence": 0.622
+  },
+  {
+    "similarity_id": "CS-8396",
+    "left_candidate_id": "CC-020",
+    "right_candidate_id": "CC-379",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-379:CC-020",
+      "token_jaccard:0.500",
+      "shared_token:fragment",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-8451",
+    "left_candidate_id": "CC-021",
+    "right_candidate_id": "CC-022",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0003"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-8466",
+    "left_candidate_id": "CC-021",
+    "right_candidate_id": "CC-037",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0005"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-8546",
+    "left_candidate_id": "CC-021",
+    "right_candidate_id": "CC-117",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-117:CC-021",
+      "token_jaccard:0.500",
+      "shared_token:ast",
+      "suggested_type:entity",
+      "source_fragment:AF-0016"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-8572",
+    "left_candidate_id": "CC-021",
+    "right_candidate_id": "CC-143",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-143:CC-021",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-8580",
+    "left_candidate_id": "CC-021",
+    "right_candidate_id": "CC-151",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-151:CC-021",
+      "token_jaccard:0.500",
+      "shared_token:ast",
+      "suggested_type:entity",
+      "source_fragment:AF-0021"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-8592",
+    "left_candidate_id": "CC-021",
+    "right_candidate_id": "CC-163",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-163:CC-021",
+      "shared_token:ast",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0022"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-8628",
+    "left_candidate_id": "CC-021",
+    "right_candidate_id": "CC-199",
+    "relation_type": "subspan_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-199:CC-021",
+      "shared_token:ast",
+      "suggested_type:entity",
+      "source_fragment:AF-0028"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-8877",
+    "left_candidate_id": "CC-022",
+    "right_candidate_id": "CC-037",
+    "relation_type": "related_context_candidate",
+    "score": 0.5,
+    "reasons": [
+      "role_match",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0005"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-8901",
+    "left_candidate_id": "CC-022",
+    "right_candidate_id": "CC-061",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-061:CC-022",
+      "token_jaccard:0.500",
+      "shared_token:rule",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-9003",
+    "left_candidate_id": "CC-022",
+    "right_candidate_id": "CC-163",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-163:CC-022",
+      "shared_token:rule",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0025"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-9078",
+    "left_candidate_id": "CC-022",
+    "right_candidate_id": "CC-238",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-238:CC-022",
+      "token_jaccard:0.500",
+      "shared_token:rule",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0037"
+    ],
+    "confidence": 0.848
+  },
+  {
+    "similarity_id": "CS-9961",
+    "left_candidate_id": "CC-024",
+    "right_candidate_id": "CC-302",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-024:CC-302",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-10441",
+    "left_candidate_id": "CC-025",
+    "right_candidate_id": "CC-374",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-374:CC-025",
+      "shared_token:一",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-10442",
+    "left_candidate_id": "CC-025",
+    "right_candidate_id": "CC-375",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-375:CC-025",
+      "shared_token:一",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-10443",
+    "left_candidate_id": "CC-025",
+    "right_candidate_id": "CC-376",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-376:CC-025",
+      "shared_token:一",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-12178",
+    "left_candidate_id": "CC-030",
+    "right_candidate_id": "CC-086",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-030:CC-086",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-12270",
+    "left_candidate_id": "CC-030",
+    "right_candidate_id": "CC-178",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-030:CC-178",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-12516",
+    "left_candidate_id": "CC-030",
+    "right_candidate_id": "CC-424",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:すい",
+      "shared_roles:context,target",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-12928",
+    "left_candidate_id": "CC-032",
+    "right_candidate_id": "CC-033",
+    "relation_type": "granularity_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-033:CC-032",
+      "shared_token:目的",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 1. 対象と目的",
+      "source_fragment:AF-0004"
+    ],
+    "confidence": 0.584
+  },
+  {
+    "similarity_id": "CS-13640",
+    "left_candidate_id": "CC-033",
+    "right_candidate_id": "CC-345",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-033:CC-345",
+      "shared_token:対象",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-14039",
+    "left_candidate_id": "CC-034",
+    "right_candidate_id": "CC-345",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-034:CC-345",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-14616",
+    "left_candidate_id": "CC-036",
+    "right_candidate_id": "CC-127",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-036:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-14701",
+    "left_candidate_id": "CC-036",
+    "right_candidate_id": "CC-212",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-036:CC-212",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-14870",
+    "left_candidate_id": "CC-036",
+    "right_candidate_id": "CC-381",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-036:CC-381",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-15048",
+    "left_candidate_id": "CC-037",
+    "right_candidate_id": "CC-163",
+    "relation_type": "granularity_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-163:CC-037",
+      "shared_token:link",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 5. AST、Rule、Link",
+      "source_fragment:AF-0027"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-15091",
+    "left_candidate_id": "CC-037",
+    "right_candidate_id": "CC-206",
+    "relation_type": "subspan_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-206:CC-037",
+      "suggested_type:entity",
+      "source_fragment:AF-0029"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-15099",
+    "left_candidate_id": "CC-037",
+    "right_candidate_id": "CC-214",
+    "relation_type": "subspan_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-214:CC-037",
+      "suggested_type:entity",
+      "source_fragment:AF-0030"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-15820",
+    "left_candidate_id": "CC-039",
+    "right_candidate_id": "CC-146",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-146:CC-039",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-15831",
+    "left_candidate_id": "CC-039",
+    "right_candidate_id": "CC-157",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-157:CC-039",
+      "token_jaccard:0.500",
+      "shared_token:意味",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.542
+  },
+  {
+    "similarity_id": "CS-15834",
+    "left_candidate_id": "CC-039",
+    "right_candidate_id": "CC-160",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-160:CC-039",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-15853",
+    "left_candidate_id": "CC-039",
+    "right_candidate_id": "CC-179",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-179:CC-039",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-15919",
+    "left_candidate_id": "CC-039",
+    "right_candidate_id": "CC-245",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-245:CC-039",
+      "token_jaccard:0.500",
+      "shared_token:意味",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.578
+  },
+  {
+    "similarity_id": "CS-16227",
+    "left_candidate_id": "CC-040",
+    "right_candidate_id": "CC-160",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:な",
+      "shared_roles:context",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-16272",
+    "left_candidate_id": "CC-040",
+    "right_candidate_id": "CC-205",
+    "relation_type": "subspan_candidate",
+    "score": 0.55,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-040:CC-205",
+      "shared_token:追跡可能",
+      "shared_roles:context",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.55
+  },
+  {
+    "similarity_id": "CS-16491",
+    "left_candidate_id": "CC-040",
+    "right_candidate_id": "CC-424",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:形",
+      "shared_roles:context",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-17106",
+    "left_candidate_id": "CC-042",
+    "right_candidate_id": "CC-256",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-256:CC-042",
+      "shared_token:llm",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 7. LLM 利用境界",
+      "source_fragment:AF-0040"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-17128",
+    "left_candidate_id": "CC-042",
+    "right_candidate_id": "CC-278",
+    "relation_type": "subspan_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-278:CC-042",
+      "suggested_type:entity",
+      "source_fragment:AF-0045"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-17131",
+    "left_candidate_id": "CC-042",
+    "right_candidate_id": "CC-281",
+    "relation_type": "subspan_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-281:CC-042",
+      "token_jaccard:0.500",
+      "shared_token:llm",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0046"
+    ],
+    "confidence": 0.85
+  },
+  {
+    "similarity_id": "CS-17134",
+    "left_candidate_id": "CC-042",
+    "right_candidate_id": "CC-284",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-284:CC-042",
+      "token_jaccard:0.500",
+      "shared_token:llm",
+      "suggested_type:entity",
+      "source_fragment:AF-0047"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-17977",
+    "left_candidate_id": "CC-044",
+    "right_candidate_id": "CC-348",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-044:CC-348",
+      "shared_token:依存",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-18470",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-066",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-066:CC-046",
+      "suggested_type:entity",
+      "source_block:B-018"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-18479",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-075",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-075:CC-046",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-18493",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-089",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-089:CC-046",
+      "suggested_type:entity",
+      "source_block:B-026"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-18512",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-108",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-108:CC-046",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-18548",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-144",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-144:CC-046",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-18593",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-189",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-189:CC-046",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-18619",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-215",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-215:CC-046",
+      "suggested_type:entity",
+      "source_block:B-024"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-18631",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-227",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-227:CC-046",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-18632",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-228",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-228:CC-046",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-18657",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-253",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-253:CC-046",
+      "suggested_type:entity",
+      "source_block:B-029"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-18681",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-277",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-277:CC-046",
+      "suggested_type:entity",
+      "source_block:B-033"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-18695",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-291",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-291:CC-046",
+      "suggested_type:entity",
+      "source_block:B-034"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-18701",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-297",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-297:CC-046",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-18737",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-333",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-333:CC-046",
+      "suggested_type:entity",
+      "source_block:B-039"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-18791",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-387",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-387:CC-046",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-18796",
+    "left_candidate_id": "CC-046",
+    "right_candidate_id": "CC-392",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-392:CC-046",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-19797",
+    "left_candidate_id": "CC-049",
+    "right_candidate_id": "CC-238",
+    "relation_type": "subspan_candidate",
+    "score": 0.81,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-238:CC-049",
+      "token_jaccard:0.500",
+      "shared_token:profile",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_block:B-029"
+    ],
+    "confidence": 0.738
+  },
+  {
+    "similarity_id": "CS-19800",
+    "left_candidate_id": "CC-049",
+    "right_candidate_id": "CC-241",
+    "relation_type": "subspan_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-241:CC-049",
+      "suggested_type:entity",
+      "source_fragment:AF-0038"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-19801",
+    "left_candidate_id": "CC-049",
+    "right_candidate_id": "CC-242",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-242:CC-049",
+      "token_jaccard:0.500",
+      "shared_token:profile",
+      "suggested_type:entity",
+      "source_fragment:AF-0038"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-19942",
+    "left_candidate_id": "CC-049",
+    "right_candidate_id": "CC-383",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-383:CC-049",
+      "token_jaccard:0.500",
+      "shared_token:profile",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-20697",
+    "left_candidate_id": "CC-051",
+    "right_candidate_id": "CC-373",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-373:CC-051",
+      "shared_token:検証",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-21546",
+    "left_candidate_id": "CC-054",
+    "right_candidate_id": "CC-082",
+    "relation_type": "subspan_candidate",
+    "score": 0.66,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-082:CC-054",
+      "token_jaccard:0.500",
+      "shared_token:元文書",
+      "suggested_type:entity",
+      "source_block:B-011"
+    ],
+    "confidence": 0.66
+  },
+  {
+    "similarity_id": "CS-21577",
+    "left_candidate_id": "CC-054",
+    "right_candidate_id": "CC-113",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-054:CC-113",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-21898",
+    "left_candidate_id": "CC-055",
+    "right_candidate_id": "CC-056",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-055:CC-056",
+      "token_jaccard:0.500",
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-21900",
+    "left_candidate_id": "CC-055",
+    "right_candidate_id": "CC-058",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-21901",
+    "left_candidate_id": "CC-055",
+    "right_candidate_id": "CC-059",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-22046",
+    "left_candidate_id": "CC-055",
+    "right_candidate_id": "CC-204",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-055:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-22064",
+    "left_candidate_id": "CC-055",
+    "right_candidate_id": "CC-222",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-055:CC-222",
+      "token_jaccard:0.500",
+      "shared_token:候補",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-22277",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-058",
+    "relation_type": "subspan_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-058:CC-056",
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-22278",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-059",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-059:CC-056",
+      "token_jaccard:0.500",
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-22296",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-077",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-077:CC-056",
+      "token_jaccard:0.500",
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0011"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-22423",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-204",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-056:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-22438",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-219",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-219:CC-056",
+      "shared_token:resource",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 6. Bootstrap と resource 運用",
+      "source_fragment:AF-0032"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-22442",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-223",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-223:CC-056",
+      "token_jaccard:0.500",
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0032"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-22444",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-225",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-225:CC-056",
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0033"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-22445",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-226",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-226:CC-056",
+      "token_jaccard:0.500",
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0033"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-22448",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-229",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-229:CC-056",
+      "token_jaccard:0.500",
+      "shared_token:resource",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0034"
+    ],
+    "confidence": 0.85
+  },
+  {
+    "similarity_id": "CS-22470",
+    "left_candidate_id": "CC-056",
+    "right_candidate_id": "CC-251",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-251:CC-056",
+      "token_jaccard:0.500",
+      "shared_token:resource",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-22712",
+    "left_candidate_id": "CC-057",
+    "right_candidate_id": "CC-117",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-117:CC-057",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-22713",
+    "left_candidate_id": "CC-057",
+    "right_candidate_id": "CC-118",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-118:CC-057",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.382
+  },
+  {
+    "similarity_id": "CS-22965",
+    "left_candidate_id": "CC-057",
+    "right_candidate_id": "CC-370",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-370:CC-057",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-23029",
+    "left_candidate_id": "CC-058",
+    "right_candidate_id": "CC-059",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-058:CC-059",
+      "token_jaccard:0.667",
+      "shared_token:resource",
+      "shared_token:化",
+      "suggested_type:entity",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-23030",
+    "left_candidate_id": "CC-058",
+    "right_candidate_id": "CC-060",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-058:CC-060",
+      "shared_token:化",
+      "suggested_type:entity",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-23174",
+    "left_candidate_id": "CC-058",
+    "right_candidate_id": "CC-204",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-058:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-23404",
+    "left_candidate_id": "CC-059",
+    "right_candidate_id": "CC-060",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-059:CC-060",
+      "token_jaccard:0.500",
+      "shared_token:化",
+      "suggested_type:entity",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-23548",
+    "left_candidate_id": "CC-059",
+    "right_candidate_id": "CC-204",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-059:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-23805",
+    "left_candidate_id": "CC-060",
+    "right_candidate_id": "CC-088",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-088:CC-060",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.382
+  },
+  {
+    "similarity_id": "CS-23807",
+    "left_candidate_id": "CC-060",
+    "right_candidate_id": "CC-090",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-090:CC-060",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-24095",
+    "left_candidate_id": "CC-060",
+    "right_candidate_id": "CC-378",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-378:CC-060",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-24151",
+    "left_candidate_id": "CC-061",
+    "right_candidate_id": "CC-062",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-061:CC-062",
+      "token_jaccard:0.500",
+      "shared_token:抽出",
+      "suggested_type:entity",
+      "source_fragment:AF-0008"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-24554",
+    "left_candidate_id": "CC-062",
+    "right_candidate_id": "CC-094",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-094:CC-062",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.382
+  },
+  {
+    "similarity_id": "CS-24567",
+    "left_candidate_id": "CC-062",
+    "right_candidate_id": "CC-107",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-107:CC-062",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-24569",
+    "left_candidate_id": "CC-062",
+    "right_candidate_id": "CC-109",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-109:CC-062",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-24878",
+    "left_candidate_id": "CC-062",
+    "right_candidate_id": "CC-418",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-418:CC-062",
+      "shared_token:抽出",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-25949",
+    "left_candidate_id": "CC-065",
+    "right_candidate_id": "CC-382",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-065:CC-382",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-26078",
+    "left_candidate_id": "CC-066",
+    "right_candidate_id": "CC-144",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-144:CC-066",
+      "token_jaccard:0.500",
+      "shared_token:わなければならない",
+      "shared_token:扱",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-26123",
+    "left_candidate_id": "CC-066",
+    "right_candidate_id": "CC-189",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-066:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-26884",
+    "left_candidate_id": "CC-068",
+    "right_candidate_id": "CC-219",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-219:CC-068",
+      "shared_token:bootstrap",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-26885",
+    "left_candidate_id": "CC-068",
+    "right_candidate_id": "CC-220",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-220:CC-068",
+      "shared_token:bootstrap",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-26886",
+    "left_candidate_id": "CC-068",
+    "right_candidate_id": "CC-221",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-221:CC-068",
+      "token_jaccard:0.500",
+      "shared_token:bootstrap",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-27463",
+    "left_candidate_id": "CC-070",
+    "right_candidate_id": "CC-071",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-070:CC-071",
+      "token_jaccard:0.500",
+      "shared_token:evaluation",
+      "suggested_type:entity",
+      "source_fragment:AF-0009"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-29381",
+    "left_candidate_id": "CC-075",
+    "right_candidate_id": "CC-189",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-075:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-29782",
+    "left_candidate_id": "CC-076",
+    "right_candidate_id": "CC-233",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-076:CC-233",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-29851",
+    "left_candidate_id": "CC-076",
+    "right_candidate_id": "CC-302",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-076:CC-302",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-30109",
+    "left_candidate_id": "CC-077",
+    "right_candidate_id": "CC-204",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-077:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-30339",
+    "left_candidate_id": "CC-078",
+    "right_candidate_id": "CC-079",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-078:CC-079",
+      "token_jaccard:0.500",
+      "shared_token:seed",
+      "suggested_type:entity",
+      "source_fragment:AF-0011"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-30455",
+    "left_candidate_id": "CC-078",
+    "right_candidate_id": "CC-195",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-078:CC-195",
+      "token_jaccard:0.500",
+      "shared_token:concept",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.542
+  },
+  {
+    "similarity_id": "CS-31621",
+    "left_candidate_id": "CC-081",
+    "right_candidate_id": "CC-302",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-081:CC-302",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-31783",
+    "left_candidate_id": "CC-082",
+    "right_candidate_id": "CC-113",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-082:CC-113",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-32518",
+    "left_candidate_id": "CC-084",
+    "right_candidate_id": "CC-149",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-149:CC-084",
+      "token_jaccard:0.667",
+      "shared_token:し",
+      "shared_token:見出",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.542
+  },
+  {
+    "similarity_id": "CS-33214",
+    "left_candidate_id": "CC-086",
+    "right_candidate_id": "CC-150",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-150:CC-086",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-33226",
+    "left_candidate_id": "CC-086",
+    "right_candidate_id": "CC-162",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-162:CC-086",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-33242",
+    "left_candidate_id": "CC-086",
+    "right_candidate_id": "CC-178",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-178:CC-086",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.382
+  },
+  {
+    "similarity_id": "CS-33246",
+    "left_candidate_id": "CC-086",
+    "right_candidate_id": "CC-182",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-182:CC-086",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-33433",
+    "left_candidate_id": "CC-086",
+    "right_candidate_id": "CC-369",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-369:CC-086",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-33452",
+    "left_candidate_id": "CC-086",
+    "right_candidate_id": "CC-388",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-388:CC-086",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.382
+  },
+  {
+    "similarity_id": "CS-34288",
+    "left_candidate_id": "CC-089",
+    "right_candidate_id": "CC-189",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-089:CC-189",
+      "suggested_type:entity",
+      "source_block:B-022"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-34820",
+    "left_candidate_id": "CC-090",
+    "right_candidate_id": "CC-378",
+    "relation_type": "granularity_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-090:CC-378",
+      "token_jaccard:0.500",
+      "shared_token:文書構造化",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.546
+  },
+  {
+    "similarity_id": "CS-35086",
+    "left_candidate_id": "CC-091",
+    "right_candidate_id": "CC-302",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-091:CC-302",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-35132",
+    "left_candidate_id": "CC-091",
+    "right_candidate_id": "CC-348",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-091:CC-348",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-35307",
+    "left_candidate_id": "CC-092",
+    "right_candidate_id": "CC-182",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-182:CC-092",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-35911",
+    "left_candidate_id": "CC-094",
+    "right_candidate_id": "CC-107",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-107:CC-094",
+      "shared_token:抽出層",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-36591",
+    "left_candidate_id": "CC-096",
+    "right_candidate_id": "CC-112",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-096:CC-112",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-37540",
+    "left_candidate_id": "CC-098",
+    "right_candidate_id": "CC-390",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-390:CC-098",
+      "token_jaccard:0.500",
+      "shared_token:前提",
+      "suggested_type:entity",
+      "source_fragment:AF-0065"
+    ],
+    "confidence": 0.685
+  },
+  {
+    "similarity_id": "CS-39573",
+    "left_candidate_id": "CC-105",
+    "right_candidate_id": "CC-106",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-105:CC-106",
+      "token_jaccard:0.500",
+      "shared_token:artifact",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0014"
+    ],
+    "confidence": 0.613
+  },
+  {
+    "similarity_id": "CS-39769",
+    "left_candidate_id": "CC-105",
+    "right_candidate_id": "CC-302",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-105:CC-302",
+      "token_jaccard:0.500",
+      "shared_token:入力",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-40634",
+    "left_candidate_id": "CC-108",
+    "right_candidate_id": "CC-189",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-108:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-42807",
+    "left_candidate_id": "CC-114",
+    "right_candidate_id": "CC-433",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-433:CC-114",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-43443",
+    "left_candidate_id": "CC-117",
+    "right_candidate_id": "CC-118",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-117:CC-118",
+      "token_jaccard:0.500",
+      "shared_token:生成前",
+      "suggested_type:entity",
+      "source_fragment:AF-0016"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-45352",
+    "left_candidate_id": "CC-123",
+    "right_candidate_id": "CC-152",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-123:CC-152",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 4. Fragment と差分追跡",
+      "source_fragment:AF-0021"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-45636",
+    "left_candidate_id": "CC-124",
+    "right_candidate_id": "CC-127",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-124:CC-127",
+      "suggested_type:entity",
+      "source_fragment:AF-0017"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-45943",
+    "left_candidate_id": "CC-125",
+    "right_candidate_id": "CC-126",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-125:CC-126",
+      "token_jaccard:0.667",
+      "shared_token:id",
+      "shared_token:参照用",
+      "suggested_type:entity",
+      "source_fragment:AF-0017"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-45944",
+    "left_candidate_id": "CC-125",
+    "right_candidate_id": "CC-127",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-125:CC-127",
+      "shared_token:id",
+      "suggested_type:entity",
+      "source_fragment:AF-0017"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-45953",
+    "left_candidate_id": "CC-125",
+    "right_candidate_id": "CC-136",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-125:CC-136",
+      "token_jaccard:0.667",
+      "shared_token:downstream",
+      "shared_token:参照用",
+      "suggested_type:entity",
+      "source_fragment:AF-0017"
+    ],
+    "confidence": 0.554
+  },
+  {
+    "similarity_id": "CS-46251",
+    "left_candidate_id": "CC-126",
+    "right_candidate_id": "CC-127",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-126:CC-127",
+      "token_jaccard:0.500",
+      "shared_token:id",
+      "suggested_type:entity",
+      "source_fragment:AF-0017"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-46260",
+    "left_candidate_id": "CC-126",
+    "right_candidate_id": "CC-136",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:参照用",
+      "suggested_type:entity",
+      "source_fragment:AF-0017"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-46621",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-191",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-191:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46637",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-207",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-207:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46642",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-212",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-212:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46647",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-217",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-217:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46650",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-220",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-220:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46651",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-221",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-221:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46671",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-241",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-241:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46719",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-289",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-289:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46720",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-290",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-290:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46731",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-301",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-301:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46733",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-303",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-303:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46734",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-304",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-304:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46746",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-316",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-316:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46809",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-379",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-379:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-46810",
+    "left_candidate_id": "CC-127",
+    "right_candidate_id": "CC-380",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-380:CC-127",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-48379",
+    "left_candidate_id": "CC-133",
+    "right_candidate_id": "CC-134",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-133:CC-134",
+      "token_jaccard:0.500",
+      "shared_token:情報",
+      "shared_roles:object",
+      "suggested_type:entity",
+      "source_fragment:AF-0017"
+    ],
+    "confidence": 0.702
+  },
+  {
+    "similarity_id": "CS-48736",
+    "left_candidate_id": "CC-134",
+    "right_candidate_id": "CC-192",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-192:CC-134",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-48737",
+    "left_candidate_id": "CC-134",
+    "right_candidate_id": "CC-193",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-193:CC-134",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-48806",
+    "left_candidate_id": "CC-134",
+    "right_candidate_id": "CC-262",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-262:CC-134",
+      "shared_token:情報",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-49247",
+    "left_candidate_id": "CC-135",
+    "right_candidate_id": "CC-405",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-405:CC-135",
+      "shared_token:する",
+      "suggested_type:action"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-49934",
+    "left_candidate_id": "CC-138",
+    "right_candidate_id": "CC-204",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-138:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-51668",
+    "left_candidate_id": "CC-144",
+    "right_candidate_id": "CC-189",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-144:CC-189",
+      "suggested_type:entity",
+      "source_block:B-023"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-51919",
+    "left_candidate_id": "CC-145",
+    "right_candidate_id": "CC-152",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-145:CC-152",
+      "suggested_type:entity",
+      "source_block:B-018"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-52206",
+    "left_candidate_id": "CC-146",
+    "right_candidate_id": "CC-152",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-146:CC-152",
+      "suggested_type:entity",
+      "source_block:B-018"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-52214",
+    "left_candidate_id": "CC-146",
+    "right_candidate_id": "CC-160",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-160:CC-146",
+      "shared_token:意味差分",
+      "suggested_type:entity",
+      "source_block:B-018"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-53068",
+    "left_candidate_id": "CC-149",
+    "right_candidate_id": "CC-159",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-149:CC-159",
+      "shared_token:変更",
+      "suggested_type:entity",
+      "source_fragment:AF-0021"
+    ],
+    "confidence": 0.492
+  },
+  {
+    "similarity_id": "CS-53370",
+    "left_candidate_id": "CC-150",
+    "right_candidate_id": "CC-178",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-150:CC-178",
+      "token_jaccard:0.500",
+      "shared_token:表現",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-53626",
+    "left_candidate_id": "CC-151",
+    "right_candidate_id": "CC-152",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-151:CC-152",
+      "token_jaccard:0.500",
+      "shared_token:差分",
+      "shared_roles:object",
+      "suggested_type:entity",
+      "source_fragment:AF-0021"
+    ],
+    "confidence": 0.71
+  },
+  {
+    "similarity_id": "CS-53915",
+    "left_candidate_id": "CC-152",
+    "right_candidate_id": "CC-160",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-160:CC-152",
+      "suggested_type:entity",
+      "source_fragment:AF-0021"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-55303",
+    "left_candidate_id": "CC-157",
+    "right_candidate_id": "CC-158",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-157:CC-158",
+      "token_jaccard:0.500",
+      "shared_token:slot",
+      "suggested_type:entity",
+      "source_fragment:AF-0021"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-56087",
+    "left_candidate_id": "CC-159",
+    "right_candidate_id": "CC-393",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-393:CC-159",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-56095",
+    "left_candidate_id": "CC-159",
+    "right_candidate_id": "CC-401",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-401:CC-159",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-56096",
+    "left_candidate_id": "CC-159",
+    "right_candidate_id": "CC-402",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-402:CC-159",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-56688",
+    "left_candidate_id": "CC-162",
+    "right_candidate_id": "CC-178",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-162:CC-178",
+      "suggested_type:entity",
+      "source_block:B-020"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-56979",
+    "left_candidate_id": "CC-163",
+    "right_candidate_id": "CC-199",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:ast",
+      "suggested_type:entity",
+      "source_fragment:AF-0028"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-60892",
+    "left_candidate_id": "CC-178",
+    "right_candidate_id": "CC-182",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-182:CC-178",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-61663",
+    "left_candidate_id": "CC-181",
+    "right_candidate_id": "CC-194",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-181:CC-194",
+      "token_jaccard:0.500",
+      "shared_token:保持",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.382
+  },
+  {
+    "similarity_id": "CS-63029",
+    "left_candidate_id": "CC-186",
+    "right_candidate_id": "CC-315",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:させて",
+      "shared_roles:actor,topic",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-63664",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-215",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-215:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-63676",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-227",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-227:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-63677",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-228",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-228:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-63702",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-253",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-253:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-63726",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-277",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-277:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-63740",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-291",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-291:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-63746",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-297",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-297:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-63782",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-333",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-333:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-63836",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-387",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-387:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-63841",
+    "left_candidate_id": "CC-189",
+    "right_candidate_id": "CC-392",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-392:CC-189",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-64368",
+    "left_candidate_id": "CC-192",
+    "right_candidate_id": "CC-193",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-192:CC-193",
+      "token_jaccard:0.500",
+      "shared_token:用情報",
+      "suggested_type:entity",
+      "source_fragment:AF-0026"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-65494",
+    "left_candidate_id": "CC-196",
+    "right_candidate_id": "CC-365",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-365:CC-196",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-65785",
+    "left_candidate_id": "CC-197",
+    "right_candidate_id": "CC-420",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-420:CC-197",
+      "shared_token:関係",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-66034",
+    "left_candidate_id": "CC-199",
+    "right_candidate_id": "CC-200",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-199:CC-200",
+      "token_jaccard:0.667",
+      "shared_token:provenance",
+      "shared_token:内",
+      "suggested_type:entity",
+      "source_fragment:AF-0028"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-66035",
+    "left_candidate_id": "CC-199",
+    "right_candidate_id": "CC-201",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-199:CC-201",
+      "shared_token:provenance",
+      "suggested_type:entity",
+      "source_fragment:AF-0028"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-66268",
+    "left_candidate_id": "CC-200",
+    "right_candidate_id": "CC-201",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-200:CC-201",
+      "token_jaccard:0.500",
+      "shared_token:provenance",
+      "suggested_type:entity",
+      "source_fragment:AF-0028"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-67208",
+    "left_candidate_id": "CC-204",
+    "right_candidate_id": "CC-219",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-219:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-67212",
+    "left_candidate_id": "CC-204",
+    "right_candidate_id": "CC-223",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-223:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-67214",
+    "left_candidate_id": "CC-204",
+    "right_candidate_id": "CC-225",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-225:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-67215",
+    "left_candidate_id": "CC-204",
+    "right_candidate_id": "CC-226",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-226:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-67218",
+    "left_candidate_id": "CC-204",
+    "right_candidate_id": "CC-229",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-229:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-67240",
+    "left_candidate_id": "CC-204",
+    "right_candidate_id": "CC-251",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-251:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-67290",
+    "left_candidate_id": "CC-204",
+    "right_candidate_id": "CC-301",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-301:CC-204",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-68343",
+    "left_candidate_id": "CC-209",
+    "right_candidate_id": "CC-224",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:って",
+      "shared_roles:actor,topic",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-68399",
+    "left_candidate_id": "CC-209",
+    "right_candidate_id": "CC-280",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:って",
+      "shared_roles:actor,topic",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-69002",
+    "left_candidate_id": "CC-212",
+    "right_candidate_id": "CC-217",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-217:CC-212",
+      "token_jaccard:0.500",
+      "shared_token:candidate",
+      "suggested_type:entity",
+      "source_fragment:AF-0031"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-69005",
+    "left_candidate_id": "CC-212",
+    "right_candidate_id": "CC-220",
+    "relation_type": "granularity_candidate",
+    "score": 0.65,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-220:CC-212",
+      "shared_token:candidate",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0032"
+    ],
+    "confidence": 0.65
+  },
+  {
+    "similarity_id": "CS-69006",
+    "left_candidate_id": "CC-212",
+    "right_candidate_id": "CC-221",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-221:CC-212",
+      "token_jaccard:0.500",
+      "shared_token:candidate",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0032"
+    ],
+    "confidence": 0.768
+  },
+  {
+    "similarity_id": "CS-69026",
+    "left_candidate_id": "CC-212",
+    "right_candidate_id": "CC-241",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-241:CC-212",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-69086",
+    "left_candidate_id": "CC-212",
+    "right_candidate_id": "CC-301",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-301:CC-212",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-69088",
+    "left_candidate_id": "CC-212",
+    "right_candidate_id": "CC-303",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-303:CC-212",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-69089",
+    "left_candidate_id": "CC-212",
+    "right_candidate_id": "CC-304",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-304:CC-212",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-69101",
+    "left_candidate_id": "CC-212",
+    "right_candidate_id": "CC-316",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-316:CC-212",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-69165",
+    "left_candidate_id": "CC-212",
+    "right_candidate_id": "CC-380",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-380:CC-212",
+      "token_jaccard:0.500",
+      "shared_token:candidate",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-69498",
+    "left_candidate_id": "CC-214",
+    "right_candidate_id": "CC-274",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-214:CC-274",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-69595",
+    "left_candidate_id": "CC-214",
+    "right_candidate_id": "CC-371",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-214:CC-371",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-70048",
+    "left_candidate_id": "CC-216",
+    "right_candidate_id": "CC-389",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-389:CC-216",
+      "token_jaccard:0.500",
+      "shared_token:template",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0065"
+    ],
+    "confidence": 0.688
+  },
+  {
+    "similarity_id": "CS-70524",
+    "left_candidate_id": "CC-219",
+    "right_candidate_id": "CC-220",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:bootstrap",
+      "suggested_type:entity",
+      "source_fragment:AF-0032"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-70525",
+    "left_candidate_id": "CC-219",
+    "right_candidate_id": "CC-221",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:bootstrap",
+      "suggested_type:entity",
+      "source_fragment:AF-0032"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-70527",
+    "left_candidate_id": "CC-219",
+    "right_candidate_id": "CC-223",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0032"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-70529",
+    "left_candidate_id": "CC-219",
+    "right_candidate_id": "CC-225",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0033"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-70530",
+    "left_candidate_id": "CC-219",
+    "right_candidate_id": "CC-226",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0033"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-70533",
+    "left_candidate_id": "CC-219",
+    "right_candidate_id": "CC-229",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0034"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-70555",
+    "left_candidate_id": "CC-219",
+    "right_candidate_id": "CC-251",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0039"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-70738",
+    "left_candidate_id": "CC-220",
+    "right_candidate_id": "CC-221",
+    "relation_type": "subspan_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-220:CC-221",
+      "token_jaccard:0.667",
+      "shared_token:bootstrap",
+      "shared_token:candidate",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0032"
+    ],
+    "confidence": 0.615
+  },
+  {
+    "similarity_id": "CS-71203",
+    "left_candidate_id": "CC-222",
+    "right_candidate_id": "CC-263",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-263:CC-222",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-71232",
+    "left_candidate_id": "CC-222",
+    "right_candidate_id": "CC-292",
+    "relation_type": "subspan_candidate",
+    "score": 0.55,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-292:CC-222",
+      "shared_roles:actor",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.55
+  },
+  {
+    "similarity_id": "CS-71233",
+    "left_candidate_id": "CC-222",
+    "right_candidate_id": "CC-293",
+    "relation_type": "subspan_candidate",
+    "score": 0.55,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-293:CC-222",
+      "shared_roles:actor",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.55
+  },
+  {
+    "similarity_id": "CS-71238",
+    "left_candidate_id": "CC-222",
+    "right_candidate_id": "CC-298",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 8. AI 候補整理"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-71240",
+    "left_candidate_id": "CC-222",
+    "right_candidate_id": "CC-300",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-300:CC-222",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 8. AI 候補整理",
+      "source_fragment:AF-0055"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-71266",
+    "left_candidate_id": "CC-222",
+    "right_candidate_id": "CC-326",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-326:CC-222",
+      "token_jaccard:0.500",
+      "shared_token:候補",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0055"
+    ],
+    "confidence": 0.85
+  },
+  {
+    "similarity_id": "CS-71639",
+    "left_candidate_id": "CC-224",
+    "right_candidate_id": "CC-280",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:って",
+      "shared_roles:actor,topic",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-71787",
+    "left_candidate_id": "CC-224",
+    "right_candidate_id": "CC-428",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:扱",
+      "shared_roles:actor",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-71793",
+    "left_candidate_id": "CC-225",
+    "right_candidate_id": "CC-226",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-225:CC-226",
+      "token_jaccard:0.667",
+      "shared_token:resource",
+      "shared_token:temporary",
+      "suggested_type:entity",
+      "source_fragment:AF-0033"
+    ],
+    "confidence": 0.576
+  },
+  {
+    "similarity_id": "CS-72003",
+    "left_candidate_id": "CC-226",
+    "right_candidate_id": "CC-229",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:resource",
+      "suggested_type:entity",
+      "source_fragment:AF-0034"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-72208",
+    "left_candidate_id": "CC-227",
+    "right_candidate_id": "CC-228",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-227:CC-228",
+      "token_jaccard:0.500",
+      "shared_token:しなければならない",
+      "suggested_type:entity",
+      "source_fragment:AF-0033"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-72293",
+    "left_candidate_id": "CC-227",
+    "right_candidate_id": "CC-313",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-227:CC-313",
+      "token_jaccard:0.500",
+      "shared_token:compile",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-72696",
+    "left_candidate_id": "CC-229",
+    "right_candidate_id": "CC-307",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-229:CC-307",
+      "token_jaccard:0.500",
+      "shared_token:approved",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-73629",
+    "left_candidate_id": "CC-234",
+    "right_candidate_id": "CC-235",
+    "relation_type": "subspan_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-234:CC-235",
+      "token_jaccard:0.500",
+      "shared_token:write",
+      "shared_token:指示",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0036"
+    ],
+    "confidence": 0.613
+  },
+  {
+    "similarity_id": "CS-73630",
+    "left_candidate_id": "CC-234",
+    "right_candidate_id": "CC-236",
+    "relation_type": "granularity_candidate",
+    "score": 0.65,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-234:CC-236",
+      "shared_token:指示",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0036"
+    ],
+    "confidence": 0.613
+  },
+  {
+    "similarity_id": "CS-73828",
+    "left_candidate_id": "CC-235",
+    "right_candidate_id": "CC-236",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-235:CC-236",
+      "token_jaccard:0.500",
+      "shared_token:指示",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0036"
+    ],
+    "confidence": 0.613
+  },
+  {
+    "similarity_id": "CS-74732",
+    "left_candidate_id": "CC-239",
+    "right_candidate_id": "CC-358",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:なし",
+      "shared_roles:context,tool",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-75062",
+    "left_candidate_id": "CC-241",
+    "right_candidate_id": "CC-303",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-241:CC-303",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-75143",
+    "left_candidate_id": "CC-241",
+    "right_candidate_id": "CC-384",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-241:CC-384",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-75384",
+    "left_candidate_id": "CC-243",
+    "right_candidate_id": "CC-244",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-243:CC-244",
+      "token_jaccard:0.500",
+      "shared_token:固有",
+      "suggested_type:entity",
+      "source_fragment:AF-0039"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-75438",
+    "left_candidate_id": "CC-243",
+    "right_candidate_id": "CC-298",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-243:CC-298",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-75951",
+    "left_candidate_id": "CC-246",
+    "right_candidate_id": "CC-247",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-246:CC-247",
+      "token_jaccard:0.500",
+      "shared_token:コード",
+      "suggested_type:entity",
+      "source_fragment:AF-0039"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-76876",
+    "left_candidate_id": "CC-251",
+    "right_candidate_id": "CC-252",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-251:CC-252",
+      "token_jaccard:0.500",
+      "shared_token:側",
+      "suggested_type:entity",
+      "source_fragment:AF-0039"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-77758",
+    "left_candidate_id": "CC-255",
+    "right_candidate_id": "CC-416",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-255:CC-416",
+      "shared_token:設計",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-77800",
+    "left_candidate_id": "CC-256",
+    "right_candidate_id": "CC-281",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:llm",
+      "suggested_type:entity",
+      "source_fragment:AF-0046"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-77803",
+    "left_candidate_id": "CC-256",
+    "right_candidate_id": "CC-284",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:llm",
+      "suggested_type:entity",
+      "source_fragment:AF-0047"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-78181",
+    "left_candidate_id": "CC-258",
+    "right_candidate_id": "CC-311",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-258:CC-311",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-78528",
+    "left_candidate_id": "CC-260",
+    "right_candidate_id": "CC-311",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-260:CC-311",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-79412",
+    "left_candidate_id": "CC-265",
+    "right_candidate_id": "CC-345",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-265:CC-345",
+      "token_jaccard:0.500",
+      "shared_token:対象",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.502
+  },
+  {
+    "similarity_id": "CS-79999",
+    "left_candidate_id": "CC-269",
+    "right_candidate_id": "CC-270",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-269:CC-270",
+      "token_jaccard:0.500",
+      "shared_token:payload",
+      "shared_roles:context,target",
+      "suggested_type:entity",
+      "source_fragment:AF-0043"
+    ],
+    "confidence": 0.628
+  },
+  {
+    "similarity_id": "CS-80488",
+    "left_candidate_id": "CC-272",
+    "right_candidate_id": "CC-273",
+    "relation_type": "subspan_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-272:CC-273",
+      "token_jaccard:0.667",
+      "shared_token:item",
+      "shared_token:queue",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0044"
+    ],
+    "confidence": 0.615
+  },
+  {
+    "similarity_id": "CS-80489",
+    "left_candidate_id": "CC-272",
+    "right_candidate_id": "CC-274",
+    "relation_type": "granularity_candidate",
+    "score": 0.65,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-272:CC-274",
+      "shared_token:item",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0044"
+    ],
+    "confidence": 0.65
+  },
+  {
+    "similarity_id": "CS-80526",
+    "left_candidate_id": "CC-272",
+    "right_candidate_id": "CC-311",
+    "relation_type": "subspan_candidate",
+    "score": 0.55,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-272:CC-311",
+      "shared_token:queue",
+      "shared_roles:actor",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.55
+  },
+  {
+    "similarity_id": "CS-80549",
+    "left_candidate_id": "CC-272",
+    "right_candidate_id": "CC-334",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:queue",
+      "shared_roles:actor",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-80649",
+    "left_candidate_id": "CC-273",
+    "right_candidate_id": "CC-274",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-273:CC-274",
+      "token_jaccard:0.500",
+      "shared_token:item",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0044"
+    ],
+    "confidence": 0.658
+  },
+  {
+    "similarity_id": "CS-80686",
+    "left_candidate_id": "CC-273",
+    "right_candidate_id": "CC-311",
+    "relation_type": "subspan_candidate",
+    "score": 0.75,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-273:CC-311",
+      "token_jaccard:0.500",
+      "shared_token:queue",
+      "shared_roles:actor",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.738
+  },
+  {
+    "similarity_id": "CS-80709",
+    "left_candidate_id": "CC-273",
+    "right_candidate_id": "CC-334",
+    "relation_type": "related_context_candidate",
+    "score": 0.3,
+    "reasons": [
+      "role_match",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "shared_token:queue",
+      "shared_roles:actor",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.3
+  },
+  {
+    "similarity_id": "CS-80875",
+    "left_candidate_id": "CC-274",
+    "right_candidate_id": "CC-341",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-341:CC-274",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-80905",
+    "left_candidate_id": "CC-274",
+    "right_candidate_id": "CC-371",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-371:CC-274",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-80970",
+    "left_candidate_id": "CC-275",
+    "right_candidate_id": "CC-278",
+    "relation_type": "subspan_candidate",
+    "score": 0.66,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-278:CC-275",
+      "token_jaccard:0.500",
+      "shared_token:queuehandlingplan",
+      "suggested_type:entity",
+      "source_block:B-033"
+    ],
+    "confidence": 0.566
+  },
+  {
+    "similarity_id": "CS-81003",
+    "left_candidate_id": "CC-275",
+    "right_candidate_id": "CC-311",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-275:CC-311",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-81471",
+    "left_candidate_id": "CC-278",
+    "right_candidate_id": "CC-311",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-278:CC-311",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-81901",
+    "left_candidate_id": "CC-281",
+    "right_candidate_id": "CC-282",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-281:CC-282",
+      "token_jaccard:0.500",
+      "shared_token:出力",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0046"
+    ],
+    "confidence": 0.79
+  },
+  {
+    "similarity_id": "CS-82354",
+    "left_candidate_id": "CC-284",
+    "right_candidate_id": "CC-285",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-284:CC-285",
+      "token_jaccard:0.500",
+      "shared_token:runner",
+      "suggested_type:entity",
+      "source_fragment:AF-0047"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-82651",
+    "left_candidate_id": "CC-286",
+    "right_candidate_id": "CC-287",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-286:CC-287",
+      "token_jaccard:0.500",
+      "shared_token:response",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0047"
+    ],
+    "confidence": 0.615
+  },
+  {
+    "similarity_id": "CS-83089",
+    "left_candidate_id": "CC-289",
+    "right_candidate_id": "CC-290",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-289:CC-290",
+      "token_jaccard:0.500",
+      "shared_token:validation",
+      "suggested_type:entity",
+      "source_fragment:AF-0048"
+    ],
+    "confidence": 0.542
+  },
+  {
+    "similarity_id": "CS-83321",
+    "left_candidate_id": "CC-290",
+    "right_candidate_id": "CC-379",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-379:CC-290",
+      "token_jaccard:0.500",
+      "shared_token:validation",
+      "suggested_type:entity",
+      "source_fragment:AF-0064"
+    ],
+    "confidence": 0.542
+  },
+  {
+    "similarity_id": "CS-83518",
+    "left_candidate_id": "CC-292",
+    "right_candidate_id": "CC-293",
+    "relation_type": "subspan_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-292:CC-293",
+      "token_jaccard:0.667",
+      "shared_token:prompt",
+      "shared_token:候補整理",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.71
+  },
+  {
+    "similarity_id": "CS-83519",
+    "left_candidate_id": "CC-292",
+    "right_candidate_id": "CC-294",
+    "relation_type": "granularity_candidate",
+    "score": 0.65,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-292:CC-294",
+      "shared_token:prompt",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.65
+  },
+  {
+    "similarity_id": "CS-83523",
+    "left_candidate_id": "CC-292",
+    "right_candidate_id": "CC-298",
+    "relation_type": "subspan_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-292:CC-298",
+      "shared_token:ai",
+      "suggested_type:entity",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-83525",
+    "left_candidate_id": "CC-292",
+    "right_candidate_id": "CC-300",
+    "relation_type": "related_context_candidate",
+    "score": 0.45,
+    "reasons": [
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "token_jaccard:0.500",
+      "shared_token:ai",
+      "shared_token:候補整理",
+      "suggested_type:entity",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.45
+  },
+  {
+    "similarity_id": "CS-83659",
+    "left_candidate_id": "CC-293",
+    "right_candidate_id": "CC-294",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-293:CC-294",
+      "token_jaccard:0.500",
+      "shared_token:prompt",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.613
+  },
+  {
+    "similarity_id": "CS-83665",
+    "left_candidate_id": "CC-293",
+    "right_candidate_id": "CC-300",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:候補整理",
+      "suggested_type:entity",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-83938",
+    "left_candidate_id": "CC-295",
+    "right_candidate_id": "CC-296",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-295:CC-296",
+      "token_jaccard:0.500",
+      "shared_token:only",
+      "suggested_type:entity",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-83941",
+    "left_candidate_id": "CC-295",
+    "right_candidate_id": "CC-299",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-295:CC-299",
+      "token_jaccard:0.500",
+      "shared_token:json",
+      "suggested_type:entity",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-84350",
+    "left_candidate_id": "CC-298",
+    "right_candidate_id": "CC-300",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-300:CC-298",
+      "shared_token:ai",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 8. AI 候補整理",
+      "source_fragment:AF-0049"
+    ],
+    "confidence": 0.558
+  },
+  {
+    "similarity_id": "CS-85007",
+    "left_candidate_id": "CC-302",
+    "right_candidate_id": "CC-427",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-427:CC-302",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-86048",
+    "left_candidate_id": "CC-311",
+    "right_candidate_id": "CC-334",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-334:CC-311",
+      "token_jaccard:0.500",
+      "shared_token:queue",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0057"
+    ],
+    "confidence": 0.738
+  },
+  {
+    "similarity_id": "CS-86148",
+    "left_candidate_id": "CC-312",
+    "right_candidate_id": "CC-313",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-312:CC-313",
+      "token_jaccard:0.500",
+      "shared_token:compile",
+      "suggested_type:entity",
+      "source_fragment:AF-0053"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-86436",
+    "left_candidate_id": "CC-314",
+    "right_candidate_id": "CC-362",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-362:CC-314",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-86653",
+    "left_candidate_id": "CC-316",
+    "right_candidate_id": "CC-344",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-316:CC-344",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-87979",
+    "left_candidate_id": "CC-328",
+    "right_candidate_id": "CC-344",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-328:CC-344",
+      "token_jaccard:0.500",
+      "shared_token:merge",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-89064",
+    "left_candidate_id": "CC-339",
+    "right_candidate_id": "CC-340",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-339:CC-340",
+      "token_jaccard:0.500",
+      "shared_token:conflict",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0058"
+    ],
+    "confidence": 0.615
+  },
+  {
+    "similarity_id": "CS-89158",
+    "left_candidate_id": "CC-340",
+    "right_candidate_id": "CC-341",
+    "relation_type": "subspan_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-341:CC-340",
+      "suggested_type:entity",
+      "source_fragment:AF-0058"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-89434",
+    "left_candidate_id": "CC-343",
+    "right_candidate_id": "CC-344",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-343:CC-344",
+      "token_jaccard:0.500",
+      "shared_token:merge",
+      "suggested_type:entity",
+      "source_fragment:AF-0058"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-89701",
+    "left_candidate_id": "CC-346",
+    "right_candidate_id": "CC-347",
+    "relation_type": "subspan_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-346:CC-347",
+      "token_jaccard:0.500",
+      "shared_token:nlp",
+      "shared_token:依存",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.71
+  },
+  {
+    "similarity_id": "CS-89702",
+    "left_candidate_id": "CC-346",
+    "right_candidate_id": "CC-348",
+    "relation_type": "granularity_candidate",
+    "score": 0.65,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-346:CC-348",
+      "shared_token:依存",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.65
+  },
+  {
+    "similarity_id": "CS-89706",
+    "left_candidate_id": "CC-346",
+    "right_candidate_id": "CC-352",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-346:CC-352",
+      "token_jaccard:0.500",
+      "shared_token:い",
+      "shared_token:重",
+      "suggested_type:entity",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-89707",
+    "left_candidate_id": "CC-346",
+    "right_candidate_id": "CC-353",
+    "relation_type": "subspan_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-346:CC-353",
+      "shared_token:nlp",
+      "suggested_type:entity",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.5
+  },
+  {
+    "similarity_id": "CS-89708",
+    "left_candidate_id": "CC-346",
+    "right_candidate_id": "CC-354",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:依存",
+      "suggested_type:entity",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-89709",
+    "left_candidate_id": "CC-346",
+    "right_candidate_id": "CC-355",
+    "relation_type": "related_context_candidate",
+    "score": 0.36,
+    "reasons": [
+      "role_match",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "shared_token:依存",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_block:B-042"
+    ],
+    "confidence": 0.36
+  },
+  {
+    "similarity_id": "CS-89788",
+    "left_candidate_id": "CC-347",
+    "right_candidate_id": "CC-348",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-347:CC-348",
+      "token_jaccard:0.500",
+      "shared_token:依存",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.71
+  },
+  {
+    "similarity_id": "CS-89793",
+    "left_candidate_id": "CC-347",
+    "right_candidate_id": "CC-353",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-347:CC-353",
+      "token_jaccard:0.500",
+      "shared_token:nlp",
+      "suggested_type:entity",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-89794",
+    "left_candidate_id": "CC-347",
+    "right_candidate_id": "CC-354",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:依存",
+      "suggested_type:entity",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-89795",
+    "left_candidate_id": "CC-347",
+    "right_candidate_id": "CC-355",
+    "relation_type": "related_context_candidate",
+    "score": 0.36,
+    "reasons": [
+      "role_match",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "shared_token:依存",
+      "shared_roles:actor",
+      "suggested_type:entity",
+      "source_block:B-042"
+    ],
+    "confidence": 0.36
+  },
+  {
+    "similarity_id": "CS-89879",
+    "left_candidate_id": "CC-348",
+    "right_candidate_id": "CC-354",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-354:CC-348",
+      "shared_token:依存",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 9. 依存と実行環境",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.58
+  },
+  {
+    "similarity_id": "CS-89880",
+    "left_candidate_id": "CC-348",
+    "right_candidate_id": "CC-355",
+    "relation_type": "granularity_candidate",
+    "score": 0.81,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-355:CC-348",
+      "token_jaccard:0.500",
+      "shared_token:依存",
+      "shared_roles:actor,topic",
+      "suggested_type:entity",
+      "source_block:B-042"
+    ],
+    "confidence": 0.58
+  },
+  {
+    "similarity_id": "CS-89902",
+    "left_candidate_id": "CC-348",
+    "right_candidate_id": "CC-377",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-377:CC-348",
+      "token_jaccard:0.500",
+      "shared_token:依存",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.58
+  },
+  {
+    "similarity_id": "CS-89925",
+    "left_candidate_id": "CC-348",
+    "right_candidate_id": "CC-400",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-400:CC-348",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-89959",
+    "left_candidate_id": "CC-349",
+    "right_candidate_id": "CC-350",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-349:CC-350",
+      "token_jaccard:0.500",
+      "shared_token:runtime",
+      "suggested_type:entity",
+      "source_fragment:AF-0059"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-90298",
+    "left_candidate_id": "CC-353",
+    "right_candidate_id": "CC-363",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-363:CC-353",
+      "token_jaccard:0.500",
+      "shared_token:nlp",
+      "suggested_type:entity",
+      "source_fragment:AF-0062"
+    ],
+    "confidence": 0.7
+  },
+  {
+    "similarity_id": "CS-90369",
+    "left_candidate_id": "CC-354",
+    "right_candidate_id": "CC-355",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:依存",
+      "suggested_type:entity",
+      "source_fragment:AF-0060"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-90526",
+    "left_candidate_id": "CC-356",
+    "right_candidate_id": "CC-357",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-356:CC-357",
+      "token_jaccard:0.500",
+      "shared_token:dependency",
+      "suggested_type:entity",
+      "source_fragment:AF-0060"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-90642",
+    "left_candidate_id": "CC-357",
+    "right_candidate_id": "CC-397",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-397:CC-357",
+      "shared_token:dependency",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-90754",
+    "left_candidate_id": "CC-359",
+    "right_candidate_id": "CC-360",
+    "relation_type": "subspan_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-359:CC-360",
+      "token_jaccard:0.500",
+      "shared_token:backend",
+      "shared_token:heuristic",
+      "shared_roles:object",
+      "suggested_type:entity",
+      "source_fragment:AF-0061"
+    ],
+    "confidence": 0.63
+  },
+  {
+    "similarity_id": "CS-90755",
+    "left_candidate_id": "CC-359",
+    "right_candidate_id": "CC-361",
+    "relation_type": "granularity_candidate",
+    "score": 0.65,
+    "reasons": [
+      "surface_containment",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-359:CC-361",
+      "shared_token:backend",
+      "shared_roles:object",
+      "suggested_type:entity",
+      "source_fragment:AF-0061"
+    ],
+    "confidence": 0.65
+  },
+  {
+    "similarity_id": "CS-90757",
+    "left_candidate_id": "CC-359",
+    "right_candidate_id": "CC-363",
+    "relation_type": "related_context_candidate",
+    "score": 0.36,
+    "reasons": [
+      "role_match",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "shared_token:backend",
+      "shared_roles:object",
+      "suggested_type:entity",
+      "source_block:B-043"
+    ],
+    "confidence": 0.36
+  },
+  {
+    "similarity_id": "CS-90828",
+    "left_candidate_id": "CC-360",
+    "right_candidate_id": "CC-361",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-360:CC-361",
+      "token_jaccard:0.500",
+      "shared_token:backend",
+      "shared_roles:object",
+      "suggested_type:entity",
+      "source_fragment:AF-0061"
+    ],
+    "confidence": 0.705
+  },
+  {
+    "similarity_id": "CS-90830",
+    "left_candidate_id": "CC-360",
+    "right_candidate_id": "CC-363",
+    "relation_type": "related_context_candidate",
+    "score": 0.36,
+    "reasons": [
+      "role_match",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "shared_token:backend",
+      "shared_roles:object",
+      "suggested_type:entity",
+      "source_block:B-043"
+    ],
+    "confidence": 0.36
+  },
+  {
+    "similarity_id": "CS-90902",
+    "left_candidate_id": "CC-361",
+    "right_candidate_id": "CC-363",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-363:CC-361",
+      "token_jaccard:0.500",
+      "shared_token:backend",
+      "shared_roles:object",
+      "suggested_type:entity",
+      "source_fragment:AF-0062"
+    ],
+    "confidence": 0.71
+  },
+  {
+    "similarity_id": "CS-91149",
+    "left_candidate_id": "CC-364",
+    "right_candidate_id": "CC-400",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-400:CC-364",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-91759",
+    "left_candidate_id": "CC-374",
+    "right_candidate_id": "CC-375",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-374:CC-375",
+      "token_jaccard:0.714",
+      "shared_token:end",
+      "shared_token:to",
+      "shared_token:つだけ",
+      "suggested_type:entity",
+      "source_fragment:AF-0064"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-91760",
+    "left_candidate_id": "CC-374",
+    "right_candidate_id": "CC-376",
+    "relation_type": "subspan_candidate",
+    "score": 0.62,
+    "reasons": [
+      "surface_containment",
+      "token_overlap",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-374:CC-376",
+      "token_jaccard:0.429",
+      "shared_token:つだけ",
+      "shared_token:テスト",
+      "shared_token:一",
+      "suggested_type:entity",
+      "source_fragment:AF-0064"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-91815",
+    "left_candidate_id": "CC-374",
+    "right_candidate_id": "CC-431",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-374:CC-431",
+      "shared_token:テスト",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-91818",
+    "left_candidate_id": "CC-375",
+    "right_candidate_id": "CC-376",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-375:CC-376",
+      "token_jaccard:0.600",
+      "shared_token:つだけ",
+      "shared_token:テスト",
+      "shared_token:一",
+      "suggested_type:entity",
+      "source_fragment:AF-0064"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-91873",
+    "left_candidate_id": "CC-375",
+    "right_candidate_id": "CC-431",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-375:CC-431",
+      "shared_token:テスト",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-91930",
+    "left_candidate_id": "CC-376",
+    "right_candidate_id": "CC-431",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-376:CC-431",
+      "shared_token:テスト",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-92098",
+    "left_candidate_id": "CC-380",
+    "right_candidate_id": "CC-381",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-380:CC-381",
+      "token_jaccard:0.500",
+      "shared_token:graph",
+      "suggested_type:entity",
+      "source_fragment:AF-0064"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-92254",
+    "left_candidate_id": "CC-383",
+    "right_candidate_id": "CC-384",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-383:CC-384",
+      "token_jaccard:0.500",
+      "shared_token:improvement",
+      "suggested_type:entity",
+      "source_fragment:AF-0064"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-92863",
+    "left_candidate_id": "CC-397",
+    "right_candidate_id": "CC-398",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-397:CC-398",
+      "token_jaccard:0.667",
+      "shared_token:check",
+      "shared_token:policy",
+      "suggested_type:entity",
+      "source_fragment:AF-0066"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-92864",
+    "left_candidate_id": "CC-397",
+    "right_candidate_id": "CC-399",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-397:CC-399",
+      "shared_token:check",
+      "suggested_type:entity",
+      "source_fragment:AF-0066"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-92899",
+    "left_candidate_id": "CC-398",
+    "right_candidate_id": "CC-399",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-398:CC-399",
+      "token_jaccard:0.500",
+      "shared_token:check",
+      "suggested_type:entity",
+      "source_fragment:AF-0066"
+    ],
+    "confidence": 0.496
+  },
+  {
+    "similarity_id": "CS-93001",
+    "left_candidate_id": "CC-401",
+    "right_candidate_id": "CC-402",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-401:CC-402",
+      "token_jaccard:0.500",
+      "shared_token:方針変更時",
+      "suggested_type:entity",
+      "source_fragment:AF-0067"
+    ],
+    "confidence": 0.486
+  },
+  {
+    "similarity_id": "CS-93064",
+    "left_candidate_id": "CC-403",
+    "right_candidate_id": "CC-404",
+    "relation_type": "granularity_candidate",
+    "score": 0.85,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "role_match",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-403:CC-404",
+      "token_jaccard:0.500",
+      "shared_token:docs",
+      "shared_roles:object",
+      "suggested_type:entity",
+      "source_fragment:AF-0067"
+    ],
+    "confidence": 0.705
+  },
+  {
+    "similarity_id": "CS-93151",
+    "left_candidate_id": "CC-406",
+    "right_candidate_id": "CC-407",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-406:CC-407",
+      "token_jaccard:0.500",
+      "shared_token:.md",
+      "suggested_type:entity",
+      "source_fragment:AF-0068"
+    ],
+    "confidence": 0.668
+  },
+  {
+    "similarity_id": "CS-93156",
+    "left_candidate_id": "CC-406",
+    "right_candidate_id": "CC-412",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-406:CC-412",
+      "token_jaccard:0.500",
+      "shared_token:readme",
+      "suggested_type:entity",
+      "source_fragment:AF-0068"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-93183",
+    "left_candidate_id": "CC-407",
+    "right_candidate_id": "CC-413",
+    "relation_type": "granularity_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-413:CC-407",
+      "token_jaccard:0.500",
+      "shared_token:.md",
+      "suggested_type:entity",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.668
+  },
+  {
+    "similarity_id": "CS-93324",
+    "left_candidate_id": "CC-413",
+    "right_candidate_id": "CC-419",
+    "relation_type": "subspan_candidate",
+    "score": 0.7,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-413:CC-419",
+      "token_jaccard:0.500",
+      "shared_token:requirements",
+      "suggested_type:entity",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.6
+  },
+  {
+    "similarity_id": "CS-93389",
+    "left_candidate_id": "CC-416",
+    "right_candidate_id": "CC-430",
+    "relation_type": "subspan_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-430:CC-416",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-93410",
+    "left_candidate_id": "CC-418",
+    "right_candidate_id": "CC-420",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:要件一覧",
+      "suggested_type:entity",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-93411",
+    "left_candidate_id": "CC-418",
+    "right_candidate_id": "CC-421",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_fragment"
+    ],
+    "evidence": [
+      "shared_token:要件一覧",
+      "suggested_type:entity",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-93412",
+    "left_candidate_id": "CC-418",
+    "right_candidate_id": "CC-422",
+    "relation_type": "granularity_candidate",
+    "score": 0.46,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_source_block"
+    ],
+    "evidence": [
+      "surface_contains:CC-418:CC-422",
+      "suggested_type:entity",
+      "source_block:B-049"
+    ],
+    "confidence": 0.46
+  },
+  {
+    "similarity_id": "CS-93419",
+    "left_candidate_id": "CC-418",
+    "right_candidate_id": "CC-429",
+    "relation_type": "granularity_candidate",
+    "score": 0.4,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match"
+    ],
+    "evidence": [
+      "surface_contains:CC-418:CC-429",
+      "shared_token:要件一覧",
+      "suggested_type:entity"
+    ],
+    "confidence": 0.4
+  },
+  {
+    "similarity_id": "CS-93424",
+    "left_candidate_id": "CC-419",
+    "right_candidate_id": "CC-420",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-93425",
+    "left_candidate_id": "CC-419",
+    "right_candidate_id": "CC-421",
+    "relation_type": "related_context_candidate",
+    "score": 0.35,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.35
+  },
+  {
+    "similarity_id": "CS-93426",
+    "left_candidate_id": "CC-419",
+    "right_candidate_id": "CC-422",
+    "relation_type": "related_context_candidate",
+    "score": 0.31,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path",
+      "same_source_block"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_block:B-049"
+    ],
+    "confidence": 0.31
+  },
+  {
+    "similarity_id": "CS-93433",
+    "left_candidate_id": "CC-419",
+    "right_candidate_id": "CC-429",
+    "relation_type": "related_context_candidate",
+    "score": 0.25,
+    "reasons": [
+      "suggested_type_match",
+      "same_heading_path"
+    ],
+    "evidence": [
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係"
+    ],
+    "confidence": 0.25
+  },
+  {
+    "similarity_id": "CS-93438",
+    "left_candidate_id": "CC-420",
+    "right_candidate_id": "CC-421",
+    "relation_type": "subspan_candidate",
+    "score": 0.8,
+    "reasons": [
+      "surface_containment",
+      "high_token_jaccard",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-420:CC-421",
+      "token_jaccard:0.667",
+      "shared_token:11",
+      "shared_token:と",
+      "shared_token:本書",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0069"
+    ],
+    "confidence": 0.546
+  },
+  {
+    "similarity_id": "CS-93439",
+    "left_candidate_id": "CC-420",
+    "right_candidate_id": "CC-422",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-420:CC-422",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0070"
+    ],
+    "confidence": 0.584
+  },
+  {
+    "similarity_id": "CS-93446",
+    "left_candidate_id": "CC-420",
+    "right_candidate_id": "CC-429",
+    "relation_type": "subspan_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-420:CC-429",
+      "shared_token:要件一覧",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0071"
+    ],
+    "confidence": 0.566
+  },
+  {
+    "similarity_id": "CS-93451",
+    "left_candidate_id": "CC-421",
+    "right_candidate_id": "CC-422",
+    "relation_type": "granularity_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-421:CC-422",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0070"
+    ],
+    "confidence": 0.584
+  },
+  {
+    "similarity_id": "CS-93458",
+    "left_candidate_id": "CC-421",
+    "right_candidate_id": "CC-429",
+    "relation_type": "granularity_candidate",
+    "score": 0.6,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path",
+      "same_fragment"
+    ],
+    "evidence": [
+      "surface_contains:CC-421:CC-429",
+      "shared_token:要件一覧",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係",
+      "source_fragment:AF-0071"
+    ],
+    "confidence": 0.566
+  },
+  {
+    "similarity_id": "CS-93469",
+    "left_candidate_id": "CC-422",
+    "right_candidate_id": "CC-429",
+    "relation_type": "granularity_candidate",
+    "score": 0.5,
+    "reasons": [
+      "surface_containment",
+      "suggested_type_match",
+      "same_heading_path"
+    ],
+    "evidence": [
+      "surface_contains:CC-429:CC-422",
+      "suggested_type:entity",
+      "heading_path:Requirements Specification > 11. 本書と要件一覧の関係"
+    ],
+    "confidence": 0.5
+  }
+]

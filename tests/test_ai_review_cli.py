@@ -1722,7 +1722,7 @@ def test_analysis_session_cli_creates_session_files(
     bundle = session_data["config"]["resource_bundle"]
     input_overrides = session_data["config"]["input_overrides"]
     assert bundle["profile_stack"]["base_profile_path"].endswith("base_profile.json")
-    assert bundle["normalization_dir"].endswith("/shared_resources/normalization")
+    assert bundle["normalization_dir"] == "shared_resources/normalization"
     assert input_overrides["base_profile_path"] is None
     assert input_overrides["overlay_profile_paths"] is None
     assert input_overrides["concepts_path"] is None
@@ -1732,6 +1732,38 @@ def test_analysis_session_cli_creates_session_files(
     captured = capsys.readouterr().out
     assert "=== ANALYSIS SESSION STARTUP ===" in captured
     assert "MESSAGE: Created session" in captured
+
+
+def test_analysis_session_cli_uses_session_label_in_directory_name(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    sessions_root = tmp_path / "sessions"
+    source_path = tmp_path / "requirements-specification.md"
+    source_path.write_text("# Requirements\n\nAST を管理する。\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "semantic_dsl_lab.interfaces.cli.analysis_session_commands."
+        "ResourceBootstrapPipeline.bootstrap",
+        _fake_analysis_bootstrap,
+    )
+    inputs = iter(["n", str(source_path), "q"])
+    monkeypatch.setattr("builtins.input", lambda _: next(inputs))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "semantic-dsl-lab",
+            "analysis-session",
+            "--sessions-root",
+            str(sessions_root),
+            "--session-label",
+            "managed-requirements",
+        ],
+    )
+
+    main()
+
+    session_dir = next(sessions_root.iterdir())
+    assert "managed-requirements-requirements-specification" in session_dir.name
 
 
 def test_extract_cli_honors_concept_registry_argument(

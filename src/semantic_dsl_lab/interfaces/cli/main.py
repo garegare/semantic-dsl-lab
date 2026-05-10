@@ -447,6 +447,7 @@ def main() -> None:
     parser.add_argument("--bootstrap-dir")
     parser.add_argument("--output-dir")
     parser.add_argument("--sessions-root")
+    parser.add_argument("--session-label")
     parser.add_argument("--profiles-root")
     parser.add_argument("--domain-profile")
     parser.add_argument("--document-profile-output")

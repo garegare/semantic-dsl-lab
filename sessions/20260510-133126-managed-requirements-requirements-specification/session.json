@@ -1,0 +1,88 @@
+{
+  "session_id": "20260510-133126-managed-requirements-requirements-specification",
+  "source_path": "docs/requirements-specification.md",
+  "source_kind": "file",
+  "source_ref": "docs/requirements-specification.md",
+  "sessions_root": "sessions",
+  "session_dir": "sessions/20260510-133126-managed-requirements-requirements-specification",
+  "artifacts_dir": "sessions/20260510-133126-managed-requirements-requirements-specification/artifacts",
+  "created_at": "2026-05-10T13:31:26.679585+00:00",
+  "updated_at": "2026-05-10T13:31:29.192889+00:00",
+  "status": "active",
+  "current_review_index": 0,
+  "total_review_items": 434,
+  "completed_review_items": 0,
+  "config": {
+    "resource_bundle": {
+      "profile_stack": {
+        "base_profile_path": "shared_resources/profiles/base_profile.json",
+        "overlay_profile_paths": [
+          "shared_resources/profiles/domains/default_domain_profile.json"
+        ]
+      },
+      "concepts_path": "shared_resources/concepts/default_concepts.json",
+      "results_path": "shared_resources/results/default_results.json",
+      "templates_path": "shared_resources/templates/default_templates.json",
+      "normalization_dir": "shared_resources/normalization",
+      "concept_registry_ref": {
+        "kind": "none"
+      },
+      "materialized_registry_view_path": null,
+      "resolved_at": "2026-05-10T13:31:26.681161+00:00",
+      "resolution_sources": {
+        "base_profile_path": "saved_bundle",
+        "overlay_profile_paths": "saved_bundle",
+        "concepts_path": "saved_bundle",
+        "results_path": "saved_bundle",
+        "templates_path": "saved_bundle",
+        "normalization_dir": "saved_bundle",
+        "concept_registry_path": "default"
+      },
+      "input_overrides": {
+        "base_profile_path": {
+          "raw_value": null,
+          "resolved_value": "shared_resources/profiles/base_profile.json",
+          "source": "saved_bundle"
+        },
+        "overlay_profile_paths": {
+          "raw_value": null,
+          "resolved_value": [
+            "shared_resources/profiles/domains/default_domain_profile.json"
+          ],
+          "source": "saved_bundle"
+        },
+        "concepts_path": {
+          "raw_value": null,
+          "resolved_value": "shared_resources/concepts/default_concepts.json",
+          "source": "saved_bundle"
+        },
+        "results_path": {
+          "raw_value": null,
+          "resolved_value": "shared_resources/results/default_results.json",
+          "source": "saved_bundle"
+        },
+        "templates_path": {
+          "raw_value": null,
+          "resolved_value": "shared_resources/templates/default_templates.json",
+          "source": "saved_bundle"
+        },
+        "normalization_dir": {
+          "raw_value": null,
+          "resolved_value": "shared_resources/normalization",
+          "source": "saved_bundle"
+        },
+        "concept_registry_path": null
+      }
+    },
+    "input_overrides": {
+      "base_profile_path": null,
+      "overlay_profile_paths": null,
+      "concepts_path": null,
+      "results_path": null,
+      "templates_path": null,
+      "normalization_dir": null,
+      "concept_registry_path": null
+    },
+    "concept_seed": null
+  }
+}

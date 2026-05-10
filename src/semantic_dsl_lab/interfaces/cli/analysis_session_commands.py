@@ -74,6 +74,7 @@ def run_analysis_session_command(args: argparse.Namespace) -> None:
     )
     app = AnalysisSessionApp(
         sessions_root=sessions_root,
+        session_label=args.session_label,
         config=AnalysisSessionConfig(
             resource_bundle=resolver.resolve(input_overrides=input_overrides),
             input_overrides=input_overrides,
@@ -96,8 +97,15 @@ def _explicit_cli_options(argv: list[str]) -> set[str]:
 
 
 class AnalysisSessionApp:
-    def __init__(self, *, sessions_root: Path, config: AnalysisSessionConfig) -> None:
+    def __init__(
+        self,
+        *,
+        sessions_root: Path,
+        session_label: str | None,
+        config: AnalysisSessionConfig,
+    ) -> None:
         self.sessions_root = sessions_root
+        self.session_label = session_label
         self.config = config
         self.bootstrap_pipeline = ResourceBootstrapPipeline()
         self.resource_bundle_resolver = ResourceBundleResolver()
@@ -170,7 +178,10 @@ class AnalysisSessionApp:
         if source_path.suffix.lower() not in {".md", ".txt"}:
             self._print_message("Supported session files are .md and .txt.")
             return
-        session_id = self.store.allocate_session_id(source_path.stem)
+        session_id = self.store.allocate_session_id(
+            source_path.stem,
+            label=self.session_label,
+        )
         session_dir = self.sessions_root / session_id
         artifacts_dir = session_dir / "artifacts"
         session_dir.mkdir(parents=True, exist_ok=False)
@@ -188,7 +199,10 @@ class AnalysisSessionApp:
         )
         self.store.write_session_record(record)
         self.store.write_decisions(session_dir, AnalysisDecisionStore())
-        self.store.append_history(session_dir, f"create_session source={source_path}")
+        self.store.append_history(
+            session_dir,
+            f"create_session source={self.store.display_path(source_path)}",
+        )
         self._rebuild_session(record)
         if announce:
             self._print_message(f"Created session {session_id}.")

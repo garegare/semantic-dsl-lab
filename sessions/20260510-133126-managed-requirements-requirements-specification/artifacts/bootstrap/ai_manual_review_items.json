@@ -1,0 +1,234 @@
+[
+  {
+    "review_item_id": "AIMR-CSG-001-15",
+    "group_id": "CSG-001-15",
+    "candidate_ids": [
+      "CC-037"
+    ],
+    "candidates": [
+      {
+        "candidate_id": "CC-037",
+        "surface": "Link",
+        "local_concept_id": "DOC_CONCEPT:LINK:4F6C3A1E",
+        "suggested_concept_id": "C_AUTO_LINK",
+        "suggested_type": "entity",
+        "aliases": [
+          "link"
+        ],
+        "roles": [
+          "actor",
+          "topic"
+        ],
+        "confidence": 0.818,
+        "review_priority": 18,
+        "parent_candidate_id": "CC-214",
+        "candidate_relation": "subspan_of",
+        "warnings": [
+          "subspan_candidate"
+        ],
+        "evidence_texts": [
+          "Link",
+          "source:chunk:Link",
+          "chunk_type:noun_chunk:Link"
+        ],
+        "source_fragment_ids": [
+          "AF-0005",
+          "AF-0027",
+          "AF-0028",
+          "AF-0029",
+          "AF-0030",
+          "AF-0071"
+        ],
+        "heading_paths": [
+          [
+            "Requirements Specification",
+            "5. AST、Rule、Link"
+          ]
+        ],
+        "queue_type": "manual",
+        "queue_reason": "protected_singleton_ambiguous",
+        "queue_notes": [
+          "保護対象だが type や resource 化判断が曖昧なため manual に残す。"
+        ]
+      }
+    ],
+    "similarities": [],
+    "context_hints": [
+      "4. Fragment と差分追跡 (heading_sentence_candidate)",
+      "1. 対象と目的 (heading_sentence_candidate)",
+      "10. 検証と保守 (heading_sentence_candidate)",
+      "6. Bootstrap と resource 運用 (heading_sentence_candidate)",
+      "5. AST、Rule、Link (section_title_candidate)"
+    ],
+    "queue_type": "manual",
+    "queue_reason": "protected_singleton_ambiguous",
+    "queue_notes": [
+      "保護対象だが type や resource 化判断が曖昧なため manual に残す。"
+    ],
+    "source_summary": "見出し: Requirements Specification > 5. AST、Rule、Link | fragment: AF-0044, AF-0045, AF-0058, AF-0063, AF-0030 | parents: CC-272 各 queue item (各 queue item) / CC-341 product_conflict_items (product_conflict_items) / CC-214 LinkReviewItem (LinkReviewItem) | context: 4. Fragment と差分追跡 (heading_sentence_candidate) / 1. 対象と目的 (heading_sentence_candidate) / 10. 検証と保守 (heading_sentence_candidate)",
+    "reason_code": "llm_review_candidate",
+    "reason_message": "複数候補の整理判断が必要。",
+    "suggested_types": [
+      "entity"
+    ],
+    "relation_types": [],
+    "max_review_priority": 18
+  },
+  {
+    "review_item_id": "AIMR-UNGROUPED",
+    "group_id": null,
+    "candidate_ids": [
+      "CC-175"
+    ],
+    "candidates": [
+      {
+        "candidate_id": "CC-175",
+        "surface": "SET",
+        "local_concept_id": "DOC_CONCEPT:SET:2D9E2103",
+        "suggested_concept_id": "C_AUTO_SET",
+        "suggested_type": "entity",
+        "aliases": [],
+        "roles": [],
+        "confidence": 0.59,
+        "review_priority": 42,
+        "parent_candidate_id": null,
+        "candidate_relation": null,
+        "warnings": [],
+        "evidence_texts": [
+          "SET",
+          "source:chunk:SET",
+          "chunk_type:code:SET"
+        ],
+        "source_fragment_ids": [
+          "AF-0023"
+        ],
+        "heading_paths": [],
+        "queue_type": "manual",
+        "queue_reason": "protected_singleton_ambiguous",
+        "queue_notes": [
+          "保護対象だが type や resource 化判断が曖昧なため manual に残す。"
+        ]
+      }
+    ],
+    "similarities": [],
+    "context_hints": [],
+    "queue_type": "manual",
+    "queue_reason": "protected_singleton_ambiguous",
+    "queue_notes": [
+      "保護対象だが type や resource 化判断が曖昧なため manual に残す。"
+    ],
+    "source_summary": "fragment: AF-0023",
+    "reason_code": "protected_singleton_ambiguous",
+    "reason_message": "重要語だが type や resource 化価値の判断が曖昧なため人間確認へ回す。",
+    "suggested_types": [
+      "entity"
+    ],
+    "relation_types": [],
+    "max_review_priority": 42
+  },
+  {
+    "review_item_id": "AIMR-UNGROUPED",
+    "group_id": null,
+    "candidate_ids": [
+      "CC-172"
+    ],
+    "candidates": [
+      {
+        "candidate_id": "CC-172",
+        "surface": "MAY",
+        "local_concept_id": "DOC_CONCEPT:MAY:816158CA",
+        "suggested_concept_id": "C_AUTO_MAY",
+        "suggested_type": "entity",
+        "aliases": [],
+        "roles": [],
+        "confidence": 0.59,
+        "review_priority": 42,
+        "parent_candidate_id": null,
+        "candidate_relation": null,
+        "warnings": [],
+        "evidence_texts": [
+          "MAY",
+          "source:chunk:MAY",
+          "chunk_type:code:MAY"
+        ],
+        "source_fragment_ids": [
+          "AF-0023"
+        ],
+        "heading_paths": [],
+        "queue_type": "manual",
+        "queue_reason": "protected_singleton_ambiguous",
+        "queue_notes": [
+          "保護対象だが type や resource 化判断が曖昧なため manual に残す。"
+        ]
+      }
+    ],
+    "similarities": [],
+    "context_hints": [],
+    "queue_type": "manual",
+    "queue_reason": "protected_singleton_ambiguous",
+    "queue_notes": [
+      "保護対象だが type や resource 化判断が曖昧なため manual に残す。"
+    ],
+    "source_summary": "fragment: AF-0023",
+    "reason_code": "protected_singleton_ambiguous",
+    "reason_message": "重要語だが type や resource 化価値の判断が曖昧なため人間確認へ回す。",
+    "suggested_types": [
+      "entity"
+    ],
+    "relation_types": [],
+    "max_review_priority": 42
+  },
+  {
+    "review_item_id": "AIMR-UNGROUPED",
+    "group_id": null,
+    "candidate_ids": [
+      "CC-190"
+    ],
+    "candidates": [
+      {
+        "candidate_id": "CC-190",
+        "surface": "DSL",
+        "local_concept_id": "DOC_CONCEPT:DSL:755B1DA6",
+        "suggested_concept_id": "C_AUTO_DSL",
+        "suggested_type": "entity",
+        "aliases": [],
+        "roles": [],
+        "confidence": 0.67,
+        "review_priority": 54,
+        "parent_candidate_id": null,
+        "candidate_relation": null,
+        "warnings": [],
+        "evidence_texts": [
+          "DSL",
+          "source:chunk:DSL",
+          "chunk_type:code:DSL"
+        ],
+        "source_fragment_ids": [
+          "AF-0026",
+          "AF-0063"
+        ],
+        "heading_paths": [],
+        "queue_type": "manual",
+        "queue_reason": "protected_singleton_ambiguous",
+        "queue_notes": [
+          "保護対象だが type や resource 化判断が曖昧なため manual に残す。"
+        ]
+      }
+    ],
+    "similarities": [],
+    "context_hints": [],
+    "queue_type": "manual",
+    "queue_reason": "protected_singleton_ambiguous",
+    "queue_notes": [
+      "保護対象だが type や resource 化判断が曖昧なため manual に残す。"
+    ],
+    "source_summary": "fragment: AF-0026, AF-0063",
+    "reason_code": "protected_singleton_ambiguous",
+    "reason_message": "重要語だが type や resource 化価値の判断が曖昧なため人間確認へ回す。",
+    "suggested_types": [
+      "entity"
+    ],
+    "relation_types": [],
+    "max_review_priority": 54
+  }
+]
