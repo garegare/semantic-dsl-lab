@@ -7,6 +7,16 @@
 基本入力は元文書のみで、既存 resource や concept seed は任意の補助入力とする。
 bootstrap / extract / draft evaluation は別物ではなく、この本流を前半または後半だけ切り出した部分実行として位置付ける。
 
+resource 解決については、`resources/` 直参照を正本契約にせず fallback 専用へ寄せる。
+runtime が何を読むかは `ResolvedResourceBundle`、profile 層の正準入力は `ProfileStack`、approved 反映先は `PromotionTarget` で表す。
+`runtime_source` と `promotion_target` は別契約であり、同一でなくてよい。
+以下は現行実装の説明ではなく、これから導入する予定の契約案である。
+詳細は次を参照する。
+
+- [resolved-resource-bundle](resolved-resource-bundle.md)
+- [profile-stack](profile-stack.md)
+- [promotion-target](promotion-target.md)
+
 役割は大きく分けて次の通り。
 
 - `DocumentBlock` 層で文書を正規化する

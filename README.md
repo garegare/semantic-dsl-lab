@@ -49,9 +49,14 @@ python scripts/check_dependency_policy.py
 
 ## 詳細設計
 
+次の 3 文書は現行実装の説明というより、resource/session 境界を整理するための導入予定契約である。
+
 - [architecture](docs/architecture.md)
 - [requirements](docs/requirements.md)
 - [requirements specification](docs/requirements-specification.md)
+- [resolved resource bundle](docs/resolved-resource-bundle.md)
+- [profile stack](docs/profile-stack.md)
+- [promotion target](docs/promotion-target.md)
 - [document block and fragment](docs/document-block-and-fragment.md)
 - [traceability and links](docs/traceability-and-links.md)
 - [llm fallback policy](docs/llm-fallback-policy.md)
