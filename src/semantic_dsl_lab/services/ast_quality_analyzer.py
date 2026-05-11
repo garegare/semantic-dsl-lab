@@ -89,6 +89,7 @@ class AstQualityAnalyzer:
         spec_knowledge_findings = self._build_spec_knowledge_findings(
             normalized_rules=normalized_rules,
             spec_knowledge_nodes=spec_knowledge_nodes,
+            registry_ids=registry_ids,
         )
         consistency_findings = self._build_consistency_findings(normalized_rules)
         unresolved_findings = self._build_unresolved_concept_findings(
@@ -103,6 +104,7 @@ class AstQualityAnalyzer:
         unparsed_fragments = self._build_unparsed_fragments(
             analysis_fragments=analysis_fragments,
             rules=rules,
+            spec_knowledge_nodes=spec_knowledge_nodes,
             fallback_queue=fallback_queue,
             review_queue=review_queue,
         )
@@ -404,16 +406,13 @@ class AstQualityAnalyzer:
         *,
         normalized_rules: list[NormalizedRule],
         spec_knowledge_nodes: list[SpecKnowledgeNode],
+        registry_ids: set[str],
     ) -> list[AstQualityFinding]:
         if not spec_knowledge_nodes:
             return []
         findings: list[AstQualityFinding] = []
-        glossary_concept_ids = {
-            concept_id
-            for node in spec_knowledge_nodes
-            if node.kind == "glossary"
-            for concept_id in node.concept_ids
-        }
+        glossary_concept_ids = self._confirmed_glossary_concept_ids(spec_knowledge_nodes)
+        definition_concept_ids = glossary_concept_ids | registry_ids
         rationale_targets = {
             target_id
             for node in spec_knowledge_nodes
@@ -442,7 +441,7 @@ class AstQualityAnalyzer:
             missing_glossary = sorted(
                 concept_id
                 for concept_id in comparable_concepts
-                if concept_id not in glossary_concept_ids
+                if concept_id not in definition_concept_ids
             )
             if missing_glossary:
                 findings.append(
@@ -702,6 +701,7 @@ class AstQualityAnalyzer:
         *,
         analysis_fragments: list[AnalysisFragment],
         rules: list[Rule],
+        spec_knowledge_nodes: list[SpecKnowledgeNode],
         fallback_queue: list[QueueItem],
         review_queue: list[QueueItem],
     ) -> list[UnparsedFragmentReport]:
@@ -712,11 +712,18 @@ class AstQualityAnalyzer:
             )
             if fragment_id
         }
+        fragment_ids_with_spec_knowledge = {
+            node.fragment_id
+            for node in spec_knowledge_nodes
+            if node.kind != "unknown"
+        }
         fallback_by_fragment_id = {item.analysis_fragment_id: item for item in fallback_queue}
         review_by_fragment_id = {item.analysis_fragment_id: item for item in review_queue}
         reports: list[UnparsedFragmentReport] = []
         for fragment in analysis_fragments:
             if fragment.fragment_id in fragment_ids_with_ast:
+                continue
+            if fragment.fragment_id in fragment_ids_with_spec_knowledge:
                 continue
             queue_item = fallback_by_fragment_id.get(
                 fragment.fragment_id
@@ -773,6 +780,19 @@ class AstQualityAnalyzer:
             for link in node.links
             if link.role == role
         }
+
+    def _confirmed_glossary_concept_ids(
+        self,
+        spec_knowledge_nodes: list[SpecKnowledgeNode],
+    ) -> set[str]:
+        concept_ids: set[str] = set()
+        for node in spec_knowledge_nodes:
+            if node.kind != "glossary" or node.structure is None:
+                continue
+            subject = node.structure.get("subject")
+            if isinstance(subject, str) and subject.startswith("C_"):
+                concept_ids.add(subject)
+        return concept_ids
 
     def _normalize_rule(self, rule: Rule) -> NormalizedRule:
         payload = self._flatten_payload(rule.ast.model_dump(mode="json"))
