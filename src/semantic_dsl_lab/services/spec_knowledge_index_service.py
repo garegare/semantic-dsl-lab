@@ -251,6 +251,50 @@ class SpecKnowledgeIndexService:
                 [],
             )
 
+        if any(keyword in text for keyword in self.policy.assumption_keywords):
+            return (
+                "assumption",
+                {
+                    "type": "assumption",
+                    "assumption": text,
+                },
+                [],
+                [],
+            )
+
+        if any(keyword in text for keyword in self.policy.constraint_keywords):
+            return (
+                "constraint",
+                {
+                    "type": "constraint",
+                    "constraint": text,
+                },
+                [],
+                [],
+            )
+
+        if any(keyword in text for keyword in self.policy.example_keywords):
+            return (
+                "example",
+                {
+                    "type": "example",
+                    "example": text,
+                },
+                [],
+                [],
+            )
+
+        if any(keyword in text for keyword in self.policy.note_keywords):
+            return (
+                "note",
+                {
+                    "type": "note",
+                    "note": text,
+                },
+                [],
+                [],
+            )
+
         return ("unknown", None, [], [])
 
     def _collect_review_reasons(

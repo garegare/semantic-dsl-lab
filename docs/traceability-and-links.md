@@ -41,6 +41,13 @@ AST provenance は従来どおり `source_block_id` / `source_fragment_id` / `sp
 
 AST 内 provenance と `Link` に加えて、この index を持つことで「AST に落ちなかったが仕様上重要な断片」を後段診断へ渡せる。
 
+`AstQualityAnalyzer` は `spec_knowledge_nodes` を入力に受け取れる。これにより、AST だけでは見えない次の診断を追加できる。
+
+- rule があるのに rationale がない
+- concept が rule で使われているのに glossary がない
+- unresolved node が残っている
+- rationale / assumption / constraint / example / note が rule に結び付いていない
+
 ## rule -> fragment / concept / document block
 
 `LinkService` は、まず AST と fragment 文脈から確定できる link を作る。

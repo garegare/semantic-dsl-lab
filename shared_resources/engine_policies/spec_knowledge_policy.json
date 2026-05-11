@@ -14,6 +14,24 @@
     "TODO",
     "TBD"
   ],
+  "assumption_keywords": [
+    "前提",
+    "想定"
+  ],
+  "constraint_keywords": [
+    "制約",
+    "上限",
+    "下限"
+  ],
+  "example_keywords": [
+    "例えば",
+    "例:",
+    "例："
+  ],
+  "note_keywords": [
+    "なお",
+    "補足"
+  ],
   "default_classified_confidence": 0.7,
   "default_unknown_confidence": 0.4,
   "rationale_link_confidence": 0.7,

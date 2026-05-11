@@ -40,6 +40,7 @@ from semantic_dsl_lab.models.profile import EffectiveProfile
 from semantic_dsl_lab.models.registry_patch import RegistryPatch
 from semantic_dsl_lab.models.review import QueueItem
 from semantic_dsl_lab.models.rule import Rule
+from semantic_dsl_lab.models.spec_knowledge import SpecKnowledgeNode
 from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
 from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline, ExtractionResult
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
@@ -489,6 +490,7 @@ def main() -> None:
     parser.add_argument("--input-file")
     parser.add_argument("--ast-file")
     parser.add_argument("--fragments-file")
+    parser.add_argument("--spec-knowledge-file")
     parser.add_argument("--fallback-queue-file")
     parser.add_argument("--review-queue-file")
     parser.add_argument("--suggestions")
@@ -668,6 +670,11 @@ def main() -> None:
             )
         rules = _load_ast_quality_rules(Path(args.ast_file))
         analysis_fragments = _load_model_list(Path(args.fragments_file), AnalysisFragment)
+        spec_knowledge_nodes = (
+            _load_model_list(Path(args.spec_knowledge_file), SpecKnowledgeNode)
+            if args.spec_knowledge_file
+            else []
+        )
         fallback_queue = (
             _load_model_list(Path(args.fallback_queue_file), QueueItem)
             if args.fallback_queue_file
@@ -696,6 +703,7 @@ def main() -> None:
         report = AstQualityAnalyzer().analyze(
             rules=rules,
             analysis_fragments=analysis_fragments,
+            spec_knowledge_nodes=spec_knowledge_nodes,
             fallback_queue=fallback_queue,
             review_queue=review_queue,
             concept_registry=concept_registry,

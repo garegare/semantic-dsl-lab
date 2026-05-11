@@ -338,6 +338,10 @@ def test_spec_knowledge_index_uses_engine_policy_for_classifier_defaults() -> No
             glossary_patterns=[r"^(?P<term>[^:]+):(?P<description>.+)$"],
             rationale_keywords=["背景"],
             unresolved_keywords=["保留"],
+            assumption_keywords=["前提"],
+            constraint_keywords=["制約"],
+            example_keywords=["例えば"],
+            note_keywords=["なお"],
             default_classified_confidence=0.81,
             default_unknown_confidence=0.22,
             rationale_link_confidence=0.66,
@@ -378,3 +382,55 @@ def test_spec_knowledge_index_uses_engine_policy_for_classifier_defaults() -> No
     assert glossary_nodes[0].structure["subject"] == "C_CREDENTIAL"
     assert unresolved_nodes[0].kind == "unresolved"
     assert unresolved_nodes[0].confidence == 0.81
+
+
+def test_spec_knowledge_index_classifies_additional_kinds() -> None:
+    service = SpecKnowledgeIndexService(
+        spec_knowledge_policy=SpecKnowledgePolicy(
+            glossary_patterns=[],
+            rationale_keywords=[],
+            unresolved_keywords=[],
+            assumption_keywords=["前提"],
+            constraint_keywords=["制約"],
+            example_keywords=["例えば"],
+            note_keywords=["なお"],
+        )
+    )
+
+    nodes, _, _ = service.build(
+        analysis_fragments=[
+            AnalysisFragment(
+                fragment_id="AF-0001",
+                source_ref="S1",
+                text="前提: 管理者が設定済みであること。",
+            ),
+            AnalysisFragment(
+                fragment_id="AF-0002",
+                source_ref="S1",
+                text="この制約は 100 件までとする。",
+            ),
+            AnalysisFragment(
+                fragment_id="AF-0003",
+                source_ref="S1",
+                text="例えば、管理者は再承認できる。",
+            ),
+            AnalysisFragment(
+                fragment_id="AF-0004",
+                source_ref="S1",
+                text="なお、この値は保存されない。",
+            ),
+        ],
+        raw_fragments=[],
+        fragment_validation_reports=[],
+        rules=[],
+        links=[],
+        fallback_queue=[],
+        review_queue=[],
+        concepts=[],
+    )
+
+    assert [node.kind for node in nodes] == ["assumption", "constraint", "example", "note"]
+    assert nodes[0].structure == {"type": "assumption", "assumption": nodes[0].source_text}
+    assert nodes[1].structure == {"type": "constraint", "constraint": nodes[1].source_text}
+    assert nodes[2].structure == {"type": "example", "example": nodes[2].source_text}
+    assert nodes[3].structure == {"type": "note", "note": nodes[3].source_text}

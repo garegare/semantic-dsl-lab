@@ -10,6 +10,10 @@ FindingType = Literal[
     "missing_exception",
     "missing_permission_rule",
     "missing_audit_rule",
+    "missing_glossary",
+    "missing_rationale",
+    "unresolved_spec_knowledge",
+    "background_without_rule",
     "contradiction",
     "modifier_gap",
     "unparsed_fragment",
@@ -29,6 +33,11 @@ class AstCoverageSummary(BaseModel):
     unresolved_concepts: int = 0
     manual_items: int = 0
     template_match_failure_reasons: dict[str, int] = Field(default_factory=dict)
+    spec_knowledge_nodes_total: int = 0
+    spec_knowledge_rule_nodes: int = 0
+    spec_knowledge_glossary_nodes: int = 0
+    spec_knowledge_rationale_nodes: int = 0
+    spec_knowledge_unresolved_nodes: int = 0
 
 
 class AstCoverageMatrixRow(BaseModel):
