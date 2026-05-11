@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 NormalizationTarget = Literal["concept", "result", "template", "profile", "extract"]
 NormalizationType = Literal["entity", "action", "event", "result", "phrase"]
 NormalizationForm = Literal["canonical", "action", "result"]
+SurfaceNormalizationKind = Literal["action", "result"]
 
 
 class NormalizationCluster(BaseModel):
@@ -18,3 +19,9 @@ class NormalizationCluster(BaseModel):
     action_canonical: str | None = None
     result_canonical: str | None = None
     related_clusters: list[str] = Field(default_factory=list)
+
+
+class SurfaceNormalizationRule(BaseModel):
+    surface: str
+    normalized: str
+    kind: SurfaceNormalizationKind

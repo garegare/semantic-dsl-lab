@@ -198,10 +198,12 @@ approved / edited suggestion
 - `DocumentValidationService`: block 構造の欠落や不整合を検出する
 - `FragmentService`: `base_profile` と effective profile から `RawFragment` / `AnalysisFragment` を作る
   effective profile は `base -> domain -> document/generated` の継承を `EffectiveProfileService` で解決してから使う
+  engine default の clause split heuristic は `ClauseSplitRuleSet` resource から読み、文書固有の追加調整だけを profile で扱う
   `fragment_id` は downstream 参照用 ID としつつ、`content_key` / `location_key` / `fragment_key` / `source_fingerprint` を同時に付与する
   `fragment_revision` / `lineage_id` / `previous_fragment_revision` / `previous_source_fingerprint` / `diff_status` を持てるようにし、差分解析では lineage を継承する
   `fragment_key` は再照合用、`source_fingerprint` は本文完全一致判定用で、章移動だけでは変わらない
 - `ConceptCandidateExtractor`: 辞書未収載の概念候補を集約する
+  engine default の stopword / warning / relation heuristic は `CandidateExtractionPolicy` resource から読み、profile term はその後段の文書固有調整に限定する
   見出し語、複合名詞 chunk、shallow role、warning を evidence ごとに集約し、`review_priority` を付ける
   `Xに Yする` / `Xは対象外` / `Xから Yする` / `Xへ Yする` / `Xとして Yする` のような助詞パターンも shallow role として拾う
   heading 由来の長い節タイトル候補は evidence を保持したまま低優先化し、弱い単独文脈語も複合候補を残したまま低優先化する
@@ -209,9 +211,11 @@ approved / edited suggestion
   candidate similarity 前段の前処理として部分候補へ `parent_candidate_id` / `candidate_relation` を付け、削除せず review へ流す
 - `ResultCandidateExtractor`: result 辞書未収載の outcome 候補を集約する
 - `NormalizationRepository` / `NormalizationService`: `shared_shared_resources/normalization/*.json` の cluster resource を読み込み、concept / result / template / profile / extract で共通の canonical / alias / action-result bridge を引く
+- `ParseService`: heuristic parser engine。token / shallow role の既定 heuristic は `HeuristicRuleSet`、predicate surface normalize は normalization surface rule、particle-based shallow role pattern は role pattern resource から読む
 - `TemplateCandidateExtractor`: AST 化しにくい表現から template 候補を起こす
 - `ProfileCandidateExtractor`: document_profile に追加検討する rule 候補を起こす
 - `CandidateSimilarityService`: seed なし bootstrap で分散した concept candidate に対して、正規化一致・部分包含・構成語一致・role 一致・evidence 近接から `CandidateSimilarity` / `CandidateSimilarityGroup` を作る。自動統合はせず、AI補助と人間確認の前段整理だけを担当する
+  score weight / threshold / suffix / generic surface は `SimilarityPolicy` resource に置き、service 本体へ固定値を追加しない
 - `AICandidateReviewInputBuilder`: `ConceptCandidate` / `BootstrapReviewItem` / `CandidateSimilarity` / `CandidateSimilarityGroup` から LLM 向けの `AICandidateReviewInput` を作る。warning は `warning_label` に圧縮し、evidence は短く切って渡す。さらに `queue_type=merge/split/context/manual` を付けて、同義 merge、粒度差 split、文脈語、曖昧候補を事前分離する。mixed batch は candidate 間 graph を分解し、hub/generic node や weak context/subspan leaf を component 接続に使わず、core component だけを split/merge queue に残す
 - `AICandidateSplitSuggestionCompiler`: `split` queue を LLM に投げず、representative + separate を deterministic compile する。動詞活用形や抽出ミスは `ai_suppressed_items.json`、文脈語は `ai_context_review_items.json`、vendor/product conflict は `ai_product_conflict_items.json`、本当に曖昧なものだけ `ai_manual_review_items.json` へ送る
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する

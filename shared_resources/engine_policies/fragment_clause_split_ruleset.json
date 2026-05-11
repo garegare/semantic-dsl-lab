@@ -1,0 +1,17 @@
+{
+  "fragmentable_block_types": ["paragraph", "list_item", "table_cell", "note", "unknown"],
+  "supported_fragment_effects": ["split_after_condition_clause", "split_as_exception", "split_as_state_condition"],
+  "condition_tail_pattern": "(場合|とき|時|際|なら)(、|は、|は)$",
+  "state_tail_pattern": ".+は(?:、)?$",
+  "exception_tail_pattern": "^ただし.+は(?:、)?$",
+  "exclusion_tail_pattern": ".+(を除いて|を除き|除き)(、)?$",
+  "unit_start_pattern": "^(ただし|なお|一方)",
+  "condition_head_pattern": "^.+(場合|とき|時|際|なら)(、|は、|は)$",
+  "boundary_specs": [
+    {"rule_id": "HX-001", "effect": "split_before_condition_clause", "suppression_effect": "split_after_condition_clause", "pattern": "、(?=[^、。]*(場合|とき|時|際|なら)(、|は、|は))", "priority": 45, "confidence": 0.84, "boundary_mode": "end"},
+    {"rule_id": "HX-002", "effect": "split_as_exception", "suppression_effect": "split_as_exception", "pattern": "(?:^|、)(ただし.+?は(?:、)?)", "priority": 35, "confidence": 0.88, "boundary_mode": "end"},
+    {"rule_id": "HX-003", "effect": "split_before_contextual_clause", "suppression_effect": "split_as_exception", "pattern": "、(?=(ただし|なお|一方))", "priority": 45, "confidence": 0.82, "boundary_mode": "end"},
+    {"rule_id": "HX-004", "effect": "split_before_exclusion_clause", "suppression_effect": "split_as_exception", "pattern": "、(?=[^、。]*(を除いて|を除き|除き|除く)(、|。|$))", "priority": 45, "confidence": 0.83, "boundary_mode": "end"},
+    {"rule_id": "HX-005", "effect": "split_as_exception", "suppression_effect": "split_as_exception", "pattern": "(?:^|、)([^、。]*(を除いて|を除き|除き)(?:、))", "priority": 35, "confidence": 0.87, "boundary_mode": "end"}
+  ]
+}

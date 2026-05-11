@@ -1,6 +1,8 @@
 import re
+from typing import Any, cast
 
 from semantic_dsl_lab.models.document_block import DocumentBlock, DocumentParseResult
+from semantic_dsl_lab.models.engine_policy import ClauseSplitRuleSet
 from semantic_dsl_lab.models.fragment import (
     AnalysisFragment,
     ContextWindow,
@@ -14,6 +16,7 @@ from semantic_dsl_lab.models.profile import (
     EffectiveProfile,
     FragmentRule,
 )
+from semantic_dsl_lab.repositories.engine_policy_repository import EnginePolicyRepository
 from semantic_dsl_lab.services.fragment_identity_service import FragmentIdentityService
 
 
@@ -86,8 +89,41 @@ class FragmentService:
         ),
     )
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        clause_split_ruleset: ClauseSplitRuleSet | None = None,
+        engine_policy_repository: EnginePolicyRepository | None = None,
+    ) -> None:
         self.identity_service = FragmentIdentityService()
+        repository = engine_policy_repository or EnginePolicyRepository()
+        ruleset = clause_split_ruleset or repository.load_clause_split_ruleset()
+        self.__class__ = self._build_configured_class(ruleset)
+
+    @classmethod
+    def _build_configured_class(cls, ruleset: ClauseSplitRuleSet) -> type["FragmentService"]:
+        configured = cast(Any, type(f"{cls.__name__}Configured", (cls,), {}))
+        configured.FRAGMENTABLE_BLOCK_TYPES = set(ruleset.fragmentable_block_types)
+        configured.SUPPORTED_FRAGMENT_EFFECTS = set(ruleset.supported_fragment_effects)
+        configured.CONDITION_TAIL_PATTERN = ruleset.condition_tail_pattern
+        configured.STATE_TAIL_PATTERN = ruleset.state_tail_pattern
+        configured.EXCEPTION_TAIL_PATTERN = ruleset.exception_tail_pattern
+        configured.EXCLUSION_TAIL_PATTERN = ruleset.exclusion_tail_pattern
+        configured.UNIT_START_PATTERN = ruleset.unit_start_pattern
+        configured.CONDITION_HEAD_PATTERN = ruleset.condition_head_pattern
+        configured.HEURISTIC_BOUNDARY_SPECS = tuple(
+            (
+                spec.rule_id,
+                spec.effect,
+                spec.suppression_effect,
+                spec.pattern,
+                spec.priority,
+                spec.confidence,
+                spec.boundary_mode,
+            )
+            for spec in ruleset.boundary_specs
+        )
+        return cast(type["FragmentService"], configured)
 
     @staticmethod
     def _resolve_document_block_rules(

@@ -1,0 +1,11 @@
+[
+  {"particle": "を", "next_predicates": ["使う", "使用する", "利用する", "用いる"], "role": "tool", "confidence": 0.7, "evidence": "pattern:Xを使ってYする"},
+  {"particle": "を", "next_predicates": [], "role": "object", "confidence": 0.72, "evidence": "pattern:XをYする"},
+  {"particle": "で", "next_predicates": [], "role": "tool", "confidence": 0.68, "evidence": "pattern:XでYする"},
+  {"particle": "に", "next_predicates": [], "role": "context", "confidence": 0.62, "evidence": "pattern:XにYする"},
+  {"particle": "について", "next_predicates": [], "role": "context", "confidence": 0.66, "evidence": "pattern:XについてYする"},
+  {"particle": "に対して", "next_predicates": [], "role": "context", "confidence": 0.66, "evidence": "pattern:Xに対してYする"},
+  {"particle": "へ", "next_predicates": [], "role": "destination", "confidence": 0.58, "evidence": "pattern:XへYする"},
+  {"particle": "から", "next_predicates": [], "role": "source", "confidence": 0.6, "evidence": "pattern:XからYする"},
+  {"particle": "として", "next_predicates": [], "role": "role_context", "confidence": 0.5, "evidence": "pattern:XとしてYする"}
+]

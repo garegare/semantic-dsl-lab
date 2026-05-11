@@ -106,6 +106,49 @@ stack merge のたびに意味不明な field を温存しない。
 runtime 側は `ProfileStack` を受け取って `EffectiveProfile` を組み立てる。
 `EffectiveProfileService` は「base + leaf 1 個」前提ではなく、stack 全体の解決を責務とする。
 
+## Profile と EnginePolicy の責務境界
+
+`Profile` と `EnginePolicy / RuleSet` は別物として扱う。
+
+`Profile` が持つ責務:
+
+- 文書・ドメイン固有の上書き / 追加 / 抑制
+- `protected_phrases` / `context_terms` / `suppressed_terms` / `manual_terms`
+- `base -> domain -> document -> generated` の差分 merge 対象
+
+`EnginePolicy / RuleSet` が持つ責務:
+
+- parser / splitter / extractor / scorer の既定 heuristic
+- service 本体に固定値を置かず default resource で現行挙動を再現すること
+- runtime が service 起動時に読み込む既定 policy / ruleset
+
+対応する engine policy は次の通り。
+
+- `ParseService`: `HeuristicRuleSet` と predicate surface normalization resource と role pattern resource `#21 #22 #23`
+- `FragmentService`: `ClauseSplitRuleSet` `#24`
+- `CandidateSimilarityService`: `SimilarityPolicy` `#25`
+- `ConceptCandidateExtractor`: `CandidateExtractionPolicy` `#26`
+
+適用順は次に固定する。
+
+1. Engine default `RuleSet / Policy` を読む
+2. resource bundle / profile stack を解決する
+3. profile term による文書・ドメイン固有の追加調整を適用する
+4. service は resolved engine policy と effective profile を使って処理する
+
+判断基準:
+
+- 汎用 stopword / suffix / threshold / scoring weight / shallow role pattern は `EnginePolicy`
+- 文書固有の抑止語・保護語・手動確認語は `Profile`
+- 迷う場合は、複数文書に共通する parser 挙動なら `EnginePolicy`、対象文書だけの運用判断なら `Profile`
+
+ハードコード禁止方針:
+
+- service 本体にドメイン語・汎用 stopword・threshold・suffix を追加しない
+- 既定 heuristic を増やす場合は default policy / resource を更新する
+- 文書固有の調整は profile に入れる
+- service の分岐追加ではなく policy / ruleset / profile のどこに属するかを先に決める
+
 ## session との関係
 
 session は `ResolvedResourceBundle` の一部として `ProfileStack` を保存する。

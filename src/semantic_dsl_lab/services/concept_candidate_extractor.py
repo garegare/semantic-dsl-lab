@@ -2,7 +2,7 @@ import re
 from collections import OrderedDict
 from dataclasses import dataclass
 from hashlib import sha1
-from typing import Literal
+from typing import Any, Literal, cast
 
 from semantic_dsl_lab.models.bootstrap import (
     CandidateWarning,
@@ -11,8 +11,10 @@ from semantic_dsl_lab.models.bootstrap import (
     ConceptSeedEntry,
 )
 from semantic_dsl_lab.models.concept import Concept
+from semantic_dsl_lab.models.engine_policy import CandidateExtractionPolicy
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.parse import ParsedToken, ParseResult
+from semantic_dsl_lab.repositories.engine_policy_repository import EnginePolicyRepository
 from semantic_dsl_lab.services.concept_candidate_features import ConceptCandidateFeatures
 from semantic_dsl_lab.services.normalization_service import NormalizationService
 
@@ -244,9 +246,14 @@ class ConceptCandidateExtractor:
         suppressed_terms: list[str] | None = None,
         manual_terms: list[str] | None = None,
         normalization_service: NormalizationService | None = None,
+        candidate_extraction_policy: CandidateExtractionPolicy | None = None,
+        engine_policy_repository: EnginePolicyRepository | None = None,
     ) -> None:
         self.concept_seed_entries = concept_seed_entries or []
         self.normalization_service = normalization_service or NormalizationService()
+        repository = engine_policy_repository or EnginePolicyRepository()
+        policy = candidate_extraction_policy or repository.load_candidate_extraction_policy()
+        self.__class__ = self._build_configured_class(policy)
         self.context_terms = {
             self._candidate_key_for_surface(surface)
             for surface in (context_terms or [])
@@ -262,6 +269,42 @@ class ConceptCandidateExtractor:
             for surface in (manual_terms or [])
             if self._sanitize_surface(surface)
         }
+
+    @classmethod
+    def _build_configured_class(
+        cls,
+        policy: CandidateExtractionPolicy,
+    ) -> type["ConceptCandidateExtractor"]:
+        configured = cast(Any, type(f"{cls.__name__}Configured", (cls,), {}))
+        configured.ENGLISH_STOPWORDS = set(policy.stopwords.english)
+        configured.GENERIC_FUNCTION_SURFACES = set(policy.generic_function_surfaces)
+        configured.DISCOURSE_MARKER_SURFACES = set(policy.discourse_marker_surfaces)
+        configured.REFERENCE_PRONOUN_SURFACES = set(policy.reference_pronoun_surfaces)
+        configured.LOW_VALUE_CONTEXT_SURFACES = set(policy.low_value_context_surfaces)
+        configured.JAPANESE_STOPWORDS = set(policy.stopwords.japanese)
+        configured.CONDITIONAL_CUES = set(policy.conditional_cues)
+        configured.ACTION_SUFFIXES = tuple(policy.action_suffixes)
+        configured.ACTION_PATTERN = re.compile(policy.action_pattern)
+        configured.ENTITY_CONTEXT_PATTERN = re.compile(policy.entity_context_pattern)
+        configured.REFERENCE_FRAGMENT_PATTERNS = tuple(
+            re.compile(pattern) for pattern in policy.reference_fragment_patterns
+        )
+        configured.URL_SLUG_SURFACE_RE = re.compile(policy.url_slug_surface_pattern)
+        configured.LONG_PHRASE_PARTICLES = tuple(policy.long_phrase_particles)
+        configured.WEAK_CONTEXT_SURFACES = set(policy.weak_context_surfaces)
+        configured.GENERIC_CONTEXT_SURFACES = set(policy.generic_context_surfaces)
+        configured.GENERIC_CONTEXT_TOKENS = set(policy.generic_context_tokens)
+        configured.PART_OF_PARENT_TOKENS = set(policy.part_of_parent_tokens)
+        configured.STRONG_SIGNAL_FEATURE_TAGS = set(policy.strong_signal_feature_tags)
+        configured.STRONG_SIGNAL_ROLES = set(policy.strong_signal_roles)
+        configured.SHORT_HIRAGANA_FRAGMENT_RE = re.compile(
+            policy.short_hiragana_fragment_pattern
+        )
+        configured.INFLECTION_TAIL_SURFACES = set(policy.inflection_tail_surfaces)
+        configured.PREDICATE_TAIL_SURFACES = tuple(policy.predicate_tail_surfaces)
+        configured.PREDICATE_TAIL_PARTS = tuple(policy.predicate_tail_parts)
+        configured.FUNCTION_WORD_PARTS = tuple(policy.function_word_parts)
+        return cast(type["ConceptCandidateExtractor"], configured)
 
     @staticmethod
     def _normalize_surface(text: str) -> str:

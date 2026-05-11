@@ -1,0 +1,28 @@
+{
+  "stopwords": {
+    "english": ["a", "an", "and", "are", "as", "be", "by", "for", "from", "if", "in", "is", "must", "not", "of", "on", "or", "please", "should", "that", "the", "to", "when"],
+    "japanese": ["こと", "ため", "とき", "もの", "場合", "必要", "機能", "状態", "これら", "従って", "また", "など", "ください", "きます", "詳細", "参照", "参照する", "ご覧ください", "プラクティス", "必ず"]
+  },
+  "generic_function_surfaces": ["latest", "ベスト", "あります", "こ", "別", "代わり", "ついて", "詳しく", "ため", "よう", "もの"],
+  "discourse_marker_surfaces": ["同様", "さら", "さらに", "例えば", "ただし", "一方", "よって", "対して"],
+  "reference_pronoun_surfaces": ["それら", "これら"],
+  "low_value_context_surfaces": ["他"],
+  "conditional_cues": ["場合", "とき", "時", "際"],
+  "action_suffixes": ["してください", "して下さい", "しないでください", "しない", "します", "する", "した", "して", "される", "された", "させる"],
+  "action_pattern": "(?:^|[\\s、。・,:;()\\[\\]{}]|[をがはにへでと])(?P<surface>[A-Za-z][A-Za-z0-9_-]*|[一-龯ァ-ヶー][一-龯ぁ-んァ-ヶー]{1,20})(?P<suffix>してください|して下さい|しないでください|しない|します|する|した|して|される|された|させる)",
+  "entity_context_pattern": "(?:^|[\\s、。・,:;()\\[\\]{}])(?P<surface>[A-Za-z][A-Za-z0-9_-]*(?:\\s+[A-Za-z][A-Za-z0-9_-]*){0,2}|[一-龯ァ-ヶー][一-龯ァ-ヶーA-Za-z0-9_-]{1,30})\\s*(?=(?:を|が|は|に|へ|で|から|まで|と|や|の))",
+  "reference_fragment_patterns": ["詳しくは", "詳細については", "をご覧ください", "を参照してください"],
+  "url_slug_surface_pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+$",
+  "long_phrase_particles": ["を", "が", "は", "に", "へ", "で", "と", "から", "まで", "の"],
+  "weak_context_surfaces": ["api", "github", "セキュリティ", "個人用", "組み込み", "追加", "付与", "同様", "同じよう"],
+  "generic_context_surfaces": ["情報", "内容", "設定", "項目", "値", "対象"],
+  "generic_context_tokens": ["app", "apps", "file", "workflow", "ファイル", "ワークフロー"],
+  "part_of_parent_tokens": ["file", "ファイル"],
+  "strong_signal_feature_tags": ["source:shallow_role", "chunk_type:code", "feature:code_span", "feature:file_token", "feature:constant_token"],
+  "strong_signal_roles": ["actor", "object", "target", "source", "destination", "event_source"],
+  "short_hiragana_fragment_pattern": "^[ぁ-ゖー]{1,2}$",
+  "inflection_tail_surfaces": ["えば", "れば", "た", "て", "ます", "ません"],
+  "predicate_tail_surfaces": ["きません", "なります", "あって", "扱います", "制限されます", "できます", "されます", "しました", "します", "した", "して", "する", "された", "される", "ます", "ません"],
+  "predicate_tail_parts": ["して", "した", "する", "され", "ます", "ません", "でき", "なり"],
+  "function_word_parts": ["それら", "これら", "よって", "対して", "ただし", "例えば", "一方"]
+}

@@ -4,10 +4,14 @@ import re
 from collections import OrderedDict
 from dataclasses import dataclass
 from importlib import import_module
-from typing import Literal
+from typing import Any, Literal, cast
 
+from semantic_dsl_lab.models.engine_policy import HeuristicRuleSet, RolePatternRule
 from semantic_dsl_lab.models.fragment import AnalysisFragment
+from semantic_dsl_lab.models.normalization import SurfaceNormalizationRule
 from semantic_dsl_lab.models.parse import ParsedChunk, ParsedToken, ParseResult, ShallowRole
+from semantic_dsl_lab.repositories.engine_policy_repository import EnginePolicyRepository
+from semantic_dsl_lab.repositories.normalization_repository import NormalizationRepository
 
 
 @dataclass(frozen=True)
@@ -119,27 +123,6 @@ class ParseService:
         "された",
         "させる",
     )
-    EXACT_PREDICATE_REWRITES = (
-        ("除いて", "除く"),
-        ("除いた", "除く"),
-        ("除き", "除く"),
-        ("除く", "除く"),
-        ("読み込んで", "読み込む"),
-        ("読み込んだ", "読み込む"),
-        ("読み込む", "読み込む"),
-        ("使用して", "使用する"),
-        ("使用した", "使用する"),
-        ("使用する", "使用する"),
-        ("利用して", "利用する"),
-        ("利用した", "利用する"),
-        ("利用する", "利用する"),
-        ("使って", "使う"),
-        ("使った", "使う"),
-        ("使う", "使う"),
-        ("用いて", "用いる"),
-        ("用いた", "用いる"),
-        ("用いる", "用いる"),
-    )
     PREDICATE_PHRASE_PATTERNS = (
         re.compile(
             r"^(?P<surface>(?P<stem>[一-龯ぁ-んァ-ヶーA-Za-z0-9_.-]+)"
@@ -165,8 +148,60 @@ class ParseService:
     TOOL_PREDICATES = {"使う", "使用する", "利用する", "用いる"}
     RESULT_CUES = {"対象外", "不要", "無効"}
 
-    def __init__(self, backend: Literal["auto", "heuristic", "sudachi"] = "auto") -> None:
+    def __init__(
+        self,
+        backend: Literal["auto", "heuristic", "sudachi"] = "auto",
+        *,
+        heuristic_ruleset: HeuristicRuleSet | None = None,
+        role_patterns: list[RolePatternRule] | None = None,
+        predicate_normalization_rules: list[SurfaceNormalizationRule] | None = None,
+        engine_policy_repository: EnginePolicyRepository | None = None,
+        normalization_repository: NormalizationRepository | None = None,
+    ) -> None:
         self.backend = backend
+        policy_repository = engine_policy_repository or EnginePolicyRepository()
+        surface_repository = normalization_repository or NormalizationRepository()
+        ruleset = (
+            heuristic_ruleset
+            if heuristic_ruleset is not None
+            else policy_repository.load_heuristic_ruleset()
+        )
+        self.role_patterns = (
+            role_patterns
+            if role_patterns is not None
+            else policy_repository.load_role_patterns()
+        )
+        loaded_predicate_rules = (
+            predicate_normalization_rules
+            if predicate_normalization_rules is not None
+            else surface_repository.load_surface_rules()
+        )
+        self.predicate_normalization_rules = [
+            rule for rule in loaded_predicate_rules if rule.kind == "action"
+        ]
+        self.__class__ = self._build_configured_class(ruleset)
+
+    @classmethod
+    def _build_configured_class(cls, ruleset: HeuristicRuleSet) -> type[ParseService]:
+        configured = cast(Any, type(f"{cls.__name__}Configured", (cls,), {}))
+        configured.PARTICLES = tuple(ruleset.particles)
+        configured.SYMBOLS = set(ruleset.symbols)
+        configured.DISCOURSE_MARKERS = set(ruleset.discourse_markers)
+        configured.REFERENCE_MARKERS = set(ruleset.reference_markers)
+        configured.OBLIGATION_SIGNALS = set(ruleset.obligation_signals)
+        configured.REFERENCE_PRONOUNS = set(ruleset.reference_pronouns)
+        configured.SENTENCE_END_FUNCTION_WORDS = set(ruleset.sentence_end_function_words)
+        configured.CHUNK_BOUNDARY_TERMS = (
+            configured.DISCOURSE_MARKERS | configured.REFERENCE_MARKERS
+        )
+        configured.STOPWORDS = set(ruleset.stopwords)
+        configured.CONDITIONAL_CUES = set(ruleset.condition_cues)
+        configured.SAHEN_NOUN_HINTS = set(ruleset.sahen_noun_hints)
+        configured.SU_GODAN_STEM_HINTS = set(ruleset.su_godan_stem_hints)
+        configured.PREDICATE_SUFFIXES = tuple(ruleset.predicate_suffixes)
+        configured.TOOL_PREDICATES = set(ruleset.tool_predicates)
+        configured.RESULT_CUES = set(ruleset.result_cues)
+        return cast(type[ParseService], configured)
 
     @staticmethod
     def _normalize(text: str) -> str:
@@ -346,7 +381,9 @@ class ParseService:
             )
             return surface, lemma, features
 
-        for surface, lemma in self.EXACT_PREDICATE_REWRITES:
+        for rule in self.predicate_normalization_rules:
+            surface = rule.surface
+            lemma = rule.normalized
             allow_continuation = (
                 surface.endswith("て")
                 and index + len(surface) < len(text)
@@ -894,73 +931,23 @@ class ParseService:
             particle = tokens[particle_index].surface
             next_predicate = self._next_predicate(chunks, particle_index)
 
-            if particle == "を":
-                if (
-                    next_predicate is not None
-                    and next_predicate.chunk.lemma in self.TOOL_PREDICATES
-                ):
+            if next_predicate is not None:
+                for pattern in self.role_patterns:
+                    if pattern.particle != particle:
+                        continue
+                    if (
+                        pattern.next_predicates
+                        and next_predicate.chunk.lemma not in set(pattern.next_predicates)
+                    ):
+                        continue
                     register(
-                        "tool",
+                        pattern.role,
                         span.chunk,
-                        confidence=0.7 + span.chunk.score * 0.2,
-                        evidence=[
-                            "pattern:Xを使ってYする",
-                            f"predicate:{next_predicate.chunk.lemma}",
-                        ],
+                        confidence=pattern.confidence + span.chunk.score * 0.2,
+                        evidence=[pattern.evidence, f"predicate:{next_predicate.chunk.lemma}"],
                     )
-                elif next_predicate is not None:
-                    register(
-                        "object",
-                        span.chunk,
-                        confidence=0.72 + span.chunk.score * 0.2,
-                        evidence=["pattern:XをYする", f"predicate:{next_predicate.chunk.lemma}"],
-                    )
-            elif particle == "で" and next_predicate is not None:
-                register(
-                    "tool",
-                    span.chunk,
-                    confidence=0.68 + span.chunk.score * 0.2,
-                    evidence=["pattern:XでYする", f"predicate:{next_predicate.chunk.lemma}"],
-                )
-            elif particle == "に" and next_predicate is not None:
-                register(
-                    "context",
-                    span.chunk,
-                    confidence=0.62 + span.chunk.score * 0.2,
-                    evidence=["pattern:XにYする", f"predicate:{next_predicate.chunk.lemma}"],
-                )
-            elif particle in {"について", "に対して"} and next_predicate is not None:
-                register(
-                    "context",
-                    span.chunk,
-                    confidence=0.66 + span.chunk.score * 0.18,
-                    evidence=[
-                        f"pattern:X{particle}Yする",
-                        f"predicate:{next_predicate.chunk.lemma}",
-                    ],
-                )
-            elif particle == "へ" and next_predicate is not None:
-                register(
-                    "destination",
-                    span.chunk,
-                    confidence=0.58 + span.chunk.score * 0.2,
-                    evidence=["pattern:XへYする", f"predicate:{next_predicate.chunk.lemma}"],
-                )
-            elif particle == "から" and next_predicate is not None:
-                register(
-                    "source",
-                    span.chunk,
-                    confidence=0.6 + span.chunk.score * 0.2,
-                    evidence=["pattern:XからYする", f"predicate:{next_predicate.chunk.lemma}"],
-                )
-            elif particle == "として" and next_predicate is not None:
-                register(
-                    "role_context",
-                    span.chunk,
-                    confidence=0.5 + span.chunk.score * 0.18,
-                    evidence=["pattern:XとしてYする", f"predicate:{next_predicate.chunk.lemma}"],
-                )
-            elif particle in {"が", "は"}:
+                    break
+            if particle in {"が", "は"}:
                 confidence = 0.58 + span.chunk.score * 0.2
                 evidence = [f"particle:{particle}"]
                 result_chunk = self._first_chunk_after_particle(chunks, particle_index)

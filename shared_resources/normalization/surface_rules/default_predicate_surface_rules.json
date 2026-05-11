@@ -1,0 +1,21 @@
+[
+  {"surface": "除いて", "normalized": "除く", "kind": "action"},
+  {"surface": "除いた", "normalized": "除く", "kind": "action"},
+  {"surface": "除き", "normalized": "除く", "kind": "action"},
+  {"surface": "除く", "normalized": "除く", "kind": "action"},
+  {"surface": "読み込んで", "normalized": "読み込む", "kind": "action"},
+  {"surface": "読み込んだ", "normalized": "読み込む", "kind": "action"},
+  {"surface": "読み込む", "normalized": "読み込む", "kind": "action"},
+  {"surface": "使用して", "normalized": "使用する", "kind": "action"},
+  {"surface": "使用した", "normalized": "使用する", "kind": "action"},
+  {"surface": "使用する", "normalized": "使用する", "kind": "action"},
+  {"surface": "利用して", "normalized": "利用する", "kind": "action"},
+  {"surface": "利用した", "normalized": "利用する", "kind": "action"},
+  {"surface": "利用する", "normalized": "利用する", "kind": "action"},
+  {"surface": "使って", "normalized": "使う", "kind": "action"},
+  {"surface": "使った", "normalized": "使う", "kind": "action"},
+  {"surface": "使う", "normalized": "使う", "kind": "action"},
+  {"surface": "用いて", "normalized": "用いる", "kind": "action"},
+  {"surface": "用いた", "normalized": "用いる", "kind": "action"},
+  {"surface": "用いる", "normalized": "用いる", "kind": "action"}
+]

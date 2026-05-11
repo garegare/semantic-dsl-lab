@@ -2,7 +2,7 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable
 from itertools import combinations
-from typing import Literal
+from typing import Any, Literal, cast
 
 from semantic_dsl_lab.models.bootstrap import (
     AICandidateReviewInput,
@@ -10,6 +10,8 @@ from semantic_dsl_lab.models.bootstrap import (
     CandidateSimilarityGroup,
     ConceptCandidate,
 )
+from semantic_dsl_lab.models.engine_policy import SimilarityPolicy
+from semantic_dsl_lab.repositories.engine_policy_repository import EnginePolicyRepository
 from semantic_dsl_lab.services.ai_candidate_review_input_builder import (
     AICandidateReviewInputBuilder,
 )
@@ -71,9 +73,35 @@ class CandidateSimilarityService:
         "granularity_of",
     }
 
-    def __init__(self, normalization_service: NormalizationService | None = None) -> None:
+    def __init__(
+        self,
+        normalization_service: NormalizationService | None = None,
+        *,
+        similarity_policy: SimilarityPolicy | None = None,
+        engine_policy_repository: EnginePolicyRepository | None = None,
+    ) -> None:
         self.normalization_service = normalization_service or NormalizationService()
         self.ai_candidate_review_input_builder = AICandidateReviewInputBuilder()
+        repository = engine_policy_repository or EnginePolicyRepository()
+        policy = similarity_policy or repository.load_similarity_policy()
+        self.score_weights = policy.score_weights
+        self.relation_thresholds = policy.relation_thresholds
+        self.__class__ = self._build_configured_class(policy)
+
+    @classmethod
+    def _build_configured_class(
+        cls,
+        policy: SimilarityPolicy,
+    ) -> type["CandidateSimilarityService"]:
+        configured = cast(Any, type(f"{cls.__name__}Configured", (cls,), {}))
+        configured.GENERIC_CONTEXT_SURFACES = set(policy.generic_context_surfaces)
+        configured.SHORT_GENERIC_SURFACES = set(policy.short_generic_surfaces)
+        configured.ROLE_CONFLICT_TYPES = {
+            tuple(conflict) for conflict in policy.role_conflict_types if len(conflict) == 2
+        }
+        configured.ACTION_ALIAS_SUFFIXES = tuple(policy.action_alias_suffixes)
+        configured.PARTIAL_RELATION_TYPES = set(policy.partial_relation_types)
+        return cast(type["CandidateSimilarityService"], configured)
 
     def analyze_concept_candidates(
         self,
@@ -112,7 +140,7 @@ class CandidateSimilarityService:
         adjacency: dict[str, set[str]] = defaultdict(set)
         similarity_by_pair: dict[frozenset[str], CandidateSimilarity] = {}
         for similarity in similarities:
-            if similarity.score < 0.25:
+            if similarity.score < self.relation_thresholds.graph_link_min:
                 continue
             pair_key = frozenset(
                 (similarity.left_candidate_id, similarity.right_candidate_id)
@@ -195,22 +223,22 @@ class CandidateSimilarityService:
             and left.normalization_cluster_id == right.normalization_cluster_id
         )
         if same_cluster:
-            score += 0.5
+            score += self.score_weights.same_cluster
             reasons.append("same_normalization_cluster")
             evidence.append(f"cluster_id:{left.normalization_cluster_id}")
         same_normalized_surface = left_surface == right_surface
         same_canonical_surface = left_canonical == right_canonical
         if same_normalized_surface:
-            score += 0.4
+            score += self.score_weights.same_normalized_surface
             reasons.append("normalized_surface_match")
             evidence.append(f"normalized_surface:{left_surface}")
         elif same_canonical_surface:
-            score += 0.4
+            score += self.score_weights.same_canonical_surface
             reasons.append("canonical_surface_match")
             evidence.append(f"canonical_surface:{left_canonical}")
         alias_overlap = sorted(left_aliases.intersection(right_aliases))
         if alias_overlap:
-            score += 0.3
+            score += self.score_weights.alias_overlap
             reasons.append("alias_overlap")
             evidence.extend(f"alias:{surface}" for surface in alias_overlap[:3])
 
@@ -221,17 +249,17 @@ class CandidateSimilarityService:
             right_tokens=right_tokens,
         )
         if containment is not None:
-            score += 0.25
+            score += self.score_weights.containment
             reasons.append("surface_containment")
             evidence.append(containment)
 
         token_overlap_ratio, shared_tokens = self._token_overlap(left_tokens, right_tokens)
-        if token_overlap_ratio >= 0.5:
-            score += 0.2
+        if token_overlap_ratio >= self.relation_thresholds.token_overlap_high:
+            score += self.score_weights.token_overlap_high
             reasons.append("high_token_jaccard")
             evidence.append(f"token_jaccard:{token_overlap_ratio:.3f}")
-        elif token_overlap_ratio >= 0.34:
-            score += 0.12
+        elif token_overlap_ratio >= self.relation_thresholds.token_overlap_medium:
+            score += self.score_weights.token_overlap_medium
             reasons.append("token_overlap")
             evidence.append(f"token_jaccard:{token_overlap_ratio:.3f}")
         if shared_tokens:
@@ -239,31 +267,31 @@ class CandidateSimilarityService:
 
         same_roles = bool(set(left.roles).intersection(right.roles))
         if same_roles:
-            score += 0.15
+            score += self.score_weights.same_roles
             reasons.append("role_match")
             evidence.append(
                 "shared_roles:" + ",".join(sorted(set(left.roles).intersection(right.roles)))
             )
         same_suggested_type = left.suggested_type == right.suggested_type
         if same_suggested_type:
-            score += 0.15
+            score += self.score_weights.same_suggested_type
             reasons.append("suggested_type_match")
             evidence.append(f"suggested_type:{left.suggested_type}")
 
         same_heading_path = self._shared_heading_paths(left, right)
         if same_heading_path:
-            score += 0.1
+            score += self.score_weights.same_heading_path
             reasons.append("same_heading_path")
             evidence.append(f"heading_path:{same_heading_path[0]}")
         if set(left.source_fragment_ids).intersection(right.source_fragment_ids):
-            score += 0.1
+            score += self.score_weights.same_fragment
             reasons.append("same_fragment")
             evidence.append(
                 "source_fragment:"
                 + sorted(set(left.source_fragment_ids).intersection(right.source_fragment_ids))[0]
             )
         elif set(left.source_block_ids).intersection(right.source_block_ids):
-            score += 0.06
+            score += self.score_weights.same_source_block
             reasons.append("same_source_block")
             evidence.append(
                 "source_block:"
@@ -271,23 +299,23 @@ class CandidateSimilarityService:
             )
 
         if self._types_conflict(left.suggested_type, right.suggested_type):
-            score -= 0.3
+            score -= self.score_weights.type_conflict_penalty
             reasons.append("role_conflict")
             evidence.append(
                 f"type_conflict:{left.suggested_type}:{right.suggested_type}"
             )
         elif not same_suggested_type:
-            score -= 0.2
+            score -= self.score_weights.type_mismatch_penalty
             reasons.append("suggested_type_mismatch")
             evidence.append(
                 f"type_mismatch:{left.suggested_type}:{right.suggested_type}"
             )
         if self._has_warning_label(left, right, {"reference_derived_candidate", "url_derived"}):
-            score -= 0.2
+            score -= self.score_weights.reference_warning_penalty
             reasons.append("reference_warning")
             evidence.append("warning:reference_or_url_derived")
         if self._is_short_generic(left.surface) or self._is_short_generic(right.surface):
-            score -= 0.2
+            score -= self.score_weights.generic_surface_penalty
             reasons.append("generic_surface_penalty")
             evidence.append("warning:short_generic_surface")
 
@@ -358,21 +386,29 @@ class CandidateSimilarityService:
         if same_cluster and same_suggested_type and not type_conflict:
             return "alias_candidate"
         if (
-            token_overlap_ratio >= 0.5
+            token_overlap_ratio >= self.relation_thresholds.token_overlap_high
             and same_suggested_type
             and same_roles
             and len(self._surface_tokens(left.surface)) != len(self._surface_tokens(right.surface))
         ):
             return "granularity_candidate"
         if (same_cluster or same_canonical_surface) and not same_suggested_type:
-            return "needs_human_review" if score >= 0.55 else "needs_ai_review"
-        if score >= 0.6 and type_conflict:
+            return (
+                "needs_human_review"
+                if score >= self.relation_thresholds.type_mismatch_review
+                else "needs_ai_review"
+            )
+        if score >= self.relation_thresholds.type_conflict_review and type_conflict:
             return "needs_human_review"
-        if score >= 0.48 and shared_tokens and not type_conflict:
+        if (
+            score >= self.relation_thresholds.needs_ai_review
+            and shared_tokens
+            and not type_conflict
+        ):
             return "needs_ai_review"
-        if same_heading_path and score >= 0.18:
+        if same_heading_path and score >= self.relation_thresholds.same_heading_context:
             return "related_context_candidate"
-        if score >= 0.25 and shared_tokens:
+        if score >= self.relation_thresholds.related_context and shared_tokens:
             return "related_context_candidate"
         return None
 
@@ -602,12 +638,11 @@ class CandidateSimilarityService:
             return "contextual_relation_only"
         return None
 
-    @staticmethod
-    def _types_conflict(left_type: str, right_type: str) -> bool:
-        return (left_type, right_type) in CandidateSimilarityService.ROLE_CONFLICT_TYPES or (
+    def _types_conflict(self, left_type: str, right_type: str) -> bool:
+        return (left_type, right_type) in self.ROLE_CONFLICT_TYPES or (
             right_type,
             left_type,
-        ) in CandidateSimilarityService.ROLE_CONFLICT_TYPES
+        ) in self.ROLE_CONFLICT_TYPES
 
     @staticmethod
     def _has_warning_label(
