@@ -4,9 +4,10 @@ from pydantic import BaseModel, Field, model_validator
 
 LinkStatus = Literal["confirmed", "candidate", "needs_review", "rejected"]
 LinkSource = Literal["ast", "fragment", "heuristic", "review"]
-LinkFromType = Literal["rule"]
+LinkFromType = Literal["rule", "spec_knowledge"]
 LinkToType = Literal[
     "rule",
+    "spec_knowledge",
     "analysis_fragment",
     "raw_fragment",
     "document_block",
@@ -18,7 +19,7 @@ LinkToType = Literal[
 
 
 class Link(BaseModel):
-    """Rule と concept / result の関連。"""
+    """Rule / spec knowledge と他の実体の関連。"""
 
     link_id: str
     from_type: LinkFromType

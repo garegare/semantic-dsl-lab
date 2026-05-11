@@ -41,7 +41,7 @@ from semantic_dsl_lab.models.registry_patch import RegistryPatch
 from semantic_dsl_lab.models.review import QueueItem
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.pipeline.document_diff_pipeline import DocumentDiffPipeline
-from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline
+from semantic_dsl_lab.pipeline.extraction_pipeline import ExtractionPipeline, ExtractionResult
 from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootstrapPipeline
 from semantic_dsl_lab.repositories.concept_registry_repository import (
     ConceptRegistryRepository,
@@ -202,6 +202,22 @@ def _write_ast_quality_outputs(output_dir: Path, report: AstQualityReport) -> No
             item.model_dump(mode="json") for item in report.unparsed_fragments
         ],
         "ast_review_summary.json": report.review_summary.model_dump(mode="json"),
+    }
+    for filename, payload in outputs.items():
+        (output_dir / filename).write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+
+def _write_extraction_outputs(output_dir: Path, result: ExtractionResult) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    outputs = {
+        "extraction_result.json": result.model_dump(mode="json"),
+        "spec_knowledge_nodes.json": [
+            item.model_dump(mode="json") for item in result.spec_knowledge_nodes
+        ],
+        "spec_knowledge_summary.json": result.spec_knowledge_summary.model_dump(mode="json"),
     }
     for filename, payload in outputs.items():
         (output_dir / filename).write_text(
@@ -759,14 +775,7 @@ def main() -> None:
                 templates_path=Path(args.templates),
                 normalization_dir=Path(args.normalization_dir) if args.normalization_dir else None,
             )
-            (output_dir / "extraction_result.json").write_text(
-                json.dumps(
-                    extraction_result.model_dump(mode="json"),
-                    ensure_ascii=False,
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
+            _write_extraction_outputs(output_dir, extraction_result)
         _print_external_adapter_summary(adapted.summary.model_dump(mode="json"))
         return
 
@@ -788,6 +797,8 @@ def main() -> None:
             templates_path=Path(args.templates),
             normalization_dir=Path(args.normalization_dir) if args.normalization_dir else None,
         )
+        if args.output_dir:
+            _write_extraction_outputs(Path(args.output_dir), extraction_result)
         print(
             json.dumps(
                 extraction_result.model_dump(mode="json"),

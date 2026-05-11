@@ -1,5 +1,9 @@
+import pytest
+
 from semantic_dsl_lab.models.ast import ConsecutiveNode, CountNode, ExceptNode, TargetNode, WhenNode
 from semantic_dsl_lab.models.candidate_graph import CandidateGraph, CandidateSignal, ResolvedSlot
+from semantic_dsl_lab.models.link import Link
+from semantic_dsl_lab.models.spec_knowledge import SpecKnowledgeNode, SpecKnowledgeSummary
 from semantic_dsl_lab.models.template import TemplateBinding, TemplateMatchResult
 from tests.sample_pipeline import SampleExtractionPipeline
 
@@ -215,6 +219,71 @@ def test_pipeline_builds_rule_relation_candidates() -> None:
         item.review_id in result.review_items[1].related_link_review_ids
         and item.link_id.startswith("L-R-002-EXCEPTION_OF-")
         for item in result.link_review_items
+    )
+
+
+def test_pipeline_exposes_spec_knowledge_review_link_for_rationale(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pipeline = build_sample_pipeline()
+    rationale_fragment_id = "AF-0009"
+
+    def fake_build(
+        **kwargs: object,
+    ) -> tuple[list[SpecKnowledgeNode], SpecKnowledgeSummary, list[Link]]:
+        return (
+            [
+                SpecKnowledgeNode(
+                    node_id="SKN-0009",
+                    fragment_id=rationale_fragment_id,
+                    source_text="この制約は漏洩防止のためである。",
+                    kind="rationale",
+                    structure={"type": "rationale", "explains": ["SKN-0001"]},
+                    review_reasons=["spec_knowledge_link_requires_review"],
+                    needs_review=True,
+                )
+            ],
+            SpecKnowledgeSummary(nodes_total=1, rationale_nodes=1, needs_review_nodes=1),
+            [
+                Link(
+                    link_id="L-SKN-0009-EXPLAINS-01",
+                    from_type="spec_knowledge",
+                    from_id="SKN-0009",
+                    to_type="spec_knowledge",
+                    to_id="SKN-0001",
+                    role="explains",
+                    status="candidate",
+                    source="heuristic",
+                )
+            ],
+        )
+
+    monkeypatch.setattr(pipeline.spec_knowledge_index_service, "build", fake_build)
+    result = pipeline.extract(
+        source_ref="S1",
+        source_text="ログイン失敗が5回連続した場合、システムはアカウントをロックする。",
+    )
+
+    assert result.spec_knowledge_nodes[0].kind == "rationale"
+    assert any(
+        link.from_type == "spec_knowledge"
+        and link.to_type == "spec_knowledge"
+        and link.role == "explains"
+        and link.status == "candidate"
+        for link in result.links
+    )
+    assert any(
+        item.from_type == "spec_knowledge"
+        and item.to_type == "spec_knowledge"
+        and item.role == "explains"
+        for item in result.link_review_items
+    )
+    rationale_review_fragment_id = result.spec_knowledge_nodes[0].fragment_id
+    assert any(
+        item.analysis_fragment_id
+        == rationale_review_fragment_id
+        and "spec_knowledge_link_requires_review" in item.reasons
+        for item in result.review_queue
     )
 
 

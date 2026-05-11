@@ -30,6 +30,17 @@ AST provenance は従来どおり `source_block_id` / `source_fragment_id` / `sp
 - `Rule -> Fragment`
 - `Rule -> Rule`
 
+## Spec Knowledge Node
+
+`SpecKnowledgeNode` は `AnalysisFragment` を一般化した仕様知識 index で、`spec_knowledge_nodes.json` と `spec_knowledge_summary.json` に出力する。
+
+- `rule` node は `structure.type=ast` として既存 `Rule` / `AST` を参照する
+- `glossary` node は `structure.type=definition` として用語定義を保持する
+- `rationale` node は `SpecKnowledgeLink(role=explains)` で直前 rule などへ説明関係を張れる
+- `unresolved` node は AST がなくても `needs_review` のまま残す
+
+AST 内 provenance と `Link` に加えて、この index を持つことで「AST に落ちなかったが仕様上重要な断片」を後段診断へ渡せる。
+
 ## rule -> fragment / concept / document block
 
 `LinkService` は、まず AST と fragment 文脈から確定できる link を作る。
