@@ -1,5 +1,6 @@
 from semantic_dsl_lab.models.ast import AstModifier, ShouldNode
 from semantic_dsl_lab.models.concept import Concept
+from semantic_dsl_lab.models.engine_policy import SpecKnowledgePolicy
 from semantic_dsl_lab.models.fragment import AnalysisFragment, RawFragment, Span
 from semantic_dsl_lab.models.link import Link
 from semantic_dsl_lab.models.review import QueueItem
@@ -329,3 +330,51 @@ def test_spec_knowledge_index_marks_ambiguous_glossary_subject_for_review() -> N
     assert "glossary_subject_ambiguous:資格情報" in glossary_node.review_reasons
     assert review_links == []
     assert summary.needs_review_nodes == 1
+
+
+def test_spec_knowledge_index_uses_engine_policy_for_classifier_defaults() -> None:
+    service = SpecKnowledgeIndexService(
+        spec_knowledge_policy=SpecKnowledgePolicy(
+            glossary_patterns=[r"^(?P<term>[^:]+):(?P<description>.+)$"],
+            rationale_keywords=["背景"],
+            unresolved_keywords=["保留"],
+            default_classified_confidence=0.81,
+            default_unknown_confidence=0.22,
+            rationale_link_confidence=0.66,
+            rationale_link_requires_adjacent_rule=False,
+        )
+    )
+
+    glossary_nodes, _, _ = service.build(
+        analysis_fragments=[
+            AnalysisFragment(fragment_id="AF-0001", source_ref="S1", text="資格情報: 秘密情報")
+        ],
+        raw_fragments=[],
+        fragment_validation_reports=[],
+        rules=[],
+        links=[],
+        fallback_queue=[],
+        review_queue=[],
+        concepts=[
+            Concept(concept_id="C_CREDENTIAL", type="entity", canonical_name="資格情報")
+        ],
+    )
+    unresolved_nodes, _, _ = service.build(
+        analysis_fragments=[
+            AnalysisFragment(fragment_id="AF-0002", source_ref="S1", text="IAM の扱いは保留。")
+        ],
+        raw_fragments=[],
+        fragment_validation_reports=[],
+        rules=[],
+        links=[],
+        fallback_queue=[],
+        review_queue=[],
+        concepts=[],
+    )
+
+    assert glossary_nodes[0].kind == "glossary"
+    assert glossary_nodes[0].confidence == 0.81
+    assert glossary_nodes[0].structure is not None
+    assert glossary_nodes[0].structure["subject"] == "C_CREDENTIAL"
+    assert unresolved_nodes[0].kind == "unresolved"
+    assert unresolved_nodes[0].confidence == 0.81

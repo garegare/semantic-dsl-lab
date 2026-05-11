@@ -1,0 +1,21 @@
+{
+  "glossary_patterns": [
+    "^(?P<term>[^。,\\s]+?)とは[、,]?(?P<description>.+?)(?:を指す|である|という|とする)[。]?$"
+  ],
+  "rationale_keywords": [
+    "ため",
+    "理由",
+    "目的"
+  ],
+  "unresolved_keywords": [
+    "未定",
+    "未確定",
+    "要確認",
+    "TODO",
+    "TBD"
+  ],
+  "default_classified_confidence": 0.7,
+  "default_unknown_confidence": 0.4,
+  "rationale_link_confidence": 0.7,
+  "rationale_link_requires_adjacent_rule": true
+}

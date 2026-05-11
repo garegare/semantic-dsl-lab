@@ -3,8 +3,10 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Protocol, cast
 
+from semantic_dsl_lab.models.engine_policy import SpecKnowledgePolicy
 from semantic_dsl_lab.models.fragment import AnalysisFragment, FragmentValidationReport, RawFragment
 from semantic_dsl_lab.models.link import Link, LinkSource, LinkStatus
 from semantic_dsl_lab.models.review import QueueItem
@@ -15,6 +17,7 @@ from semantic_dsl_lab.models.spec_knowledge import (
     SpecKnowledgeNode,
     SpecKnowledgeSummary,
 )
+from semantic_dsl_lab.repositories.engine_policy_repository import EnginePolicyRepository
 
 
 class _ConceptLike(Protocol):
@@ -34,16 +37,25 @@ class SpecKnowledgeIndexService:
     REVIEW_REASON_RATIONALE_LINK = "spec_knowledge_link_requires_review"
     REVIEW_REASON_GLOSSARY_AMBIGUOUS = "glossary_subject_ambiguous"
     REVIEW_REASON_GLOSSARY_UNRESOLVED = "glossary_subject_unresolved"
-    DEFAULT_CONFIDENCE_CLASSIFIED = 0.7
-    DEFAULT_CONFIDENCE_UNKNOWN = 0.4
-    HEURISTIC_CONFIDENCE_RATIONALE_LINK = 0.7
     STATUS_CANDIDATE: LinkStatus = "candidate"
     SOURCE_HEURISTIC: LinkSource = "heuristic"
-    GLOSSARY_PATTERN = re.compile(
-        r"^(?P<term>[^。,\s]+?)とは[、,]?(?P<description>.+?)(?:を指す|である|という|とする)[。]?$"
-    )
-    UNRESOLVED_KEYWORDS = ("未定", "未確定", "要確認", "TODO", "TBD")
-    RATIONALE_KEYWORDS = ("ため", "理由", "目的")
+
+    def __init__(
+        self,
+        *,
+        spec_knowledge_policy: SpecKnowledgePolicy | None = None,
+        engine_policy_repository: EnginePolicyRepository | None = None,
+        spec_knowledge_policy_path: Path | None = None,
+    ) -> None:
+        repository = engine_policy_repository or EnginePolicyRepository()
+        self.policy = (
+            spec_knowledge_policy
+            if spec_knowledge_policy is not None
+            else repository.load_spec_knowledge_policy(spec_knowledge_policy_path)
+        )
+        self.glossary_patterns = [
+            re.compile(pattern) for pattern in self.policy.glossary_patterns
+        ]
 
     def build(
         self,
@@ -163,9 +175,9 @@ class SpecKnowledgeIndexService:
                 rule.confidence
                 if rule is not None
                 else (
-                    self.DEFAULT_CONFIDENCE_CLASSIFIED
+                    self.policy.default_classified_confidence
                     if kind != "unknown"
-                    else self.DEFAULT_CONFIDENCE_UNKNOWN
+                    else self.policy.default_unknown_confidence
                 )
             ),
             structure=structure,
@@ -198,7 +210,7 @@ class SpecKnowledgeIndexService:
                 [],
             )
 
-        glossary_match = self.GLOSSARY_PATTERN.match(text.strip())
+        glossary_match = self._match_glossary(text)
         if glossary_match:
             term = glossary_match.group("term").strip()
             description = glossary_match.group("description").strip().rstrip("。")
@@ -217,7 +229,7 @@ class SpecKnowledgeIndexService:
                 review_reasons,
             )
 
-        if any(keyword in text for keyword in self.UNRESOLVED_KEYWORDS):
+        if any(keyword in text for keyword in self.policy.unresolved_keywords):
             return (
                 "unresolved",
                 {
@@ -228,7 +240,7 @@ class SpecKnowledgeIndexService:
                 [self.REVIEW_REASON_UNRESOLVED],
             )
 
-        if any(keyword in text for keyword in self.RATIONALE_KEYWORDS):
+        if any(keyword in text for keyword in self.policy.rationale_keywords):
             return (
                 "rationale",
                 {
@@ -287,6 +299,14 @@ class SpecKnowledgeIndexService:
             )
         return concept_ids, concept_ids[0], []
 
+    def _match_glossary(self, text: str) -> re.Match[str] | None:
+        normalized = text.strip()
+        for pattern in self.glossary_patterns:
+            matched = pattern.match(normalized)
+            if matched is not None:
+                return matched
+        return None
+
     def _attach_rule_relation_links(
         self,
         *,
@@ -327,8 +347,14 @@ class SpecKnowledgeIndexService:
         for index, node in enumerate(nodes):
             if node.kind != "rationale" or index == 0:
                 continue
-            previous_node = nodes[index - 1]
+            previous_node: SpecKnowledgeNode | None = nodes[index - 1]
+            if previous_node is None:
+                continue
             if previous_node.kind != "rule":
+                if self.policy.rationale_link_requires_adjacent_rule:
+                    continue
+                previous_node = self._find_previous_rule_node(nodes[:index])
+            if previous_node is None:
                 continue
             if node.structure is not None:
                 node.structure["explains"] = [previous_node.node_id]
@@ -338,7 +364,7 @@ class SpecKnowledgeIndexService:
                     from_node_id=node.node_id,
                     to_node_id=previous_node.node_id,
                     role="explains",
-                    confidence=self.HEURISTIC_CONFIDENCE_RATIONALE_LINK,
+                    confidence=self.policy.rationale_link_confidence,
                     status=self.STATUS_CANDIDATE,
                     source=self.SOURCE_HEURISTIC,
                     evidence=[node.fragment_id],
@@ -353,13 +379,20 @@ class SpecKnowledgeIndexService:
                     to_type="spec_knowledge",
                     to_id=previous_node.node_id,
                     role="explains",
-                    confidence=self.HEURISTIC_CONFIDENCE_RATIONALE_LINK,
+                    confidence=self.policy.rationale_link_confidence,
                     status=self.STATUS_CANDIDATE,
                     source=self.SOURCE_HEURISTIC,
                     evidence=[node.fragment_id],
                 )
             )
         return derived_links
+
+    @staticmethod
+    def _find_previous_rule_node(nodes: Sequence[SpecKnowledgeNode]) -> SpecKnowledgeNode | None:
+        for node in reversed(nodes):
+            if node.kind == "rule":
+                return node
+        return None
 
     @staticmethod
     def _mark_node_for_review(node: SpecKnowledgeNode, reason: str) -> None:
