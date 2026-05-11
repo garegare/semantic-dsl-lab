@@ -67,6 +67,11 @@ from semantic_dsl_lab.models.registry_patch import RegistryPatch
 from semantic_dsl_lab.models.review import ReviewItem
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.models.source_artifact import SourceArtifact
+from semantic_dsl_lab.models.spec_knowledge import (
+    SpecKnowledgeLink,
+    SpecKnowledgeNode,
+    SpecKnowledgeSummary,
+)
 
 __all__ = [
     "AnalysisFragment",
@@ -130,6 +135,9 @@ __all__ = [
     "ReviewItem",
     "ResultCandidate",
     "Rule",
+    "SpecKnowledgeLink",
+    "SpecKnowledgeNode",
+    "SpecKnowledgeSummary",
     "SourceArtifact",
     "SourceLocator",
     "TemplateCandidate",

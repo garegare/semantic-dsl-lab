@@ -9,6 +9,7 @@ from semantic_dsl_lab.models.engine_policy import (
     HeuristicRuleSet,
     RolePatternRule,
     SimilarityPolicy,
+    SpecKnowledgePolicy,
 )
 
 
@@ -48,3 +49,10 @@ class EnginePolicyRepository:
     ) -> CandidateExtractionPolicy:
         target = path or self.DEFAULT_ENGINE_POLICY_DIR / "candidate_extraction_policy.json"
         return CandidateExtractionPolicy.model_validate(self._load_json(target))
+
+    def load_spec_knowledge_policy(
+        self,
+        path: Path | None = None,
+    ) -> SpecKnowledgePolicy:
+        target = path or self.DEFAULT_ENGINE_POLICY_DIR / "spec_knowledge_policy.json"
+        return SpecKnowledgePolicy.model_validate(self._load_json(target))

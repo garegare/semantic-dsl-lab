@@ -21,6 +21,7 @@ from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.profile import EffectiveProfile
 from semantic_dsl_lab.models.review import QueueItem
 from semantic_dsl_lab.models.rule import Rule
+from semantic_dsl_lab.models.spec_knowledge import SpecKnowledgeNode
 
 
 @dataclass
@@ -60,6 +61,7 @@ class AstQualityAnalyzer:
         *,
         rules: list[Rule],
         analysis_fragments: list[AnalysisFragment],
+        spec_knowledge_nodes: list[SpecKnowledgeNode] | None = None,
         fallback_queue: list[QueueItem] | None = None,
         review_queue: list[QueueItem] | None = None,
         concept_registry: ConceptRegistry | None = None,
@@ -67,6 +69,7 @@ class AstQualityAnalyzer:
     ) -> AstQualityReport:
         fallback_queue = fallback_queue or []
         review_queue = review_queue or []
+        spec_knowledge_nodes = spec_knowledge_nodes or []
         normalized_rules = [self._normalize_rule(rule) for rule in rules]
         registry_ids = (
             {concept.concept_id for concept in concept_registry.concepts}
@@ -79,9 +82,15 @@ class AstQualityAnalyzer:
             fallback_queue=fallback_queue,
             review_queue=review_queue,
             registry_ids=registry_ids,
+            spec_knowledge_nodes=spec_knowledge_nodes,
         )
         coverage_matrix = self._build_coverage_matrix(normalized_rules)
         gap_findings = self._build_gap_findings(normalized_rules)
+        spec_knowledge_findings = self._build_spec_knowledge_findings(
+            normalized_rules=normalized_rules,
+            spec_knowledge_nodes=spec_knowledge_nodes,
+            registry_ids=registry_ids,
+        )
         consistency_findings = self._build_consistency_findings(normalized_rules)
         unresolved_findings = self._build_unresolved_concept_findings(
             normalized_rules,
@@ -95,11 +104,13 @@ class AstQualityAnalyzer:
         unparsed_fragments = self._build_unparsed_fragments(
             analysis_fragments=analysis_fragments,
             rules=rules,
+            spec_knowledge_nodes=spec_knowledge_nodes,
             fallback_queue=fallback_queue,
             review_queue=review_queue,
         )
         findings = [
             *gap_findings,
+            *spec_knowledge_findings,
             *consistency_findings,
             *unresolved_findings,
             *term_findings,
@@ -112,7 +123,12 @@ class AstQualityAnalyzer:
         return AstQualityReport(
             coverage_summary=coverage_summary,
             coverage_matrix=coverage_matrix,
-            gap_findings=[*gap_findings, *unresolved_findings, *term_findings],
+            gap_findings=[
+                *gap_findings,
+                *spec_knowledge_findings,
+                *unresolved_findings,
+                *term_findings,
+            ],
             consistency_findings=consistency_findings,
             unparsed_fragments=unparsed_fragments,
             review_summary=review_summary,
@@ -126,6 +142,7 @@ class AstQualityAnalyzer:
         fallback_queue: list[QueueItem],
         review_queue: list[QueueItem],
         registry_ids: set[str],
+        spec_knowledge_nodes: list[SpecKnowledgeNode],
     ) -> AstCoverageSummary:
         fragment_ids_with_ast = {
             fragment_id
@@ -163,6 +180,19 @@ class AstQualityAnalyzer:
             unresolved_concepts=unresolved_concepts,
             manual_items=len(fallback_queue) + len(review_queue),
             template_match_failure_reasons=dict(sorted(template_match_failure_reasons.items())),
+            spec_knowledge_nodes_total=len(spec_knowledge_nodes),
+            spec_knowledge_rule_nodes=sum(
+                1 for node in spec_knowledge_nodes if node.kind == "rule"
+            ),
+            spec_knowledge_glossary_nodes=sum(
+                1 for node in spec_knowledge_nodes if node.kind == "glossary"
+            ),
+            spec_knowledge_rationale_nodes=sum(
+                1 for node in spec_knowledge_nodes if node.kind == "rationale"
+            ),
+            spec_knowledge_unresolved_nodes=sum(
+                1 for node in spec_knowledge_nodes if node.kind == "unresolved"
+            ),
         )
 
     def _build_coverage_matrix(
@@ -371,6 +401,124 @@ class AstQualityAnalyzer:
         findings.extend(self._exception_inconsistency_findings(normalized_rules))
         return self._assign_ids(findings, prefix="AQC")
 
+    def _build_spec_knowledge_findings(
+        self,
+        *,
+        normalized_rules: list[NormalizedRule],
+        spec_knowledge_nodes: list[SpecKnowledgeNode],
+        registry_ids: set[str],
+    ) -> list[AstQualityFinding]:
+        if not spec_knowledge_nodes:
+            return []
+        findings: list[AstQualityFinding] = []
+        glossary_concept_ids = self._confirmed_glossary_concept_ids(spec_knowledge_nodes)
+        definition_concept_ids = glossary_concept_ids | registry_ids
+        rationale_targets = {
+            target_id
+            for node in spec_knowledge_nodes
+            if node.kind == "rationale"
+            for target_id in self._spec_knowledge_link_targets(node, "explains")
+        }
+        rule_nodes_by_fragment_id = {
+            node.fragment_id: node
+            for node in spec_knowledge_nodes
+            if node.kind == "rule"
+        }
+        for rule in normalized_rules:
+            comparable_concepts = {
+                concept_id
+                for concept_id in [
+                    rule.actor,
+                    rule.action,
+                    rule.target,
+                    *rule.conditions,
+                    *rule.exceptions,
+                    *rule.results,
+                    *[item for values in rule.modifiers.values() for item in values],
+                ]
+                if concept_id and concept_id.startswith("C_")
+            }
+            missing_glossary = sorted(
+                concept_id
+                for concept_id in comparable_concepts
+                if concept_id not in definition_concept_ids
+            )
+            if missing_glossary:
+                findings.append(
+                    AstQualityFinding(
+                        finding_id="",
+                        finding_type="missing_glossary",
+                        severity="warning",
+                        target_concept_id=rule.target,
+                        action=rule.action,
+                        message=(
+                            "用語定義がないまま使われている concept があります: "
+                            + ", ".join(missing_glossary)
+                        ),
+                        related_ast_ids=[rule.ast_id or rule.rule_id],
+                        related_fragment_ids=[rule.fragment_id] if rule.fragment_id else [],
+                        recommended_action=(
+                            "glossary node を追加するか、"
+                            "既存定義への紐付けを確認してください。"
+                        ),
+                    )
+                )
+            if rule.fragment_id and rule.fragment_id in rule_nodes_by_fragment_id:
+                rule_node = rule_nodes_by_fragment_id[rule.fragment_id]
+                if rule_node.node_id not in rationale_targets:
+                    findings.append(
+                        AstQualityFinding(
+                            finding_id="",
+                            finding_type="missing_rationale",
+                            severity="info",
+                            target_concept_id=rule.target,
+                            action=rule.action,
+                            message="rule node に対応する rationale が見つかりません。",
+                            related_ast_ids=[rule.ast_id or rule.rule_id],
+                            related_fragment_ids=[rule.fragment_id],
+                            recommended_action=(
+                                "理由説明が必要な仕様か確認し、"
+                                "必要なら rationale node を追加してください。"
+                            ),
+                        )
+                    )
+        for node in spec_knowledge_nodes:
+            if node.kind == "unresolved":
+                findings.append(
+                    AstQualityFinding(
+                        finding_id="",
+                        finding_type="unresolved_spec_knowledge",
+                        severity="warning",
+                        message="未確定の仕様知識ノードが残っています。",
+                        related_ast_ids=[],
+                        related_fragment_ids=[node.fragment_id],
+                        recommended_action=(
+                            "人手確認で unresolved を解消するか、"
+                            "明示的に保留理由を残してください。"
+                        ),
+                    )
+                )
+            if node.kind in {"rationale", "assumption", "constraint", "example", "note"}:
+                linked_targets = self._spec_knowledge_link_targets(node, "explains")
+                if not linked_targets:
+                    findings.append(
+                        AstQualityFinding(
+                            finding_id="",
+                            finding_type="background_without_rule",
+                            severity="info",
+                            message=(
+                                f"{node.kind} node が rule に結び付いていません。"
+                            ),
+                            related_ast_ids=[],
+                            related_fragment_ids=[node.fragment_id],
+                            recommended_action=(
+                                "説明対象の rule があるか、"
+                                "背景情報として残すだけでよいか確認してください。"
+                            ),
+                        )
+                    )
+        return self._assign_ids(findings, prefix="AQS")
+
     def _direct_contradiction_findings(
         self,
         normalized_rules: list[NormalizedRule],
@@ -553,6 +701,7 @@ class AstQualityAnalyzer:
         *,
         analysis_fragments: list[AnalysisFragment],
         rules: list[Rule],
+        spec_knowledge_nodes: list[SpecKnowledgeNode],
         fallback_queue: list[QueueItem],
         review_queue: list[QueueItem],
     ) -> list[UnparsedFragmentReport]:
@@ -563,11 +712,18 @@ class AstQualityAnalyzer:
             )
             if fragment_id
         }
+        fragment_ids_with_spec_knowledge = {
+            node.fragment_id
+            for node in spec_knowledge_nodes
+            if node.kind != "unknown"
+        }
         fallback_by_fragment_id = {item.analysis_fragment_id: item for item in fallback_queue}
         review_by_fragment_id = {item.analysis_fragment_id: item for item in review_queue}
         reports: list[UnparsedFragmentReport] = []
         for fragment in analysis_fragments:
             if fragment.fragment_id in fragment_ids_with_ast:
+                continue
+            if fragment.fragment_id in fragment_ids_with_spec_knowledge:
                 continue
             queue_item = fallback_by_fragment_id.get(
                 fragment.fragment_id
@@ -610,9 +766,33 @@ class AstQualityAnalyzer:
             registry_patch_candidates=[
                 finding
                 for finding in findings
-                if finding.finding_type == "unresolved_concept"
+                if finding.finding_type in {"unresolved_concept", "missing_glossary"}
             ],
         )
+
+    def _spec_knowledge_link_targets(
+        self,
+        node: SpecKnowledgeNode,
+        role: str,
+    ) -> set[str]:
+        return {
+            link.to_node_id
+            for link in node.links
+            if link.role == role
+        }
+
+    def _confirmed_glossary_concept_ids(
+        self,
+        spec_knowledge_nodes: list[SpecKnowledgeNode],
+    ) -> set[str]:
+        concept_ids: set[str] = set()
+        for node in spec_knowledge_nodes:
+            if node.kind != "glossary" or node.structure is None:
+                continue
+            subject = node.structure.get("subject")
+            if isinstance(subject, str) and subject.startswith("C_"):
+                concept_ids.add(subject)
+        return concept_ids
 
     def _normalize_rule(self, rule: Rule) -> NormalizedRule:
         payload = self._flatten_payload(rule.ast.model_dump(mode="json"))

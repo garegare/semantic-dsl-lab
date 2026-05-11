@@ -121,3 +121,17 @@ class CandidateExtractionPolicy(BaseModel):
     predicate_tail_surfaces: list[str] = Field(default_factory=list)
     predicate_tail_parts: list[str] = Field(default_factory=list)
     function_word_parts: list[str] = Field(default_factory=list)
+
+
+class SpecKnowledgePolicy(BaseModel):
+    glossary_patterns: list[str] = Field(default_factory=list)
+    rationale_keywords: list[str] = Field(default_factory=list)
+    unresolved_keywords: list[str] = Field(default_factory=list)
+    assumption_keywords: list[str] = Field(default_factory=list)
+    constraint_keywords: list[str] = Field(default_factory=list)
+    example_keywords: list[str] = Field(default_factory=list)
+    note_keywords: list[str] = Field(default_factory=list)
+    default_classified_confidence: float = 0.7
+    default_unknown_confidence: float = 0.4
+    rationale_link_confidence: float = 0.7
+    rationale_link_requires_adjacent_rule: bool = True

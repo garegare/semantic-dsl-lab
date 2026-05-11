@@ -37,12 +37,22 @@ external adapter 経路では `source_element_ids` に upstream `segment_id` を
 
 ## Fragment
 
-`Fragment` は、AST 生成前の分割結果を表す基底モデル。
+`Fragment` は、AST 生成前の分割結果であると同時に、仕様知識ノードの元になる基底モデル。
 
 - `RawFragment`: 元文に忠実な最小分割単位
 - `AnalysisFragment`: AST 生成に使う、文脈付きの意味単位
 
 `RawFragment` は span、適用 profile、split decision を保持する。`AnalysisFragment` は raw fragment 群と前後文脈を束ねる。
+
+extract 後段では `AnalysisFragment` ごとに `SpecKnowledgeNode` を組み立てる。
+
+- `rule`: AST を持つ仕様ルール
+- `glossary`: 用語定義
+- `rationale`: 背景・理由
+- `unresolved`: 未確定事項
+- そのほかは `unknown` を起点に拡張する
+
+これにより、AST 化できる fragment だけでなく、語彙集や理由説明のような AST 非対象 fragment も捨てずに index 化する。
 
 fragment service では、条件節の末尾だけでなく、`ただし` / `なお` / `一方` / 除外句 / 長い読点連鎖の手前でも raw 境界を作れるようにする。analysis ではそれらをそのまま 1 文 1 fragment に再結合せず、条件節は直後の本体とまとめつつ、例外句や補足句は独立した `AnalysisFragment` にして downstream の candidate extraction に渡す。
 

@@ -128,6 +128,7 @@ runtime 側は `ProfileStack` を受け取って `EffectiveProfile` を組み立
 - `FragmentService`: `ClauseSplitRuleSet` `#24`
 - `CandidateSimilarityService`: `SimilarityPolicy` `#25`
 - `ConceptCandidateExtractor`: `CandidateExtractionPolicy` `#26`
+- `SpecKnowledgeIndexService`: `SpecKnowledgePolicy` `#28`
 
 適用順は次に固定する。
 
@@ -139,6 +140,7 @@ runtime 側は `ProfileStack` を受け取って `EffectiveProfile` を組み立
 判断基準:
 
 - 汎用 stopword / suffix / threshold / scoring weight / shallow role pattern は `EnginePolicy`
+- glossary / rationale / unresolved の既定判定語や分類 regex は `EnginePolicy`
 - 文書固有の抑止語・保護語・手動確認語は `Profile`
 - 迷う場合は、複数文書に共通する parser 挙動なら `EnginePolicy`、対象文書だけの運用判断なら `Profile`
 

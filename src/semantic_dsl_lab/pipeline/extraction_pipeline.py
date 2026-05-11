@@ -25,6 +25,7 @@ from semantic_dsl_lab.models.resource_bundle import (
 )
 from semantic_dsl_lab.models.review import QueueItem, ReviewItem
 from semantic_dsl_lab.models.rule import Rule
+from semantic_dsl_lab.models.spec_knowledge import SpecKnowledgeNode, SpecKnowledgeSummary
 from semantic_dsl_lab.models.template import TemplateMatchResult
 from semantic_dsl_lab.models.trace import ConfidenceBreakdown, ParseTrace
 from semantic_dsl_lab.repositories.concept_registry_repository import (
@@ -57,6 +58,7 @@ from semantic_dsl_lab.services.resource_bundle_resolver import ResourceBundleRes
 from semantic_dsl_lab.services.review_service import ReviewService
 from semantic_dsl_lab.services.rule_relation_resolver import RuleRelationResolver
 from semantic_dsl_lab.services.rule_service import RuleService
+from semantic_dsl_lab.services.spec_knowledge_index_service import SpecKnowledgeIndexService
 from semantic_dsl_lab.services.template_match_service import TemplateMatchService
 from semantic_dsl_lab.services.trace_service import TraceService
 
@@ -84,6 +86,8 @@ class ExtractionResult(BaseModel):
     parse_traces: list[ParseTrace] = Field(default_factory=list)
     links: list[Link] = Field(default_factory=list)
     link_review_items: list[LinkReviewItem] = Field(default_factory=list)
+    spec_knowledge_nodes: list[SpecKnowledgeNode] = Field(default_factory=list)
+    spec_knowledge_summary: SpecKnowledgeSummary = Field(default_factory=SpecKnowledgeSummary)
 
 
 class RuleBuildContext(BaseModel):
@@ -154,6 +158,7 @@ class ExtractionPipeline:
         self.link_service = LinkService()
         self.link_review_service = LinkReviewService()
         self.rule_relation_resolver = RuleRelationResolver()
+        self.spec_knowledge_index_service = SpecKnowledgeIndexService()
 
     def _load_resources(
         self,
@@ -446,6 +451,22 @@ class ExtractionPipeline:
             *[link for context in rule_contexts for link in context.stage1_links],
             *relation_links,
         ]
+        spec_knowledge_nodes, spec_knowledge_summary, spec_knowledge_links = (
+            self.spec_knowledge_index_service.build(
+                analysis_fragments=analysis_fragments,
+                raw_fragments=raw_fragments,
+                fragment_validation_reports=fragment_validation_reports,
+                rules=rules,
+                links=links,
+                fallback_queue=fallback_queue,
+                review_queue=review_queue,
+                concepts=[
+                    *concepts,
+                    *(concept_registry.concepts if concept_registry is not None else []),
+                ],
+            )
+        )
+        links.extend(spec_knowledge_links)
 
         links_by_rule_id = {
             rule.rule_id: [link for link in links if link.from_id == rule.rule_id]
@@ -520,6 +541,30 @@ class ExtractionPipeline:
                     )
                 )
 
+        queued_fragment_ids = {item.analysis_fragment_id for item in review_queue}
+        fragment_by_id = {fragment.fragment_id: fragment for fragment in analysis_fragments}
+        for node in spec_knowledge_nodes:
+            if not node.needs_review or node.fragment_id in queued_fragment_ids:
+                continue
+            matched_fragment: AnalysisFragment | None = fragment_by_id.get(node.fragment_id)
+            review_queue.append(
+                QueueItem(
+                    queue_id=f"RQ-{len(review_queue) + 1:03d}",
+                    queue_type="review",
+                    analysis_fragment_id=node.fragment_id,
+                    block_type=(
+                        block_by_id[matched_fragment.source_block_ids[0]].block_type
+                        if matched_fragment is not None
+                        and matched_fragment.source_block_ids
+                        and matched_fragment.source_block_ids[0] in block_by_id
+                        else None
+                    ),
+                    source_text=node.source_text,
+                    reasons=node.review_reasons or ["spec_knowledge_requires_review"],
+                    status="ready",
+                )
+            )
+
         profile_improvement_candidates = self.profile_improvement_service.collect(
             fragment_validation_reports,
             review_items=review_items,
@@ -552,6 +597,8 @@ class ExtractionPipeline:
             parse_traces=parse_traces,
             links=links,
             link_review_items=link_review_items,
+            spec_knowledge_nodes=spec_knowledge_nodes,
+            spec_knowledge_summary=spec_knowledge_summary,
         )
 
     def extract(
