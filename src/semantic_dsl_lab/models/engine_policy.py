@@ -131,7 +131,14 @@ class SpecKnowledgePolicy(BaseModel):
     constraint_keywords: list[str] = Field(default_factory=list)
     example_keywords: list[str] = Field(default_factory=list)
     note_keywords: list[str] = Field(default_factory=list)
+    glossary_subject_candidate_enabled: bool = True
+    glossary_subject_partial_match_min_confidence: float = 0.75
     default_classified_confidence: float = 0.7
     default_unknown_confidence: float = 0.4
     rationale_link_confidence: float = 0.7
     rationale_link_requires_adjacent_rule: bool = True
+    rationale_diagnostics_enabled: bool = False
+    rationale_diagnostics_scope: Literal["rule", "target_group", "section_group"] = "rule"
+    rationale_required_for_obligations: list[str] = Field(default_factory=list)
+    rationale_required_for_concepts: list[str] = Field(default_factory=list)
+    rationale_required_for_security_sensitive_targets: bool = False

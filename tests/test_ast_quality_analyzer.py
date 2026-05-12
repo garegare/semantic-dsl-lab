@@ -1,12 +1,14 @@
 import json
 import sys
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from semantic_dsl_lab.interfaces.cli.main import main
-from semantic_dsl_lab.models.ast import AstNode, MayNode, MustNotNode
+from semantic_dsl_lab.models.ast import AstModifier, AstNode, MayNode, MustNotNode
 from semantic_dsl_lab.models.concept_registry import ConceptRegistry, RegistryConcept
+from semantic_dsl_lab.models.engine_policy import SpecKnowledgePolicy
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.profile import (
     EffectiveAICandidateReviewProfileSettings,
@@ -343,7 +345,12 @@ def test_ast_quality_analyzer_uses_spec_knowledge_nodes_for_gap_diagnosis() -> N
         links=[],
     )
 
-    report = AstQualityAnalyzer().analyze(
+    report = AstQualityAnalyzer(
+        spec_knowledge_policy=SpecKnowledgePolicy(
+            rationale_diagnostics_enabled=True,
+            rationale_diagnostics_scope="rule",
+        )
+    ).analyze(
         rules=[rule],
         analysis_fragments=[fragment1, fragment2, fragment3],
         spec_knowledge_nodes=[rule_node, unresolved_node, rationale_node],
@@ -373,7 +380,9 @@ def test_ast_quality_analyzer_does_not_treat_spec_knowledge_only_fragment_as_unp
         kind="glossary",
         structure={
             "type": "definition",
+            "term": "資格情報",
             "subject": "C_CREDENTIAL",
+            "subject_candidates": [],
             "description": "秘密情報",
         },
         concept_ids=["C_CREDENTIAL"],
@@ -404,7 +413,19 @@ def test_ast_quality_analyzer_ignores_ambiguous_glossary_for_missing_glossary_re
         fragment_id="AF-0002",
         source_text="資格情報とは、秘密情報を指す。",
         kind="glossary",
-        structure={"type": "definition", "subject": None, "description": "秘密情報"},
+        structure={
+            "type": "definition",
+            "term": "資格情報",
+            "subject": None,
+            "subject_candidates": [
+                {
+                    "concept_id": "C_CREDENTIAL",
+                    "reason": "partial_alias_match",
+                    "confidence": 0.82,
+                }
+            ],
+            "description": "秘密情報",
+        },
         concept_ids=["C_CREDENTIAL", "C_API_CREDENTIAL"],
         needs_review=True,
     )
@@ -424,6 +445,178 @@ def test_ast_quality_analyzer_ignores_ambiguous_glossary_for_missing_glossary_re
     ]
     assert missing_glossary
     assert "C_CREDENTIAL" in missing_glossary[0].message
+
+
+def test_ast_quality_analyzer_skips_missing_rationale_when_disabled() -> None:
+    fragment = _make_fragment("AF-0001", "ユーザーは資格情報を共有してよい。", 1)
+    rule = _make_rule(
+        "R-001",
+        fragment,
+        MayNode(op="MAY", actor="C_USER", action="C_SHARE", object="C_CREDENTIAL"),
+    )
+    rule_node = SpecKnowledgeNode(
+        node_id="SKN-0001",
+        fragment_id=fragment.fragment_id,
+        source_text=fragment.text,
+        kind="rule",
+        structure={"type": "ast", "rule_id": rule.rule_id, "ast_id": rule.ast_id},
+    )
+
+    report = AstQualityAnalyzer(
+        spec_knowledge_policy=SpecKnowledgePolicy(rationale_diagnostics_enabled=False)
+    ).analyze(
+        rules=[rule],
+        analysis_fragments=[fragment],
+        spec_knowledge_nodes=[rule_node],
+        fallback_queue=[],
+        review_queue=[],
+        concept_registry=_make_registry(),
+        effective_profile=None,
+    )
+
+    assert all(item.finding_type != "missing_rationale" for item in report.gap_findings)
+
+
+def test_ast_quality_analyzer_groups_missing_rationale_by_target() -> None:
+    fragment1 = _make_fragment("AF-0001", "ユーザーは資格情報を共有してよい。", 1)
+    fragment2 = _make_fragment("AF-0002", "管理者は資格情報を共有してよい。", 2)
+    rule1 = _make_rule(
+        "R-001",
+        fragment1,
+        MayNode(op="MAY", actor="C_USER", action="C_SHARE", object="C_CREDENTIAL"),
+    )
+    rule2 = _make_rule(
+        "R-002",
+        fragment2,
+        MayNode(op="MAY", actor="C_ADMIN", action="C_SHARE", object="C_CREDENTIAL"),
+    )
+    nodes = [
+        SpecKnowledgeNode(
+            node_id="SKN-0001",
+            fragment_id=fragment1.fragment_id,
+            source_text=fragment1.text,
+            kind="rule",
+            structure={"type": "ast", "rule_id": rule1.rule_id, "ast_id": rule1.ast_id},
+        ),
+        SpecKnowledgeNode(
+            node_id="SKN-0002",
+            fragment_id=fragment2.fragment_id,
+            source_text=fragment2.text,
+            kind="rule",
+            structure={"type": "ast", "rule_id": rule2.rule_id, "ast_id": rule2.ast_id},
+        ),
+    ]
+
+    report = AstQualityAnalyzer(
+        spec_knowledge_policy=SpecKnowledgePolicy(
+            rationale_diagnostics_enabled=True,
+            rationale_diagnostics_scope="target_group",
+            rationale_required_for_concepts=["C_CREDENTIAL"],
+        )
+    ).analyze(
+        rules=[rule1, rule2],
+        analysis_fragments=[fragment1, fragment2],
+        spec_knowledge_nodes=nodes,
+        fallback_queue=[],
+        review_queue=[],
+        concept_registry=_make_registry(),
+        effective_profile=None,
+    )
+
+    findings = [item for item in report.gap_findings if item.finding_type == "missing_rationale"]
+    assert len(findings) == 1
+    assert findings[0].target_concept_id == "C_CREDENTIAL"
+    assert findings[0].related_fragment_ids == ["AF-0001", "AF-0002"]
+
+
+def test_ast_quality_analyzer_filters_missing_rationale_to_security_sensitive_targets() -> None:
+    fragment1 = _make_fragment("AF-0001", "ユーザーは資格情報を共有してよい。", 1)
+    fragment2 = _make_fragment("AF-0002", "ユーザーは監査ログを共有してよい。", 2)
+    rule1 = _make_rule(
+        "R-001",
+        fragment1,
+        MayNode(op="MAY", actor="C_USER", action="C_SHARE", object="C_CREDENTIAL"),
+    )
+    rule2 = _make_rule(
+        "R-002",
+        fragment2,
+        MayNode(op="MAY", actor="C_USER", action="C_SHARE", object="C_AUDIT_LOG"),
+    )
+    nodes = [
+        SpecKnowledgeNode(
+            node_id="SKN-0001",
+            fragment_id=fragment1.fragment_id,
+            source_text=fragment1.text,
+            kind="rule",
+            structure={"type": "ast", "rule_id": rule1.rule_id, "ast_id": rule1.ast_id},
+        ),
+        SpecKnowledgeNode(
+            node_id="SKN-0002",
+            fragment_id=fragment2.fragment_id,
+            source_text=fragment2.text,
+            kind="rule",
+            structure={"type": "ast", "rule_id": rule2.rule_id, "ast_id": rule2.ast_id},
+        ),
+    ]
+
+    report = AstQualityAnalyzer(
+        spec_knowledge_policy=SpecKnowledgePolicy(
+            rationale_diagnostics_enabled=True,
+            rationale_diagnostics_scope="rule",
+            rationale_required_for_security_sensitive_targets=True,
+        )
+    ).analyze(
+        rules=[rule1, rule2],
+        analysis_fragments=[fragment1, fragment2],
+        spec_knowledge_nodes=nodes,
+        fallback_queue=[],
+        review_queue=[],
+        concept_registry=_make_registry(),
+        effective_profile=None,
+    )
+
+    findings = [item for item in report.gap_findings if item.finding_type == "missing_rationale"]
+    assert len(findings) == 1
+    assert findings[0].related_fragment_ids == ["AF-0001"]
+
+
+def test_ast_quality_analyzer_requires_rationale_for_modifier_concept_match() -> None:
+    fragment = _make_fragment("AF-0001", "ユーザーは資格情報を安全に共有してよい。", 1)
+    rule = _make_rule(
+        "R-001",
+        fragment,
+        MayNode(op="MAY", actor="C_USER", action="C_SHARE", object="C_DOCUMENT"),
+    )
+    cast(MayNode, rule.ast).modifiers = [
+        AstModifier(kind="manner", value="C_CREDENTIAL", source_text="資格情報を使って")
+    ]
+    rule_node = SpecKnowledgeNode(
+        node_id="SKN-0001",
+        fragment_id=fragment.fragment_id,
+        source_text=fragment.text,
+        kind="rule",
+        structure={"type": "ast", "rule_id": rule.rule_id, "ast_id": rule.ast_id},
+    )
+
+    report = AstQualityAnalyzer(
+        spec_knowledge_policy=SpecKnowledgePolicy(
+            rationale_diagnostics_enabled=True,
+            rationale_diagnostics_scope="rule",
+            rationale_required_for_concepts=["C_CREDENTIAL"],
+        )
+    ).analyze(
+        rules=[rule],
+        analysis_fragments=[fragment],
+        spec_knowledge_nodes=[rule_node],
+        fallback_queue=[],
+        review_queue=[],
+        concept_registry=_make_registry(),
+        effective_profile=None,
+    )
+
+    findings = [item for item in report.gap_findings if item.finding_type == "missing_rationale"]
+    assert len(findings) == 1
+    assert findings[0].related_fragment_ids == ["AF-0001"]
 
 
 def test_ast_quality_analyzer_uses_registry_as_glossary_source() -> None:

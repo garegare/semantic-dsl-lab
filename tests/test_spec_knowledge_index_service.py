@@ -185,7 +185,9 @@ def test_spec_knowledge_index_builds_rule_glossary_rationale_and_unresolved_node
     glossary_node = nodes[1]
     assert glossary_node.structure is not None
     assert glossary_node.structure["type"] == "definition"
+    assert glossary_node.structure["term"] == "認証資格情報"
     assert glossary_node.structure["subject"] == "C_CREDENTIAL"
+    assert glossary_node.structure["subject_candidates"] == []
     assert glossary_node.concept_ids == ["C_CREDENTIAL"]
     assert glossary_node.needs_review is False
 
@@ -324,12 +326,121 @@ def test_spec_knowledge_index_marks_ambiguous_glossary_subject_for_review() -> N
     glossary_node = nodes[0]
     assert glossary_node.structure is not None
     assert glossary_node.structure["type"] == "definition"
+    assert glossary_node.structure["term"] == "資格情報"
     assert glossary_node.structure["subject"] is None
+    assert glossary_node.structure["subject_candidates"] == [
+        {"concept_id": "C_API_CREDENTIAL", "reason": "alias_match", "confidence": 1.0},
+        {"concept_id": "C_CREDENTIAL", "reason": "exact_match", "confidence": 1.0},
+    ]
     assert glossary_node.concept_ids == ["C_API_CREDENTIAL", "C_CREDENTIAL"]
     assert glossary_node.needs_review is True
     assert "glossary_subject_ambiguous:資格情報" in glossary_node.review_reasons
     assert review_links == []
     assert summary.needs_review_nodes == 1
+
+
+def test_spec_knowledge_index_emits_subject_candidates_for_partial_glossary_match() -> None:
+    analysis_fragments = [
+        AnalysisFragment(
+            fragment_id="AF-0001",
+            source_ref="S1",
+            text="API認証資格情報とは、APIやシステム認証に使用する秘密情報を指す。",
+        )
+    ]
+    raw_fragments = [
+        RawFragment(
+            fragment_id="F-0001",
+            source_ref="S1",
+            text=analysis_fragments[0].text,
+            span=Span(start=0, end=35),
+            document_profile_id="DP-1",
+            base_profile_version="v1",
+        )
+    ]
+    analysis_fragments[0].raw_fragment_ids = ["F-0001"]
+
+    nodes, _, _ = SpecKnowledgeIndexService().build(
+        analysis_fragments=analysis_fragments,
+        raw_fragments=raw_fragments,
+        fragment_validation_reports=[],
+        rules=[],
+        links=[],
+        fallback_queue=[],
+        review_queue=[],
+        concepts=[
+            Concept(
+                concept_id="C_CREDENTIAL",
+                type="entity",
+                canonical_name="認証資格情報",
+            )
+        ],
+    )
+
+    glossary_node = nodes[0]
+    assert glossary_node.structure is not None
+    assert glossary_node.structure["subject"] is None
+    assert glossary_node.structure["subject_candidates"] == [
+        {
+            "concept_id": "C_CREDENTIAL",
+            "reason": "partial_alias_match",
+            "confidence": 0.82,
+        }
+    ]
+    assert glossary_node.concept_ids == ["C_CREDENTIAL"]
+    assert glossary_node.needs_review is True
+    assert glossary_node.review_reasons == ["glossary_subject_candidate_review:API認証資格情報"]
+
+
+def test_spec_knowledge_index_emits_subject_candidates_for_contains_partial_match() -> None:
+    analysis_fragments = [
+        AnalysisFragment(
+            fragment_id="AF-0001",
+            source_ref="S1",
+            text="資格情報とは、APIやシステム認証に使用する秘密情報を指す。",
+        )
+    ]
+    raw_fragments = [
+        RawFragment(
+            fragment_id="F-0001",
+            source_ref="S1",
+            text=analysis_fragments[0].text,
+            span=Span(start=0, end=31),
+            document_profile_id="DP-1",
+            base_profile_version="v1",
+        )
+    ]
+    analysis_fragments[0].raw_fragment_ids = ["F-0001"]
+
+    nodes, _, _ = SpecKnowledgeIndexService().build(
+        analysis_fragments=analysis_fragments,
+        raw_fragments=raw_fragments,
+        fragment_validation_reports=[],
+        rules=[],
+        links=[],
+        fallback_queue=[],
+        review_queue=[],
+        concepts=[
+            Concept(
+                concept_id="C_CREDENTIAL",
+                type="entity",
+                canonical_name="認証資格情報",
+            )
+        ],
+    )
+
+    glossary_node = nodes[0]
+    assert glossary_node.structure is not None
+    assert glossary_node.structure["subject"] is None
+    assert glossary_node.structure["subject_candidates"] == [
+        {
+            "concept_id": "C_CREDENTIAL",
+            "reason": "contains_alias_match",
+            "confidence": 0.78,
+        }
+    ]
+    assert glossary_node.concept_ids == ["C_CREDENTIAL"]
+    assert glossary_node.needs_review is True
+    assert glossary_node.review_reasons == ["glossary_subject_candidate_review:資格情報"]
 
 
 def test_spec_knowledge_index_uses_engine_policy_for_classifier_defaults() -> None:

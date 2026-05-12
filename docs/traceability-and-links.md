@@ -36,6 +36,7 @@ AST provenance は従来どおり `source_block_id` / `source_fragment_id` / `sp
 
 - `rule` node は `structure.type=ast` として既存 `Rule` / `AST` を参照する
 - `glossary` node は `structure.type=definition` として用語定義を保持する
+- `glossary` node は `structure.term` に抽出語を持ち、subject を即確定できない場合は `structure.subject_candidates` と `needs_review` で候補提示に倒す
 - `rationale` node は `SpecKnowledgeLink(role=explains)` で直前 rule などへ説明関係を張れる
 - `unresolved` node は AST がなくても `needs_review` のまま残す
 
@@ -44,6 +45,7 @@ AST 内 provenance と `Link` に加えて、この index を持つことで「A
 `AstQualityAnalyzer` は `spec_knowledge_nodes` を入力に受け取れる。これにより、AST だけでは見えない次の診断を追加できる。
 
 - rule があるのに rationale がない
+  `SpecKnowledgePolicy` で disabled にでき、必要なら `rule` / `target_group` / `section_group` 単位へ集約する
 - concept が rule で使われているのに glossary がない
 - unresolved node が残っている
 - rationale / assumption / constraint / example / note が rule に結び付いていない

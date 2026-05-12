@@ -218,6 +218,8 @@ approved / edited suggestion
   score weight / threshold / suffix / generic surface は `SimilarityPolicy` resource に置き、service 本体へ固定値を追加しない
 - `SpecKnowledgeIndexService`: `AnalysisFragment` / `Rule` / `Link` から `SpecKnowledgeNode` を組み立てる
   glossary / rationale / unresolved の既定分類語や regex は `SpecKnowledgePolicy` resource から読み、文書固有の追加調整だけを profile 側へ寄せる
+  glossary の subject 解決は完全一致だけで確定させず、正規化一致・alias 一致・部分一致候補を `subject_candidates` と `needs_review` へ落とせるようにする
+  rationale 不足診断は policy で有効化し、`rule` / `target_group` / `section_group` 単位の粒度を切り替えられるようにする
 - `AICandidateReviewInputBuilder`: `ConceptCandidate` / `BootstrapReviewItem` / `CandidateSimilarity` / `CandidateSimilarityGroup` から LLM 向けの `AICandidateReviewInput` を作る。warning は `warning_label` に圧縮し、evidence は短く切って渡す。さらに `queue_type=merge/split/context/manual` を付けて、同義 merge、粒度差 split、文脈語、曖昧候補を事前分離する。mixed batch は candidate 間 graph を分解し、hub/generic node や weak context/subspan leaf を component 接続に使わず、core component だけを split/merge queue に残す
 - `AICandidateSplitSuggestionCompiler`: `split` queue を LLM に投げず、representative + separate を deterministic compile する。動詞活用形や抽出ミスは `ai_suppressed_items.json`、文脈語は `ai_context_review_items.json`、vendor/product conflict は `ai_product_conflict_items.json`、本当に曖昧なものだけ `ai_manual_review_items.json` へ送る
 - `BootstrapReviewService`: bootstrap candidate を人間確認用 review item に変換する

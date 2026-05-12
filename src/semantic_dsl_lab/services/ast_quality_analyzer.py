@@ -17,11 +17,13 @@ from semantic_dsl_lab.models.ast_quality import (
     UnparsedFragmentReport,
 )
 from semantic_dsl_lab.models.concept_registry import ConceptRegistry
+from semantic_dsl_lab.models.engine_policy import SpecKnowledgePolicy
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.profile import EffectiveProfile
 from semantic_dsl_lab.models.review import QueueItem
 from semantic_dsl_lab.models.rule import Rule
 from semantic_dsl_lab.models.spec_knowledge import SpecKnowledgeNode
+from semantic_dsl_lab.repositories.engine_policy_repository import EnginePolicyRepository
 
 
 @dataclass
@@ -56,6 +58,19 @@ class AstQualityAnalyzer:
     )
     MODIFIER_SENSITIVE_ACTIONS = ("USE", "STORE", "SEND", "SHARE", "ACCESS")
 
+    def __init__(
+        self,
+        *,
+        spec_knowledge_policy: SpecKnowledgePolicy | None = None,
+        engine_policy_repository: EnginePolicyRepository | None = None,
+    ) -> None:
+        repository = engine_policy_repository or EnginePolicyRepository()
+        self.spec_knowledge_policy = (
+            spec_knowledge_policy
+            if spec_knowledge_policy is not None
+            else repository.load_spec_knowledge_policy()
+        )
+
     def analyze(
         self,
         *,
@@ -88,6 +103,7 @@ class AstQualityAnalyzer:
         gap_findings = self._build_gap_findings(normalized_rules)
         spec_knowledge_findings = self._build_spec_knowledge_findings(
             normalized_rules=normalized_rules,
+            analysis_fragments=analysis_fragments,
             spec_knowledge_nodes=spec_knowledge_nodes,
             registry_ids=registry_ids,
         )
@@ -405,6 +421,7 @@ class AstQualityAnalyzer:
         self,
         *,
         normalized_rules: list[NormalizedRule],
+        analysis_fragments: list[AnalysisFragment],
         spec_knowledge_nodes: list[SpecKnowledgeNode],
         registry_ids: set[str],
     ) -> list[AstQualityFinding]:
@@ -424,6 +441,12 @@ class AstQualityAnalyzer:
             for node in spec_knowledge_nodes
             if node.kind == "rule"
         }
+        rationale_findings = self._missing_rationale_findings(
+            normalized_rules=normalized_rules,
+            analysis_fragments=analysis_fragments,
+            rule_nodes_by_fragment_id=rule_nodes_by_fragment_id,
+            rationale_targets=rationale_targets,
+        )
         for rule in normalized_rules:
             comparable_concepts = {
                 concept_id
@@ -463,25 +486,6 @@ class AstQualityAnalyzer:
                         ),
                     )
                 )
-            if rule.fragment_id and rule.fragment_id in rule_nodes_by_fragment_id:
-                rule_node = rule_nodes_by_fragment_id[rule.fragment_id]
-                if rule_node.node_id not in rationale_targets:
-                    findings.append(
-                        AstQualityFinding(
-                            finding_id="",
-                            finding_type="missing_rationale",
-                            severity="info",
-                            target_concept_id=rule.target,
-                            action=rule.action,
-                            message="rule node に対応する rationale が見つかりません。",
-                            related_ast_ids=[rule.ast_id or rule.rule_id],
-                            related_fragment_ids=[rule.fragment_id],
-                            recommended_action=(
-                                "理由説明が必要な仕様か確認し、"
-                                "必要なら rationale node を追加してください。"
-                            ),
-                        )
-                    )
         for node in spec_knowledge_nodes:
             if node.kind == "unresolved":
                 findings.append(
@@ -517,7 +521,184 @@ class AstQualityAnalyzer:
                             ),
                         )
                     )
+        findings.extend(rationale_findings)
         return self._assign_ids(findings, prefix="AQS")
+
+    def _missing_rationale_findings(
+        self,
+        *,
+        normalized_rules: list[NormalizedRule],
+        analysis_fragments: list[AnalysisFragment],
+        rule_nodes_by_fragment_id: Mapping[str, SpecKnowledgeNode],
+        rationale_targets: set[str],
+    ) -> list[AstQualityFinding]:
+        if not self.spec_knowledge_policy.rationale_diagnostics_enabled:
+            return []
+        eligible_rules = [
+            rule
+            for rule in normalized_rules
+            if rule.fragment_id
+            and rule.fragment_id in rule_nodes_by_fragment_id
+            and self._rule_requires_rationale(rule)
+        ]
+        if not eligible_rules:
+            return []
+        findings: list[AstQualityFinding] = []
+        if self.spec_knowledge_policy.rationale_diagnostics_scope == "rule":
+            for rule in eligible_rules:
+                rule_node = rule_nodes_by_fragment_id[cast(str, rule.fragment_id)]
+                if rule_node.node_id in rationale_targets:
+                    continue
+                findings.append(
+                    AstQualityFinding(
+                        finding_id="",
+                        finding_type="missing_rationale",
+                        severity="info",
+                        target_concept_id=rule.target,
+                        action=rule.action,
+                        message="rule node に対応する rationale が見つかりません。",
+                        related_ast_ids=[rule.ast_id or rule.rule_id],
+                        related_fragment_ids=[cast(str, rule.fragment_id)],
+                        recommended_action=(
+                            "理由説明が必要な仕様か確認し、"
+                            "必要なら rationale node を追加してください。"
+                        ),
+                    )
+                )
+            return findings
+
+        fragment_by_id = {
+            fragment.fragment_id: fragment
+            for fragment in analysis_fragments
+            if fragment.fragment_id
+        }
+        grouped_rules: dict[str, list[NormalizedRule]] = defaultdict(list)
+        for rule in eligible_rules:
+            key = self._rationale_group_key(rule, fragment_by_id)
+            grouped_rules[key].append(rule)
+        for key, group in grouped_rules.items():
+            covered = any(
+                rule_nodes_by_fragment_id[cast(str, rule.fragment_id)].node_id in rationale_targets
+                for rule in group
+            )
+            if covered:
+                continue
+            findings.append(
+                self._build_group_missing_rationale_finding(
+                    group_key=key,
+                    rules=group,
+                    fragment_by_id=fragment_by_id,
+                )
+            )
+        return findings
+
+    def _rule_requires_rationale(self, rule: NormalizedRule) -> bool:
+        policy = self.spec_knowledge_policy
+        filters_enabled = any(
+            [
+                bool(policy.rationale_required_for_obligations),
+                bool(policy.rationale_required_for_concepts),
+                policy.rationale_required_for_security_sensitive_targets,
+            ]
+        )
+        if not filters_enabled:
+            return True
+        if rule.obligation in policy.rationale_required_for_obligations:
+            return True
+        concept_ids = {
+            concept_id
+            for concept_id in [
+                rule.actor,
+                rule.action,
+                rule.target,
+                *rule.conditions,
+                *rule.exceptions,
+                *rule.results,
+                *[item for values in rule.modifiers.values() for item in values],
+            ]
+            if concept_id is not None
+        }
+        if concept_ids.intersection(policy.rationale_required_for_concepts):
+            return True
+        if (
+            policy.rationale_required_for_security_sensitive_targets
+            and self._is_security_sensitive_target(rule.target)
+        ):
+            return True
+        return False
+
+    def _is_security_sensitive_target(self, target: str | None) -> bool:
+        if target is None:
+            return False
+        return any(keyword in target.upper() for keyword in self.SENSITIVE_KEYWORDS)
+
+    def _rationale_group_key(
+        self,
+        rule: NormalizedRule,
+        fragment_by_id: Mapping[str, AnalysisFragment],
+    ) -> str:
+        if self.spec_knowledge_policy.rationale_diagnostics_scope == "target_group":
+            return rule.target or "UNSPECIFIED_TARGET"
+        if rule.fragment_id is None:
+            return "UNKNOWN_SECTION"
+        fragment = fragment_by_id.get(rule.fragment_id)
+        if fragment is None:
+            return rule.fragment_id or "UNKNOWN_SECTION"
+        if fragment.heading_path:
+            return " > ".join(fragment.heading_path)
+        return fragment.source_ref
+
+    def _build_group_missing_rationale_finding(
+        self,
+        *,
+        group_key: str,
+        rules: list[NormalizedRule],
+        fragment_by_id: Mapping[str, AnalysisFragment],
+    ) -> AstQualityFinding:
+        related_ast_ids = [rule.ast_id or rule.rule_id for rule in rules]
+        related_fragment_ids = [
+            rule.fragment_id for rule in rules if rule.fragment_id is not None
+        ]
+        target_concept_id = (
+            rules[0].target
+            if self.spec_knowledge_policy.rationale_diagnostics_scope == "target_group"
+            else None
+        )
+        if self.spec_knowledge_policy.rationale_diagnostics_scope == "target_group":
+            message = f"{group_key} に関する rule 群に rationale が見つかりません。"
+        else:
+            section_label = group_key or self._section_label_from_rules(rules, fragment_by_id)
+            message = f"{section_label} の rule 群に rationale が見つかりません。"
+        return AstQualityFinding(
+            finding_id="",
+            finding_type="missing_rationale",
+            severity="info",
+            target_concept_id=target_concept_id,
+            action=None,
+            message=message,
+            related_ast_ids=related_ast_ids,
+            related_fragment_ids=related_fragment_ids,
+            recommended_action=(
+                "理由説明が必要な仕様か確認し、"
+                "必要なら group 単位で rationale node を追加してください。"
+            ),
+        )
+
+    def _section_label_from_rules(
+        self,
+        rules: list[NormalizedRule],
+        fragment_by_id: Mapping[str, AnalysisFragment],
+    ) -> str:
+        for rule in rules:
+            if rule.fragment_id is None:
+                continue
+            fragment = fragment_by_id.get(rule.fragment_id)
+            if fragment is None:
+                continue
+            if fragment.heading_path:
+                return " > ".join(fragment.heading_path)
+            return fragment.source_ref
+        return "UNKNOWN_SECTION"
 
     def _direct_contradiction_findings(
         self,
