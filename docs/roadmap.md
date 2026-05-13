@@ -127,6 +127,19 @@ generated draft は検証用の候補であり、documents 側の人確認済み
 
 現状評価は ☆ 寄りの ★。patch 生成 / validate / apply / resolve / AST 優先に加え、`concept_split` の separate concept + relation 生成、product conflict の `not_alias` / `merge_block` patch 生成、resolver の merge guard、deprecated concept 利用 warning まで入った。残るのは relation の高度化や review UX 拡張のような運用改善寄りの論点で、Issue #9 の MVP 完了条件は満たしている。
 
+## Improvement review / patch
+
+診断結果や仕様知識 suggestion を直接自動修正せず、`Review -> Decision -> Patch -> Apply -> Re-run` の共通導線で回す。
+
+- `build-improvement-review` で `AstQualityReport` / `SpecKnowledgeNode` から `ImprovementReviewItem` を作る
+- `generate-improvement-patches` で `ReviewDecision` から `ImprovementPatch` を作る
+- `validate-improvement-patches` / `apply-improvement-patches` で `concept_registry` / `spec_knowledge` / `quality_policy` / `template` / `profile` / `issue` へ dry-run 既定で反映する
+- `AstQualityPolicy` に suppression を残し、再診断後の finding 減少を summary で確認する
+- `--history-file` を指定した apply では `ImprovementHistoryEntry` を append し、patch ごとの apply / skip / validation_error を監査ログとして残す
+- `apply-improvement-patches` は action / outcome 別 summary を出し、`--ast-file` / `--fragments-file` があれば apply 後 rerun を自動実行して report JSON を更新する
+
+現状評価は ★。`missing_glossary` / `missing_rationale` / glossary subject candidate / contradiction の基本導線に加えて、template / profile / issue 反映、file-based history、apply 後 rerun まで入った。残る継続課題は review UI、history の閲覧体験、外部 issue tracker 連携の厚み付け。
+
 ## profile_improvement_candidates
 
 `profile_improvement_candidates` は候補であり、正本 profile ではない。

@@ -57,6 +57,13 @@ from semantic_dsl_lab.models.extracted_document import (
     SourceLocator,
 )
 from semantic_dsl_lab.models.fragment import AnalysisFragment, Fragment, RawFragment
+from semantic_dsl_lab.models.improvement import (
+    ImprovementApplySummary,
+    ImprovementHistoryEntry,
+    ImprovementPatch,
+    ImprovementReviewItem,
+    ReviewDecision,
+)
 from semantic_dsl_lab.models.link import Link, LinkReviewDecision, LinkReviewItem
 from semantic_dsl_lab.models.queue_handling import (
     LlmAssistPayload,
@@ -118,6 +125,10 @@ __all__ = [
     "ExternalDocumentSegment",
     "Fragment",
     "FragmentDiff",
+    "ImprovementApplySummary",
+    "ImprovementHistoryEntry",
+    "ImprovementPatch",
+    "ImprovementReviewItem",
     "Link",
     "LinkReviewDecision",
     "LinkReviewItem",
@@ -132,6 +143,7 @@ __all__ = [
     "RegistryRelation",
     "ResourceBootstrapResult",
     "ResolvedConcept",
+    "ReviewDecision",
     "ReviewItem",
     "ResultCandidate",
     "Rule",

@@ -232,6 +232,9 @@ approved / edited suggestion
 - `ConceptRegistryResolver`: `ConceptCandidate` や `CandidateGraph.resolved_slots` を approved concept_id へ寄せる
 - `ExtractionPipeline`: registry 解決済み slot を使い、deprecated concept が AST に残った場合は review warning として流す
 - `AstQualityAnalyzer`: `Rule` / `AnalysisFragment` / `QueueItem` / `ConceptRegistry` / `EffectiveProfile` を読み、`ast_quality_report.json` と派生 JSON を生成する。診断は rule-based に留め、仕様の正誤や resource 正本更新を自動決定しない
+- `ImprovementReviewBuilderService`: finding / spec knowledge suggestion を `ImprovementReviewItem` へ変換し、accept/reject/suppress/defer の前段 review 導線を作る
+- `ImprovementPatchGeneratorService`: `ReviewDecision` から `ImprovementPatch` を生成し、反映先を `concept_registry` / `spec_knowledge` / `quality_policy` / `template` / `profile` / `issue` に分岐する
+- `ImprovementPatchApplyService`: improvement patch の validate / dry-run / apply / rerun summary を担当し、既存の registry patch 運用や spec knowledge JSON を壊さずに反映する。`--history-file` を指定した apply では `ImprovementHistoryEntry` を追記し、patch 単位の outcome、review_id、created issue を file-based に監査できる。`--ast-file` / `--fragments-file` を伴う apply では apply 後に AST quality rerun を自動実行し、summary と output JSON を更新できる
 - `ResourceDraftWriter`: draft candidate を `shared_shared_resources/bootstrap/...` 配下へ JSON 出力する
 - `BootstrapDraftCompiler`: bootstrap candidate JSON と approved resource を merge し、approved resource を変更せず temporary resource を生成する
 - `BootstrapSeedRepository`: bootstrap 用 seed JSON を読み込む
@@ -294,6 +297,7 @@ approved / edited suggestion
 - `shared_resources/profiles/generated/*.draft.json` は AI/機械生成の候補であり、人が削る前提の検証用とする。`status` は `draft` を基本とし、本解析の正本としては原則使わない
 - `shared_resources/profiles/documents/*.json` は人確認済みの document profile とし、本解析ではこちらを優先して使う。`status=draft` のまま使う場合も、検証用の明示指定として扱う
 - approved resource への実書き込みは dry-run 既定の `apply-approved` からだけ行い、`--write` を付けたときだけファイルを更新する。
+- 診断結果の改善反映は `build-improvement-review` → `generate-improvement-patches` → `validate-improvement-patches` → `apply-improvement-patches --write` を基本導線とし、自動修正は行わない。
 - generated profile draft の最低限フローは `bootstrap-profile` → 人間確認 → `promote-profile-terms` → `apply-approved --write` とする
 - bootstrap seed は `shared_shared_resources/bootstrap/seeds/` 配下の JSON で管理するが、あくまで任意補助であり基本入力は元文書とする。
 - `shared_shared_resources/normalization/*.json` は surface 置換ではなく cross-layer 名寄せ cluster として扱い、action / result の bridge はここで管理する。

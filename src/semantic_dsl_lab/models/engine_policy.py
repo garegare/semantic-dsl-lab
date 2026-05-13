@@ -142,3 +142,13 @@ class SpecKnowledgePolicy(BaseModel):
     rationale_required_for_obligations: list[str] = Field(default_factory=list)
     rationale_required_for_concepts: list[str] = Field(default_factory=list)
     rationale_required_for_security_sensitive_targets: bool = False
+
+
+class AstQualitySuppression(BaseModel):
+    finding_type: str
+    target_concept_id: str | None = None
+    reason: str = ""
+
+
+class AstQualityPolicy(BaseModel):
+    suppressions: list[AstQualitySuppression] = Field(default_factory=list)

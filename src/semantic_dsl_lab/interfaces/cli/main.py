@@ -36,6 +36,11 @@ from semantic_dsl_lab.models.bootstrap import (
 from semantic_dsl_lab.models.concept_registry import ResolvedConcept
 from semantic_dsl_lab.models.external_document import ExternalDocumentPayload
 from semantic_dsl_lab.models.fragment import AnalysisFragment
+from semantic_dsl_lab.models.improvement import (
+    ImprovementPatch,
+    ImprovementReviewItem,
+    ReviewDecision,
+)
 from semantic_dsl_lab.models.profile import EffectiveProfile
 from semantic_dsl_lab.models.registry_patch import RegistryPatch
 from semantic_dsl_lab.models.review import QueueItem
@@ -47,6 +52,7 @@ from semantic_dsl_lab.pipeline.resource_bootstrap_pipeline import ResourceBootst
 from semantic_dsl_lab.repositories.concept_registry_repository import (
     ConceptRegistryRepository,
 )
+from semantic_dsl_lab.repositories.engine_policy_repository import EnginePolicyRepository
 from semantic_dsl_lab.repositories.profile_repository import ProfileRepository
 from semantic_dsl_lab.services.ai_candidate_review_input_builder import (
     AICandidateReviewInputBuilder,
@@ -64,6 +70,15 @@ from semantic_dsl_lab.services.concept_registry_service import ConceptRegistrySe
 from semantic_dsl_lab.services.draft_evaluation_service import DraftEvaluationService
 from semantic_dsl_lab.services.effective_profile_service import EffectiveProfileService
 from semantic_dsl_lab.services.external_document_adapter import ExternalDocumentAdapter
+from semantic_dsl_lab.services.improvement_patch_apply_service import (
+    ImprovementPatchApplyService,
+)
+from semantic_dsl_lab.services.improvement_patch_generator_service import (
+    ImprovementPatchGeneratorService,
+)
+from semantic_dsl_lab.services.improvement_review_builder_service import (
+    ImprovementReviewBuilderService,
+)
 from semantic_dsl_lab.services.registry_patch_generator_service import (
     RegistryPatchGeneratorService,
 )
@@ -396,6 +411,167 @@ def _print_resolved_concepts_summary(items: list[ResolvedConcept]) -> None:
         )
 
 
+def _format_named_counts(items: Iterable[tuple[object, int]]) -> str:
+    formatted = sorted((str(key), value) for key, value in items)
+    if not formatted:
+        return "-"
+    return ", ".join(f"{key}={value}" for key, value in formatted)
+
+
+def _count_patch_actions_by_ids(
+    patches: list[ImprovementPatch],
+    patch_ids: list[str],
+) -> dict[str, int]:
+    patch_id_set = set(patch_ids)
+    return dict(
+        sorted(
+            Counter(
+                patch.action for patch in patches if patch.patch_id in patch_id_set
+            ).items()
+        )
+    )
+
+
+def _print_improvement_review_summary(items: list[ImprovementReviewItem]) -> None:
+    target_counts = Counter(item.target_type for item in items)
+    finding_counts = Counter(item.finding_type or item.source_type for item in items)
+    action_counts = Counter(
+        action
+        for item in items
+        for action in item.recommended_actions
+    )
+    print("Improvement review result:")
+    print(f"- review_items: {len(items)}")
+    print(f"- target_counts: {_format_named_counts(target_counts.items())}")
+    print(f"- finding_counts: {_format_named_counts(finding_counts.items())}")
+    print(f"- recommended_action_counts: {_format_named_counts(action_counts.items())}")
+    for item in items[:5]:
+        print(f"- {item.review_id}: {item.title} -> {item.target_type}")
+
+
+def _print_improvement_patch_summary(patches: list[ImprovementPatch]) -> None:
+    action_counts = Counter(patch.action for patch in patches)
+    target_counts = Counter(patch.target_type for patch in patches)
+    print("Improvement patch result:")
+    print(f"- patches: {len(patches)}")
+    print(f"- action_counts: {_format_named_counts(action_counts.items())}")
+    print(f"- target_counts: {_format_named_counts(target_counts.items())}")
+    for patch in patches[:5]:
+        print(f"- {patch.patch_id}: {patch.action} -> {patch.target_type}")
+
+
+def _print_improvement_apply_summary(
+    patches: list[ImprovementPatch],
+    summary: Mapping[str, object],
+    *,
+    history_path: Path | None = None,
+    rerun_output_dir: Path | None = None,
+) -> None:
+    applied_patch_ids = summary.get("applied_patch_ids", [])
+    skipped_patch_ids = summary.get("skipped_patch_ids", [])
+    created_issue_ids = summary.get("created_issue_ids", [])
+    validation_errors = summary.get("validation_errors", [])
+    warnings = summary.get("warnings", [])
+    applied_count = len(applied_patch_ids) if isinstance(applied_patch_ids, list) else 0
+    skipped_count = len(skipped_patch_ids) if isinstance(skipped_patch_ids, list) else 0
+    created_issue_count = len(created_issue_ids) if isinstance(created_issue_ids, list) else 0
+    error_count = len(validation_errors) if isinstance(validation_errors, list) else 0
+    warning_count = len(warnings) if isinstance(warnings, list) else 0
+    applied_action_counts = (
+        _count_patch_actions_by_ids(patches, applied_patch_ids)
+        if isinstance(applied_patch_ids, list)
+        else {}
+    )
+    skipped_action_counts = (
+        _count_patch_actions_by_ids(patches, skipped_patch_ids)
+        if isinstance(skipped_patch_ids, list)
+        else {}
+    )
+    print("Improvement apply result:")
+    print(f"- dry_run: {summary.get('dry_run')}")
+    print(f"- applied_patch_ids: {applied_count}")
+    print(f"- applied_action_counts: {_format_named_counts(applied_action_counts.items())}")
+    print(f"- skipped_patch_ids: {skipped_count}")
+    print(f"- skipped_action_counts: {_format_named_counts(skipped_action_counts.items())}")
+    print(f"- created_issue_ids: {created_issue_count}")
+    print(f"- warnings: {warning_count}")
+    print(f"- validation_errors: {error_count}")
+    rerun_summary = summary.get("rerun_summary", {})
+    if isinstance(rerun_summary, Mapping) and rerun_summary:
+        print(
+            "- rerun_gap_findings: "
+            f"{rerun_summary.get('before_gap_findings', 0)} -> "
+            f"{rerun_summary.get('after_gap_findings', 0)}"
+        )
+        print(
+            "- rerun_total_findings: "
+            f"{rerun_summary.get('before_total_findings', 0)} -> "
+            f"{rerun_summary.get('after_total_findings', 0)}"
+        )
+        print(f"- finding_reduction: {rerun_summary.get('finding_reduction', 0)}")
+        print(f"- total_finding_reduction: {rerun_summary.get('total_finding_reduction', 0)}")
+    if history_path is not None:
+        print(f"- history_file: {history_path}")
+    if rerun_output_dir is not None:
+        print(f"- rerun_output_dir: {rerun_output_dir}")
+    if isinstance(warnings, list):
+        for warning in warnings[:5]:
+            print(f"- warning: {warning}")
+    if isinstance(validation_errors, list):
+        for error in validation_errors[:5]:
+            print(f"- validation_error: {error}")
+
+
+def _analyze_ast_quality_from_args(args: argparse.Namespace) -> AstQualityReport:
+    if args.ast_file is None or args.fragments_file is None:
+        raise SystemExit("--ast-file and --fragments-file are required for ast quality rerun")
+    rules = _load_ast_quality_rules(Path(args.ast_file))
+    analysis_fragments = _load_model_list(Path(args.fragments_file), AnalysisFragment)
+    spec_knowledge_nodes = (
+        _load_model_list(Path(args.spec_knowledge_file), SpecKnowledgeNode)
+        if args.spec_knowledge_file
+        else []
+    )
+    fallback_queue = (
+        _load_model_list(Path(args.fallback_queue_file), QueueItem)
+        if args.fallback_queue_file
+        else []
+    )
+    review_queue = (
+        _load_model_list(Path(args.review_queue_file), QueueItem)
+        if args.review_queue_file
+        else []
+    )
+    concept_registry_path = args.concept_registry or args.registry
+    profile_path = args.profile or args.document_profile
+    concept_registry = (
+        ConceptRegistryRepository().load(Path(concept_registry_path))
+        if concept_registry_path
+        else None
+    )
+    effective_profile = None
+    if profile_path:
+        profile_repository = ProfileRepository()
+        base_profile = profile_repository.load_base(Path(args.base_profile))
+        effective_profile = EffectiveProfileService(profile_repository).resolve(
+            base_profile=base_profile,
+            profile_path=Path(profile_path),
+        )
+    ast_quality_policy = (
+        EnginePolicyRepository().load_ast_quality_policy(Path(args.quality_policy))
+        if args.quality_policy
+        else None
+    )
+    return AstQualityAnalyzer(ast_quality_policy=ast_quality_policy).analyze(
+        rules=rules,
+        analysis_fragments=analysis_fragments,
+        spec_knowledge_nodes=spec_knowledge_nodes,
+        fallback_queue=fallback_queue,
+        review_queue=review_queue,
+        concept_registry=concept_registry,
+        effective_profile=effective_profile,
+    )
+
 def _effective_profile_summary(effective_profile: EffectiveProfile) -> dict[str, object]:
     return {
         "effective_profile_id": effective_profile.profile_id,
@@ -433,6 +609,10 @@ def main() -> None:
             "apply-registry-patches",
             "resolve-concepts",
             "analyze-ast-quality",
+            "build-improvement-review",
+            "generate-improvement-patches",
+            "validate-improvement-patches",
+            "apply-improvement-patches",
         ],
     )
     parser.add_argument("text", nargs="?", default="")
@@ -498,8 +678,11 @@ def main() -> None:
     parser.add_argument("--concept-registry")
     parser.add_argument("--profile")
     parser.add_argument("--patch-dir")
+    parser.add_argument("--quality-policy")
     parser.add_argument("--candidates")
     parser.add_argument("--output")
+    parser.add_argument("--issues-file")
+    parser.add_argument("--history-file")
     parser.add_argument("--review-input-file")
     parser.add_argument("--split-input-file")
     parser.add_argument("--prompt-file")
@@ -668,49 +851,129 @@ def main() -> None:
                 "--ast-file, --fragments-file and --output-dir are required for "
                 "analyze-ast-quality"
             )
-        rules = _load_ast_quality_rules(Path(args.ast_file))
-        analysis_fragments = _load_model_list(Path(args.fragments_file), AnalysisFragment)
+        report = _analyze_ast_quality_from_args(args)
+        _write_ast_quality_outputs(Path(args.output_dir), report)
+        _print_ast_quality_summary(report)
+        return
+
+    if args.command == "build-improvement-review":
+        if args.input_file is None or args.output_dir is None:
+            raise SystemExit(
+                "--input-file and --output-dir are required for build-improvement-review"
+            )
+        report = AstQualityReport.model_validate(
+            json.loads(Path(args.input_file).read_text(encoding="utf-8"))
+        )
         spec_knowledge_nodes = (
             _load_model_list(Path(args.spec_knowledge_file), SpecKnowledgeNode)
             if args.spec_knowledge_file
             else []
         )
-        fallback_queue = (
-            _load_model_list(Path(args.fallback_queue_file), QueueItem)
-            if args.fallback_queue_file
-            else []
-        )
-        review_queue = (
-            _load_model_list(Path(args.review_queue_file), QueueItem)
-            if args.review_queue_file
-            else []
-        )
-        concept_registry_path = args.concept_registry or args.registry
-        profile_path = args.profile or args.document_profile
-        concept_registry = (
-            ConceptRegistryRepository().load(Path(concept_registry_path))
-            if concept_registry_path
-            else None
-        )
-        effective_profile = None
-        if profile_path:
-            profile_repository = ProfileRepository()
-            base_profile = profile_repository.load_base(Path(args.base_profile))
-            effective_profile = EffectiveProfileService(profile_repository).resolve(
-                base_profile=base_profile,
-                profile_path=Path(profile_path),
-            )
-        report = AstQualityAnalyzer().analyze(
-            rules=rules,
-            analysis_fragments=analysis_fragments,
+        items = ImprovementReviewBuilderService().build(
+            findings=[*report.gap_findings, *report.consistency_findings],
             spec_knowledge_nodes=spec_knowledge_nodes,
-            fallback_queue=fallback_queue,
-            review_queue=review_queue,
-            concept_registry=concept_registry,
-            effective_profile=effective_profile,
         )
-        _write_ast_quality_outputs(Path(args.output_dir), report)
-        _print_ast_quality_summary(report)
+        output_dir = Path(args.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "improvement_review_items.json").write_text(
+            json.dumps(
+                [item.model_dump(mode="json") for item in items],
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        _print_improvement_review_summary(items)
+        return
+
+    if args.command == "generate-improvement-patches":
+        if args.review_input_file is None or args.input_file is None or args.output_dir is None:
+            raise SystemExit(
+                "--review-input-file, --input-file and --output-dir are required for "
+                "generate-improvement-patches"
+            )
+        review_items = _load_model_list(Path(args.review_input_file), ImprovementReviewItem)
+        decisions = _load_model_list(Path(args.input_file), ReviewDecision)
+        improvement_patches = ImprovementPatchGeneratorService().generate(review_items, decisions)
+        output_dir = Path(args.output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        for improvement_patch in improvement_patches:
+            (output_dir / f"{improvement_patch.patch_id}.json").write_text(
+                json.dumps(improvement_patch.model_dump(mode="json"), ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        _print_improvement_patch_summary(improvement_patches)
+        return
+
+    if args.command == "validate-improvement-patches":
+        if args.patch_dir is None:
+            raise SystemExit("--patch-dir is required for validate-improvement-patches")
+        improvement_patches = [
+            ImprovementPatch.model_validate(json.loads(path.read_text(encoding="utf-8")))
+            for path in sorted(Path(args.patch_dir).glob("*.json"))
+        ]
+        errors = ImprovementPatchApplyService().validate(
+            patches=improvement_patches,
+            concept_registry_path=Path(args.registry) if args.registry else None,
+            templates_path=Path(args.templates) if args.templates else None,
+            document_profile_path=Path(args.document_profile) if args.document_profile else None,
+            issues_path=Path(args.issues_file) if args.issues_file else None,
+        )
+        _print_registry_validation_summary(errors)
+        return
+
+    if args.command == "apply-improvement-patches":
+        if args.patch_dir is None:
+            raise SystemExit("--patch-dir is required for apply-improvement-patches")
+        improvement_patches = [
+            ImprovementPatch.model_validate(json.loads(path.read_text(encoding="utf-8")))
+            for path in sorted(Path(args.patch_dir).glob("*.json"))
+        ]
+        improvement_apply_service = ImprovementPatchApplyService()
+        before_report = None
+        after_report = None
+        auto_rerun = bool(args.write and args.ast_file and args.fragments_file)
+        if args.input_file:
+            before_report = AstQualityReport.model_validate(
+                json.loads(Path(args.input_file).read_text(encoding="utf-8"))
+            )
+        elif auto_rerun:
+            before_report = _analyze_ast_quality_from_args(args)
+        if args.output and not auto_rerun:
+            after_report = AstQualityReport.model_validate(
+                json.loads(Path(args.output).read_text(encoding="utf-8"))
+            )
+        improvement_summary = improvement_apply_service.apply(
+            patches=improvement_patches,
+            concept_registry_path=Path(args.registry) if args.registry else None,
+            spec_knowledge_path=(
+                Path(args.spec_knowledge_file) if args.spec_knowledge_file else None
+            ),
+            ast_quality_policy_path=Path(args.quality_policy) if args.quality_policy else None,
+            templates_path=Path(args.templates) if args.templates else None,
+            document_profile_path=Path(args.document_profile) if args.document_profile else None,
+            issues_path=Path(args.issues_file) if args.issues_file else None,
+            history_path=Path(args.history_file) if args.history_file else None,
+            write=args.write,
+            before_report=before_report if after_report is not None else None,
+            after_report=after_report,
+        )
+        rerun_output_dir = None
+        if auto_rerun and before_report is not None:
+            rerun_report = _analyze_ast_quality_from_args(args)
+            improvement_summary.rerun_summary = improvement_apply_service.build_rerun_summary(
+                before_report,
+                rerun_report,
+            )
+            if args.output_dir:
+                rerun_output_dir = Path(args.output_dir)
+                _write_ast_quality_outputs(rerun_output_dir, rerun_report)
+        _print_improvement_apply_summary(
+            improvement_patches,
+            improvement_summary.model_dump(mode="json"),
+            history_path=Path(args.history_file) if args.history_file else None,
+            rerun_output_dir=rerun_output_dir,
+        )
         return
 
     if args.command == "import-external-document":
@@ -821,9 +1084,12 @@ def main() -> None:
             raise SystemExit(
                 "--bootstrap-dir and --output-dir are required for build-ai-review-input"
             )
-        concept_candidates, review_items, candidate_similarities, candidate_similarity_groups = (
-            _load_bootstrap_review_inputs(Path(args.bootstrap_dir))
-        )
+        (
+            concept_candidates,
+            bootstrap_review_items,
+            candidate_similarities,
+            candidate_similarity_groups,
+        ) = _load_bootstrap_review_inputs(Path(args.bootstrap_dir))
         profile_repository = ProfileRepository()
         base_profile = profile_repository.load_base(Path(args.base_profile))
         effective_profile = EffectiveProfileService(profile_repository).resolve(
@@ -847,7 +1113,7 @@ def main() -> None:
             manual_terms=list(effective_profile.ai_candidate_review.manual_terms),
         ).build_review_artifacts(
             concept_candidates=concept_candidates,
-            review_items=review_items,
+            review_items=bootstrap_review_items,
             similarities=candidate_similarities,
             similarity_groups=candidate_similarity_groups,
             max_inputs=args.max_inputs,
@@ -983,9 +1249,9 @@ def main() -> None:
             Path(args.input_file).read_text(encoding="utf-8"),
             review_inputs=review_inputs,
         )
-        output_dir = Path(args.output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
-        (output_dir / "ai_suggestions_validated.json").write_text(
+        validation_output_dir = Path(args.output_dir)
+        validation_output_dir.mkdir(parents=True, exist_ok=True)
+        (validation_output_dir / "ai_suggestions_validated.json").write_text(
             json.dumps(
                 [item.model_dump(mode="json") for item in validated],
                 ensure_ascii=False,
@@ -993,7 +1259,7 @@ def main() -> None:
             ),
             encoding="utf-8",
         )
-        summary = {
+        validation_summary = {
             "batches": len(validated),
             "valid_batches": sum(1 for item in validated if item.status == "valid"),
             "partial_batches": sum(1 for item in validated if item.status == "partial"),
@@ -1009,11 +1275,11 @@ def main() -> None:
             "accepted_suggestions": sum(len(item.suggestions) for item in validated),
             "invalid_items": sum(len(item.invalid_items) for item in validated),
         }
-        (output_dir / "ai_suggestion_validation_summary.json").write_text(
-            json.dumps(summary, ensure_ascii=False, indent=2),
+        (validation_output_dir / "ai_suggestion_validation_summary.json").write_text(
+            json.dumps(validation_summary, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
-        _print_ai_suggestion_validation_summary(summary)
+        _print_ai_suggestion_validation_summary(validation_summary)
         return
 
     if args.command == "run-ai-candidate-review":

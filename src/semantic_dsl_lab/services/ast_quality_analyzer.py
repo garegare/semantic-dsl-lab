@@ -17,7 +17,7 @@ from semantic_dsl_lab.models.ast_quality import (
     UnparsedFragmentReport,
 )
 from semantic_dsl_lab.models.concept_registry import ConceptRegistry
-from semantic_dsl_lab.models.engine_policy import SpecKnowledgePolicy
+from semantic_dsl_lab.models.engine_policy import AstQualityPolicy, SpecKnowledgePolicy
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.profile import EffectiveProfile
 from semantic_dsl_lab.models.review import QueueItem
@@ -62,6 +62,7 @@ class AstQualityAnalyzer:
         self,
         *,
         spec_knowledge_policy: SpecKnowledgePolicy | None = None,
+        ast_quality_policy: AstQualityPolicy | None = None,
         engine_policy_repository: EnginePolicyRepository | None = None,
     ) -> None:
         repository = engine_policy_repository or EnginePolicyRepository()
@@ -69,6 +70,11 @@ class AstQualityAnalyzer:
             spec_knowledge_policy
             if spec_knowledge_policy is not None
             else repository.load_spec_knowledge_policy()
+        )
+        self.ast_quality_policy = (
+            ast_quality_policy
+            if ast_quality_policy is not None
+            else repository.load_ast_quality_policy()
         )
 
     def analyze(
@@ -131,6 +137,16 @@ class AstQualityAnalyzer:
             *unresolved_findings,
             *term_findings,
         ]
+        findings = self._apply_quality_policy_suppressions(findings)
+        gap_findings = self._apply_quality_policy_suppressions(
+            [
+                *gap_findings,
+                *spec_knowledge_findings,
+                *unresolved_findings,
+                *term_findings,
+            ]
+        )
+        consistency_findings = self._apply_quality_policy_suppressions(consistency_findings)
         review_summary = self._build_review_summary(
             findings=findings,
             unparsed_fragments=unparsed_fragments,
@@ -139,16 +155,31 @@ class AstQualityAnalyzer:
         return AstQualityReport(
             coverage_summary=coverage_summary,
             coverage_matrix=coverage_matrix,
-            gap_findings=[
-                *gap_findings,
-                *spec_knowledge_findings,
-                *unresolved_findings,
-                *term_findings,
-            ],
+            gap_findings=gap_findings,
             consistency_findings=consistency_findings,
             unparsed_fragments=unparsed_fragments,
             review_summary=review_summary,
         )
+
+    def _apply_quality_policy_suppressions(
+        self,
+        findings: list[AstQualityFinding],
+    ) -> list[AstQualityFinding]:
+        if not self.ast_quality_policy.suppressions:
+            return findings
+        filtered: list[AstQualityFinding] = []
+        for finding in findings:
+            suppressed = any(
+                suppression.finding_type == finding.finding_type
+                and (
+                    suppression.target_concept_id is None
+                    or suppression.target_concept_id == finding.target_concept_id
+                )
+                for suppression in self.ast_quality_policy.suppressions
+            )
+            if not suppressed:
+                filtered.append(finding)
+        return filtered
 
     def _build_coverage_summary(
         self,

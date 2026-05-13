@@ -4,6 +4,7 @@ from typing import cast
 
 from semantic_dsl_lab.config import RESOURCES_DIR
 from semantic_dsl_lab.models.engine_policy import (
+    AstQualityPolicy,
     CandidateExtractionPolicy,
     ClauseSplitRuleSet,
     HeuristicRuleSet,
@@ -56,3 +57,7 @@ class EnginePolicyRepository:
     ) -> SpecKnowledgePolicy:
         target = path or self.DEFAULT_ENGINE_POLICY_DIR / "spec_knowledge_policy.json"
         return SpecKnowledgePolicy.model_validate(self._load_json(target))
+
+    def load_ast_quality_policy(self, path: Path | None = None) -> AstQualityPolicy:
+        target = path or self.DEFAULT_ENGINE_POLICY_DIR / "ast_quality_policy.json"
+        return AstQualityPolicy.model_validate(self._load_json(target))

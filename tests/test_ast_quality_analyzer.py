@@ -8,7 +8,11 @@ import pytest
 from semantic_dsl_lab.interfaces.cli.main import main
 from semantic_dsl_lab.models.ast import AstModifier, AstNode, MayNode, MustNotNode
 from semantic_dsl_lab.models.concept_registry import ConceptRegistry, RegistryConcept
-from semantic_dsl_lab.models.engine_policy import SpecKnowledgePolicy
+from semantic_dsl_lab.models.engine_policy import (
+    AstQualityPolicy,
+    AstQualitySuppression,
+    SpecKnowledgePolicy,
+)
 from semantic_dsl_lab.models.fragment import AnalysisFragment
 from semantic_dsl_lab.models.profile import (
     EffectiveAICandidateReviewProfileSettings,
@@ -617,6 +621,48 @@ def test_ast_quality_analyzer_requires_rationale_for_modifier_concept_match() ->
     findings = [item for item in report.gap_findings if item.finding_type == "missing_rationale"]
     assert len(findings) == 1
     assert findings[0].related_fragment_ids == ["AF-0001"]
+
+
+def test_ast_quality_analyzer_applies_quality_policy_suppression() -> None:
+    fragment = _make_fragment("AF-0001", "ユーザーは資格情報を共有してよい。", 1)
+    rule = _make_rule(
+        "R-001",
+        fragment,
+        MayNode(op="MAY", actor="C_USER", action="C_SHARE", object="C_CREDENTIAL"),
+    )
+    rule_node = SpecKnowledgeNode(
+        node_id="SKN-0001",
+        fragment_id=fragment.fragment_id,
+        source_text=fragment.text,
+        kind="rule",
+        structure={"type": "ast", "rule_id": rule.rule_id, "ast_id": rule.ast_id},
+    )
+
+    report = AstQualityAnalyzer(
+        spec_knowledge_policy=SpecKnowledgePolicy(
+            rationale_diagnostics_enabled=True,
+            rationale_diagnostics_scope="rule",
+        ),
+        ast_quality_policy=AstQualityPolicy(
+            suppressions=[
+                AstQualitySuppression(
+                    finding_type="missing_rationale",
+                    target_concept_id="C_CREDENTIAL",
+                    reason="documented_exception",
+                )
+            ]
+        ),
+    ).analyze(
+        rules=[rule],
+        analysis_fragments=[fragment],
+        spec_knowledge_nodes=[rule_node],
+        fallback_queue=[],
+        review_queue=[],
+        concept_registry=_make_registry(),
+        effective_profile=None,
+    )
+
+    assert all(item.finding_type != "missing_rationale" for item in report.gap_findings)
 
 
 def test_ast_quality_analyzer_uses_registry_as_glossary_source() -> None:
